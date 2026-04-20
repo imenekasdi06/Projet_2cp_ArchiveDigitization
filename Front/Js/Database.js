@@ -1,0 +1,418 @@
+/* Database page wired to the real backend API. */
+
+var dbData = {
+  spec: [],
+  mod: [],
+  activeTab: 'spec',
+  filters: {
+    spec: { diploma: '', q: '' },
+    mod: { period: '', linkedOnly: false, q: '' }
+  }
+};
+
+function apiFetch(url, options) {
+  return fetch(url, options).then(function(response) {
+    return response.json().catch(function() { return {}; }).then(function(payload) {
+      if (!response.ok) {
+        throw new Error(payload.detail || payload.message || 'Request failed');
+      }
+      return payload;
+    });
+  });
+}
+
+function getFilteredSpec() {
+  var q = (dbData.filters.spec.q || '').toLowerCase().trim();
+  var diploma = dbData.filters.spec.diploma;
+  return dbData.spec.filter(function(item) {
+    var matchesQuery = !q ||
+      item.code.toLowerCase().includes(q) ||
+      item.title.toLowerCase().includes(q) ||
+      item.diploma_label.toLowerCase().includes(q);
+    var matchesDiploma = !diploma || item.diploma_label === diploma;
+    return matchesQuery && matchesDiploma;
+  });
+}
+
+function getFilteredMod() {
+  var q = (dbData.filters.mod.q || '').toLowerCase().trim();
+  var period = dbData.filters.mod.period;
+  var linkedOnly = !!dbData.filters.mod.linkedOnly;
+  return dbData.mod.filter(function(item) {
+    var haystack = [
+      item.code,
+      item.title,
+      item.periods_label
+    ].join(' ').toLowerCase();
+    var matchesQuery = !q || haystack.includes(q);
+    var matchesPeriod = !period || item.periods.indexOf(period) !== -1;
+    var matchesLinked = !linkedOnly || item.module_count > 0;
+    return matchesQuery && matchesPeriod && matchesLinked;
+  });
+}
+
+function switchTab(tab) {
+  dbData.activeTab = tab;
+  document.getElementById('panelSpec').style.display = tab === 'spec' ? 'block' : 'none';
+  document.getElementById('panelMod').style.display = tab === 'mod' ? 'block' : 'none';
+  document.getElementById('tabSpec').classList.toggle('active', tab === 'spec');
+  document.getElementById('tabMod').classList.toggle('active', tab === 'mod');
+}
+
+function renderSpec(data) {
+  var tbody = document.getElementById('specTbody');
+  if (!tbody) return;
+
+  if (!data.length) {
+    tbody.innerHTML = '<tr><td colspan="5"><div class="db-empty">No programmes found in the database.</div></td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = data.map(function(item) {
+    return '<tr>' +
+      '<td class="td-code">' + escapeHtml(item.code) + '</td>' +
+      '<td class="td-name">' + escapeHtml(item.title) + '</td>' +
+      '<td class="td-diploma">' + escapeHtml(item.diploma_label) + '</td>' +
+      '<td class="td-cap">' + item.periods_count + ' periods / ' + item.formations_count + ' formations</td>' +
+      '<td class="td-actions">' +
+        '<button class="action-edit" onclick="openEditModal(\'spec\',' + item.id + ')" title="Edit">' +
+          editIcon() +
+        '</button>' +
+        '<button class="action-del" onclick="confirmDelete(' + item.id + ',\'spec\')" title="Delete">' +
+          deleteIcon() +
+        '</button>' +
+      '</td>' +
+    '</tr>';
+  }).join('');
+}
+
+function renderMod(data) {
+  var tbody = document.getElementById('modTbody');
+  if (!tbody) return;
+
+  if (!data.length) {
+    tbody.innerHTML = '<tr><td colspan="5"><div class="db-empty">No matieres found in the database.</div></td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = data.map(function(item) {
+    return '<tr>' +
+      '<td class="subject">' + escapeHtml(item.code) + '</td>' +
+      '<td>' + escapeHtml(item.title) + '</td>' +
+      '<td>' + escapeHtml(String(item.coefficient)) + '</td>' +
+      '<td>' + escapeHtml(item.periods_label) + '</td>' +
+      '<td>' + item.module_count + '</td>' +
+      '<td class="td-actions">' +
+        '<button class="action-edit" onclick="openEditModal(\'mod\',' + item.id + ')" title="Edit">' +
+          editIcon() +
+        '</button>' +
+        '<button class="action-del" onclick="confirmDelete(' + item.id + ',\'mod\')" title="Delete">' +
+          deleteIcon() +
+        '</button>' +
+      '</td>' +
+    '</tr>';
+  }).join('');
+}
+
+function filterTable(type) {
+  if (type === 'spec') {
+    dbData.filters.spec.q = document.getElementById('specSearch').value || '';
+    renderSpec(getFilteredSpec());
+    return;
+  }
+
+  dbData.filters.mod.q = document.getElementById('modSearch').value || '';
+  renderMod(getFilteredMod());
+}
+
+function openAddModal(type) {
+  var isSpec = type === 'spec';
+  var html = modalHeader(isSpec ? 'Add Programme' : 'Add Matiere');
+
+  if (isSpec) {
+    html += '' +
+      '<div class="db-form-group"><label>Code</label><input id="fm_code" type="text" placeholder="e.g. IH" /></div>' +
+      '<div class="db-form-group"><label>Title</label><input id="fm_title" type="text" placeholder="Programme title" /></div>' +
+      '<div class="db-form-group"><label>Diploma</label><select id="fm_doctorat"><option value="0">Ingenieur</option><option value="1">Doctorat</option></select></div>';
+  } else {
+    html += '' +
+      '<div class="db-form-group"><label>Code</label><input id="fm_code" type="text" placeholder="e.g. BDD101" /></div>' +
+      '<div class="db-form-group"><label>Title</label><input id="fm_title" type="text" placeholder="Matiere title" /></div>' +
+      '<div class="db-form-group"><label>Coefficient</label><input id="fm_coefficient" type="number" step="0.5" min="0.5" placeholder="e.g. 3" /></div>';
+  }
+
+  html += '' +
+    '<div class="db-modal-btns">' +
+      '<button class="db-modal-cancel" onclick="closeModal()">Cancel</button>' +
+      '<button class="db-modal-save" onclick="saveAdd(\'' + type + '\')">Save</button>' +
+    '</div>';
+
+  openModal(html);
+}
+
+function openEditModal(type, itemId) {
+  var item = findItem(type, itemId);
+  if (!item) return;
+
+  var isSpec = type === 'spec';
+  var html = modalHeader(isSpec ? 'Edit Programme' : 'Edit Matiere');
+
+  if (isSpec) {
+    html += '' +
+      '<div class="db-form-group"><label>Code</label><input id="fm_code" type="text" value="' + escapeAttr(item.code) + '" /></div>' +
+      '<div class="db-form-group"><label>Title</label><input id="fm_title" type="text" value="' + escapeAttr(item.title) + '" /></div>' +
+      '<div class="db-form-group"><label>Diploma</label><select id="fm_doctorat">' +
+        '<option value="0"' + (!item.doctorat ? ' selected' : '') + '>Ingenieur</option>' +
+        '<option value="1"' + (item.doctorat ? ' selected' : '') + '>Doctorat</option>' +
+      '</select></div>';
+  } else {
+    html += '' +
+      '<div class="db-form-group"><label>Code</label><input id="fm_code" type="text" value="' + escapeAttr(item.code) + '" /></div>' +
+      '<div class="db-form-group"><label>Title</label><input id="fm_title" type="text" value="' + escapeAttr(item.title) + '" /></div>' +
+      '<div class="db-form-group"><label>Coefficient</label><input id="fm_coefficient" type="number" step="0.5" min="0.5" value="' + escapeAttr(String(item.coefficient)) + '" /></div>';
+  }
+
+  html += '' +
+    '<div class="db-modal-btns">' +
+      '<button class="db-modal-cancel" onclick="closeModal()">Cancel</button>' +
+      '<button class="db-modal-save" onclick="saveEdit(\'' + type + '\',' + itemId + ')">Update</button>' +
+    '</div>';
+
+  openModal(html);
+}
+
+function saveAdd(type) {
+  var payload = buildPayload(type);
+  var endpoint = type === 'spec' ? '/database/programmes' : '/database/matieres';
+
+  apiFetch(endpoint, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  }).then(function() {
+    closeModal();
+    showToast('Entry added successfully.');
+    refreshData(type);
+  }).catch(function(error) {
+    showToast(error.message || 'Unable to add entry.');
+  });
+}
+
+function saveEdit(type, itemId) {
+  var payload = buildPayload(type);
+  var endpoint = type === 'spec'
+    ? '/database/programmes/' + itemId
+    : '/database/matieres/' + itemId;
+
+  apiFetch(endpoint, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  }).then(function() {
+    closeModal();
+    showToast('Entry updated successfully.');
+    refreshData(type);
+  }).catch(function(error) {
+    showToast(error.message || 'Unable to update entry.');
+  });
+}
+
+function confirmDelete(itemId, type) {
+  var item = findItem(type, itemId);
+  if (!item) return;
+  var label = type === 'spec' ? item.title : item.code + ' - ' + item.title;
+  if (!window.confirm('Delete "' + label + '" from the database?')) return;
+
+  var endpoint = type === 'spec'
+    ? '/database/programmes/' + itemId
+    : '/database/matieres/' + itemId;
+
+  apiFetch(endpoint, { method: 'DELETE' }).then(function() {
+    showToast('Entry deleted.');
+    refreshData(type);
+  }).catch(function(error) {
+    showToast(error.message || 'Unable to delete entry.');
+  });
+}
+
+function openFilterModal() {
+  if (dbData.activeTab === 'spec') {
+    openFilterSpec();
+  } else {
+    openFilterMod();
+  }
+}
+
+function openFilterSpec() {
+  var html = modalHeader('Filter Programmes') +
+    '<div class="db-form-group"><label>Diploma</label><select id="ff_diploma">' +
+      '<option value="">All</option>' +
+      '<option value="Ingenieur"' + (dbData.filters.spec.diploma === 'Ingenieur' ? ' selected' : '') + '>Ingenieur</option>' +
+      '<option value="Doctorat"' + (dbData.filters.spec.diploma === 'Doctorat' ? ' selected' : '') + '>Doctorat</option>' +
+    '</select></div>' +
+    '<div class="db-modal-btns">' +
+      '<button class="db-modal-cancel" onclick="resetFilter(\'spec\')">Reset</button>' +
+      '<button class="db-modal-save" onclick="applyFilterSpec()">Apply</button>' +
+    '</div>';
+  openModal(html);
+}
+
+function applyFilterSpec() {
+  dbData.filters.spec.diploma = document.getElementById('ff_diploma').value || '';
+  renderSpec(getFilteredSpec());
+  closeModal();
+}
+
+function openFilterMod() {
+  var periods = [];
+  dbData.mod.forEach(function(item) {
+    item.periods.forEach(function(period) {
+      if (periods.indexOf(period) === -1) periods.push(period);
+    });
+  });
+  periods.sort();
+
+  var html = modalHeader('Filter Matieres') +
+    '<div class="db-form-group"><label>Periode</label><select id="ff_period">' +
+      '<option value="">All</option>' +
+      periods.map(function(period) {
+        return '<option value="' + escapeAttr(period) + '"' +
+          (dbData.filters.mod.period === period ? ' selected' : '') +
+          '>' + escapeHtml(period) + '</option>';
+      }).join('') +
+    '</select></div>' +
+    '<div class="db-form-group"><label>Links</label><select id="ff_linked">' +
+      '<option value="0"' + (!dbData.filters.mod.linkedOnly ? ' selected' : '') + '>All matieres</option>' +
+      '<option value="1"' + (dbData.filters.mod.linkedOnly ? ' selected' : '') + '>Only linked to modules</option>' +
+    '</select></div>' +
+    '<div class="db-modal-btns">' +
+      '<button class="db-modal-cancel" onclick="resetFilter(\'mod\')">Reset</button>' +
+      '<button class="db-modal-save" onclick="applyFilterMod()">Apply</button>' +
+    '</div>';
+  openModal(html);
+}
+
+function applyFilterMod() {
+  dbData.filters.mod.period = document.getElementById('ff_period').value || '';
+  dbData.filters.mod.linkedOnly = document.getElementById('ff_linked').value === '1';
+  renderMod(getFilteredMod());
+  closeModal();
+}
+
+function resetFilter(type) {
+  if (type === 'spec') {
+    dbData.filters.spec.diploma = '';
+    renderSpec(getFilteredSpec());
+  } else {
+    dbData.filters.mod.period = '';
+    dbData.filters.mod.linkedOnly = false;
+    renderMod(getFilteredMod());
+  }
+  closeModal();
+}
+
+function refreshData(type) {
+  if (type === 'spec') {
+    return loadProgrammes();
+  }
+  return loadMatieres();
+}
+
+function loadProgrammes() {
+  return apiFetch('/database/programmes').then(function(payload) {
+    dbData.spec = payload.items || [];
+    renderSpec(getFilteredSpec());
+  }).catch(function(error) {
+    renderSpec([]);
+    showToast(error.message || 'Unable to load programmes.');
+  });
+}
+
+function loadMatieres() {
+  return apiFetch('/database/matieres').then(function(payload) {
+    dbData.mod = payload.items || [];
+    renderMod(getFilteredMod());
+  }).catch(function(error) {
+    renderMod([]);
+    showToast(error.message || 'Unable to load matieres.');
+  });
+}
+
+function buildPayload(type) {
+  if (type === 'spec') {
+    return {
+      code: (document.getElementById('fm_code').value || '').trim().toUpperCase(),
+      title: (document.getElementById('fm_title').value || '').trim(),
+      doctorat: document.getElementById('fm_doctorat').value === '1'
+    };
+  }
+
+  return {
+    code: (document.getElementById('fm_code').value || '').trim().toUpperCase(),
+    title: (document.getElementById('fm_title').value || '').trim(),
+    coefficient: parseFloat(document.getElementById('fm_coefficient').value || '0')
+  };
+}
+
+function findItem(type, itemId) {
+  var pool = type === 'spec' ? dbData.spec : dbData.mod;
+  for (var i = 0; i < pool.length; i += 1) {
+    if (pool[i].id === itemId) return pool[i];
+  }
+  return null;
+}
+
+function editIcon() {
+  return '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#155DFC" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>';
+}
+
+function deleteIcon() {
+  return '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#E7000B" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 011-1h4a1 1 0 011 1v2"/></svg>';
+}
+
+function showToast(message) {
+  var old = document.getElementById('dbToast');
+  if (old) old.remove();
+  var toast = document.createElement('div');
+  toast.id = 'dbToast';
+  toast.style.cssText = 'position:fixed;bottom:32px;right:32px;background:#02112a;color:#fff;padding:14px 22px;border-radius:12px;font-size:14px;font-weight:500;font-family:Inter,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,0.22);z-index:99999;opacity:0;transform:translateY(10px);transition:all .25s ease;';
+  toast.textContent = message;
+  document.body.appendChild(toast);
+  requestAnimationFrame(function() {
+    toast.style.opacity = '1';
+    toast.style.transform = 'translateY(0)';
+  });
+  setTimeout(function() {
+    toast.style.opacity = '0';
+    toast.style.transform = 'translateY(10px)';
+    setTimeout(function() {
+      if (toast.parentNode) toast.remove();
+    }, 300);
+  }, 2600);
+}
+
+function escapeHtml(value) {
+  return String(value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function escapeAttr(value) {
+  return escapeHtml(value);
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+  var days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  var months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  var now = new Date();
+  var dateNode = document.getElementById('currentDate');
+  if (dateNode) {
+    dateNode.textContent = days[now.getDay()] + ', ' + months[now.getMonth()] + ' ' + now.getDate() + ', ' + now.getFullYear();
+  }
+
+  loadProgrammes();
+  loadMatieres();
+});
