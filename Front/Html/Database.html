@@ -150,8 +150,8 @@
 
         <!-- Tabs -->
         <div class="db-tabs-row">
-          <button class="db-tab active" id="tabSpec" onclick="switchTab('spec')">Specializations</button>
-          <button class="db-tab" id="tabMod" onclick="switchTab('mod')">Modules</button>
+          <button class="db-tab active" id="tabSpec" onclick="switchTab('spec')">Programmes</button>
+          <button class="db-tab" id="tabMod" onclick="switchTab('mod')">Matieres</button>
         </div>
 
         <!-- ── SPECIALIZATIONS PANEL ── -->
@@ -163,7 +163,7 @@
                 <circle cx="8.5" cy="8.5" r="5.5" stroke="#99A1AF" stroke-width="1.8"/>
                 <path d="M14.5 14.5l3 3" stroke="#99A1AF" stroke-width="1.8" stroke-linecap="round"/>
               </svg>
-              <input type="text" id="specSearch" placeholder="Search specializations..." oninput="filterTable('spec')" />
+              <input type="text" id="specSearch" placeholder="Search programmes..." oninput="filterTable('spec')" />
             </div>
             <button class="db-btn-filter" onclick="openFilterModal()">
              
@@ -174,7 +174,7 @@
             </button>
             <button class="db-btn-add" onclick="openAddModal('spec')">
               <svg width="16" height="16" viewBox="0 0 20 20" fill="none"><path d="M10 4v12M4 10h12" stroke="white" stroke-width="2" stroke-linecap="round"/></svg>
-              Add New Specialization
+              Add Programme
             </button>
           </div>
 
@@ -183,9 +183,9 @@
               <thead>
                 <tr>
                   <th>Code</th>
-                  <th>Name</th>
+                  <th>Title</th>
                   <th>Diploma</th>
-                  <th>Capacity</th>
+                  <th>Usage</th>
                   <th>Actions</th>
                 </tr>
               </thead>
@@ -260,7 +260,7 @@
                 <circle cx="8.5" cy="8.5" r="5.5" stroke="#99A1AF" stroke-width="1.8"/>
                 <path d="M14.5 14.5l3 3" stroke="#99A1AF" stroke-width="1.8" stroke-linecap="round"/>
               </svg>
-              <input type="text" id="modSearch" placeholder="Search modules..." oninput="filterTable('mod')" />
+              <input type="text" id="modSearch" placeholder="Search matieres..." oninput="filterTable('mod')" />
             </div>
             <button class="db-btn-filter" onclick="openFilterModal()">
               <svg width="20" height="20" viewBox="0 0 27 27" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -271,7 +271,7 @@
             </button>
             <button class="db-btn-add" onclick="openAddModal('mod')">
               <svg width="16" height="16" viewBox="0 0 20 20" fill="none"><path d="M10 4v12M4 10h12" stroke="white" stroke-width="2" stroke-linecap="round"/></svg>
-              Add New Module
+              Add Matiere
             </button>
           </div>
 
@@ -279,11 +279,11 @@
    <table class="custom-table" >
     <thead>
       <tr>
-        <th>Subject</th>
-        <th>Period</th>
-        <th>Category</th>
+        <th>Code</th>
+        <th>Title</th>
         <th>Coefficient</th>
-        <th>Credits</th>
+        <th>Periodes</th>
+        <th>Linked Modules</th>
         <th>Actions</th>
       </tr>
     </thead>
