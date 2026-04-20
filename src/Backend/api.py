@@ -16,12 +16,12 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy import func
+from sqlalchemy import func, inspect, text
 from sqlalchemy.orm import selectinload
 
 from src.Backend.extraction_service import ExtractionCancelledError, extract_pdf_with_page_mapping_async
 from src.Database.models import Etudiant, Matiere, Module, PeriodeProgramme, Programme
-from src.services.database import get_session, init_database
+from src.services.database import engine, get_session, init_database
 from src.services.fuzzy_name_service import (
     apply_student_search_keys,
     rebuild_student_search_keys,
@@ -144,6 +144,18 @@ def _serialize_matiere(matiere: Matiere) -> dict[str, Any]:
         "created_at": matiere.created_at.isoformat() if matiere.created_at else None,
         "updated_at": matiere.updated_at.isoformat() if matiere.updated_at else None,
     }
+
+
+def _quote_identifier(identifier: str) -> str:
+    return '"' + str(identifier).replace('"', '""') + '"'
+
+
+def _serialize_db_value(value: Any) -> Any:
+    if isinstance(value, (datetime, date)):
+        return value.isoformat()
+    if isinstance(value, (bytes, bytearray, memoryview)):
+        return bytes(value).hex()
+    return value
 
 
 def _build_processing_progress(extraction: dict | None) -> dict:
@@ -1343,6 +1355,122 @@ async def rebuild_students_search_index(batch_size: int = Query(default=500, ge=
     return {
         "status": "ok",
         **result,
+    }
+
+
+@app.get("/database/tables")
+async def list_database_tables(include_empty: bool = Query(default=True)) -> dict:
+    schema = inspect(engine)
+    table_names = sorted(schema.get_table_names())
+    items: list[dict[str, Any]] = []
+
+    with engine.connect() as conn:
+        for table_name in table_names:
+            columns = schema.get_columns(table_name)
+            primary_key = schema.get_pk_constraint(table_name).get("constrained_columns") or []
+            row_count = int(
+                conn.execute(text(f"SELECT COUNT(*) FROM {_quote_identifier(table_name)}")).scalar() or 0
+            )
+
+            if not include_empty and row_count == 0:
+                continue
+
+            items.append(
+                {
+                    "name": table_name,
+                    "row_count": row_count,
+                    "column_count": len(columns),
+                    "columns": [str(column.get("name") or "") for column in columns],
+                    "primary_key": [str(column) for column in primary_key],
+                }
+            )
+
+    return {"count": len(items), "items": items}
+
+
+@app.get("/database/tables/{table_name}/rows")
+async def list_database_table_rows(
+    table_name: str,
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=25, ge=1, le=200),
+    q: str | None = Query(default=None),
+    sort_by: str | None = Query(default=None),
+    sort_dir: str = Query(default="asc"),
+) -> dict:
+    schema = inspect(engine)
+    table_names = set(schema.get_table_names())
+    if table_name not in table_names:
+        raise HTTPException(status_code=404, detail="Table not found")
+
+    columns_meta = schema.get_columns(table_name)
+    columns = [str(col.get("name") or "") for col in columns_meta if str(col.get("name") or "")]
+    if not columns:
+        return {
+            "table": table_name,
+            "count": 0,
+            "page": page,
+            "page_size": page_size,
+            "total_pages": 0,
+            "has_next": False,
+            "has_prev": False,
+            "columns": [],
+            "items": [],
+        }
+
+    primary_key = schema.get_pk_constraint(table_name).get("constrained_columns") or []
+    fallback_sort = primary_key[0] if primary_key else columns[0]
+    sort_column = sort_by if sort_by in columns else fallback_sort
+    sort_direction = "DESC" if str(sort_dir).strip().lower() == "desc" else "ASC"
+
+    params: dict[str, Any] = {}
+    where_sql = ""
+    search_term = (q or "").strip()
+    if search_term:
+        conditions = [f"CAST({_quote_identifier(column)} AS TEXT) LIKE :q" for column in columns]
+        where_sql = " WHERE " + " OR ".join(conditions)
+        params["q"] = f"%{search_term}%"
+
+    quoted_table = _quote_identifier(table_name)
+    quoted_columns = ", ".join(_quote_identifier(column) for column in columns)
+
+    count_stmt = text(f"SELECT COUNT(*) FROM {quoted_table}{where_sql}")
+    data_stmt = text(
+        f"SELECT {quoted_columns} FROM {quoted_table}{where_sql} "
+        f"ORDER BY {_quote_identifier(sort_column)} {sort_direction} "
+        "LIMIT :limit OFFSET :offset"
+    )
+
+    offset = (page - 1) * page_size
+    with engine.connect() as conn:
+        total_rows = int(conn.execute(count_stmt, params).scalar() or 0)
+
+        query_params = dict(params)
+        query_params.update({"limit": page_size, "offset": offset})
+        rows = conn.execute(data_stmt, query_params).mappings().all()
+
+    items = [{key: _serialize_db_value(value) for key, value in row.items()} for row in rows]
+    total_pages = ((total_rows - 1) // page_size) + 1 if total_rows > 0 else 0
+
+    return {
+        "table": table_name,
+        "count": total_rows,
+        "page": page,
+        "page_size": page_size,
+        "total_pages": total_pages,
+        "has_next": page < total_pages,
+        "has_prev": page > 1,
+        "sort_by": sort_column,
+        "sort_dir": sort_direction.lower(),
+        "query": search_term,
+        "columns": [
+            {
+                "name": str(col.get("name") or ""),
+                "type": str(col.get("type") or ""),
+                "nullable": bool(col.get("nullable", True)),
+            }
+            for col in columns_meta
+        ],
+        "items": items,
     }
 
 

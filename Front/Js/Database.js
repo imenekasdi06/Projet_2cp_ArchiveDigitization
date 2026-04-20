@@ -7,11 +7,72 @@ var dbData = {
   filters: {
     spec: { diploma: '', q: '' },
     mod: { period: '', linkedOnly: false, q: '' }
+  },
+  browser: {
+    tables: [],
+    tableQuery: '',
+    selectedTable: '',
+    columns: [],
+    rows: [],
+    page: 1,
+    pageSize: 25,
+    totalPages: 0,
+    totalCount: 0,
+    query: '',
+    sortBy: '',
+    sortDir: 'asc'
   }
 };
 
+var browserSearchTimer = null;
+
+var API_BASE_URL = resolveApiBaseUrl();
+
+function resolveApiBaseUrl() {
+  var configured = '';
+
+  if (typeof window !== 'undefined' && typeof window.__API_BASE_URL === 'string') {
+    configured = window.__API_BASE_URL.trim();
+  }
+
+  if (!configured && typeof window !== 'undefined' && window.localStorage) {
+    try {
+      configured = (window.localStorage.getItem('apiBaseUrl') || '').trim();
+    } catch (_error) {
+      configured = '';
+    }
+  }
+
+  if (configured) {
+    return configured.replace(/\/$/, '');
+  }
+
+  if (
+    typeof window !== 'undefined' &&
+    window.location &&
+    /^https?:$/i.test(window.location.protocol) &&
+    (window.location.port === '8000' || window.location.port === '')
+  ) {
+    return window.location.origin.replace(/\/$/, '');
+  }
+
+  return 'http://127.0.0.1:8000';
+}
+
+function buildApiUrl(path) {
+  if (/^https?:\/\//i.test(path)) {
+    return path;
+  }
+
+  if (!API_BASE_URL) {
+    return path;
+  }
+
+  return API_BASE_URL + path;
+}
+
 function apiFetch(url, options) {
-  return fetch(url, options).then(function(response) {
+  return fetch(buildApiUrl(url), options).then(function(response) {
     return response.json().catch(function() { return {}; }).then(function(payload) {
       if (!response.ok) {
         throw new Error(payload.detail || payload.message || 'Request failed');
@@ -55,8 +116,14 @@ function switchTab(tab) {
   dbData.activeTab = tab;
   document.getElementById('panelSpec').style.display = tab === 'spec' ? 'block' : 'none';
   document.getElementById('panelMod').style.display = tab === 'mod' ? 'block' : 'none';
+  document.getElementById('panelBrowser').style.display = tab === 'browser' ? 'block' : 'none';
   document.getElementById('tabSpec').classList.toggle('active', tab === 'spec');
   document.getElementById('tabMod').classList.toggle('active', tab === 'mod');
+  document.getElementById('tabBrowser').classList.toggle('active', tab === 'browser');
+
+  if (tab === 'browser' && !dbData.browser.tables.length) {
+    loadBrowserTables();
+  }
 }
 
 function renderSpec(data) {
@@ -91,7 +158,7 @@ function renderMod(data) {
   if (!tbody) return;
 
   if (!data.length) {
-    tbody.innerHTML = '<tr><td colspan="5"><div class="db-empty">No matieres found in the database.</div></td></tr>';
+    tbody.innerHTML = '<tr><td colspan="6"><div class="db-empty">No matieres found in the database.</div></td></tr>';
     return;
   }
 
@@ -238,7 +305,7 @@ function confirmDelete(itemId, type) {
 function openFilterModal() {
   if (dbData.activeTab === 'spec') {
     openFilterSpec();
-  } else {
+  } else if (dbData.activeTab === 'mod') {
     openFilterMod();
   }
 }
@@ -315,7 +382,12 @@ function refreshData(type) {
   if (type === 'spec') {
     return loadProgrammes();
   }
-  return loadMatieres();
+
+  if (type === 'mod') {
+    return loadMatieres();
+  }
+
+  return loadBrowserRows();
 }
 
 function loadProgrammes() {
@@ -336,6 +408,235 @@ function loadMatieres() {
     renderMod([]);
     showToast(error.message || 'Unable to load matieres.');
   });
+}
+
+function loadBrowserTables() {
+  var listNode = document.getElementById('dbTableList');
+  if (listNode) {
+    listNode.innerHTML = '<div class="db-empty">Loading tables...</div>';
+  }
+
+  return apiFetch('/database/tables').then(function(payload) {
+    dbData.browser.tables = payload.items || [];
+    renderBrowserTables();
+
+    if (!dbData.browser.tables.length) {
+      dbData.browser.selectedTable = '';
+      dbData.browser.columns = [];
+      dbData.browser.rows = [];
+      dbData.browser.totalPages = 0;
+      dbData.browser.totalCount = 0;
+      renderBrowserRows();
+      return;
+    }
+
+    var selectedStillExists = dbData.browser.tables.some(function(item) {
+      return item.name === dbData.browser.selectedTable;
+    });
+
+    if (!selectedStillExists) {
+      dbData.browser.selectedTable = dbData.browser.tables[0].name;
+      dbData.browser.page = 1;
+    }
+
+    loadBrowserRows();
+  }).catch(function(error) {
+    if (listNode) {
+      listNode.innerHTML = '<div class="db-empty">Unable to load tables.</div>';
+    }
+    showToast(error.message || 'Unable to load database tables.');
+  });
+}
+
+function filterBrowserTables() {
+  var input = document.getElementById('dbTableSearch');
+  dbData.browser.tableQuery = (input && input.value ? input.value : '').toLowerCase().trim();
+  renderBrowserTables();
+}
+
+function renderBrowserTables() {
+  var listNode = document.getElementById('dbTableList');
+  if (!listNode) return;
+
+  var q = dbData.browser.tableQuery;
+  var items = dbData.browser.tables.filter(function(item) {
+    return !q || item.name.toLowerCase().includes(q);
+  });
+
+  if (!items.length) {
+    listNode.innerHTML = '<div class="db-empty">No tables match your search.</div>';
+    return;
+  }
+
+  listNode.innerHTML = items.map(function(item) {
+    var selected = item.name === dbData.browser.selectedTable;
+    var encodedName = encodeURIComponent(item.name);
+    return '<button class="db-table-item' + (selected ? ' active' : '') + '" onclick="selectBrowserTable(decodeURIComponent(\'' + encodedName + '\'))">' +
+      '<span class="db-table-item-name">' + escapeHtml(item.name) + '</span>' +
+      '<span class="db-table-item-count">' + (item.row_count || 0) + '</span>' +
+    '</button>';
+  }).join('');
+}
+
+function selectBrowserTable(tableName) {
+  if (!tableName) return;
+  dbData.browser.selectedTable = tableName;
+  dbData.browser.page = 1;
+  dbData.browser.sortBy = '';
+  dbData.browser.sortDir = 'asc';
+  renderBrowserTables();
+  loadBrowserRows();
+}
+
+function loadBrowserRows() {
+  if (!dbData.browser.selectedTable) {
+    renderBrowserRows();
+    return Promise.resolve();
+  }
+
+  var params = new URLSearchParams();
+  params.set('page', String(dbData.browser.page));
+  params.set('page_size', String(dbData.browser.pageSize));
+  if (dbData.browser.query) params.set('q', dbData.browser.query);
+  if (dbData.browser.sortBy) {
+    params.set('sort_by', dbData.browser.sortBy);
+    params.set('sort_dir', dbData.browser.sortDir);
+  }
+
+  var endpoint = '/database/tables/' + encodeURIComponent(dbData.browser.selectedTable) + '/rows?' + params.toString();
+
+  var bodyNode = document.getElementById('dbBrowserBody');
+  if (bodyNode) {
+    bodyNode.innerHTML = '<tr><td><div class="db-empty">Loading rows...</div></td></tr>';
+  }
+
+  return apiFetch(endpoint).then(function(payload) {
+    dbData.browser.columns = payload.columns || [];
+    dbData.browser.rows = payload.items || [];
+    dbData.browser.page = payload.page || 1;
+    dbData.browser.totalPages = payload.total_pages || 0;
+    dbData.browser.totalCount = payload.count || 0;
+    dbData.browser.sortBy = payload.sort_by || dbData.browser.sortBy;
+    dbData.browser.sortDir = payload.sort_dir || dbData.browser.sortDir;
+    renderBrowserRows();
+  }).catch(function(error) {
+    dbData.browser.columns = [];
+    dbData.browser.rows = [];
+    dbData.browser.totalPages = 0;
+    dbData.browser.totalCount = 0;
+    renderBrowserRows();
+    showToast(error.message || 'Unable to load table rows.');
+  });
+}
+
+function renderBrowserRows() {
+  var head = document.getElementById('dbBrowserHead');
+  var body = document.getElementById('dbBrowserBody');
+  var title = document.getElementById('dbBrowserTitle');
+  var meta = document.getElementById('dbBrowserMeta');
+  var pageInfo = document.getElementById('dbPageInfo');
+  var prevBtn = document.getElementById('dbPrevPageBtn');
+  var nextBtn = document.getElementById('dbNextPageBtn');
+
+  if (!head || !body || !title || !meta || !pageInfo || !prevBtn || !nextBtn) return;
+
+  if (!dbData.browser.selectedTable) {
+    title.textContent = 'Select a table';
+    meta.textContent = 'Choose any table to browse live rows from the database.';
+    head.innerHTML = '';
+    body.innerHTML = '<tr><td><div class="db-empty">No table selected.</div></td></tr>';
+    pageInfo.textContent = 'Page 0 / 0';
+    prevBtn.disabled = true;
+    nextBtn.disabled = true;
+    return;
+  }
+
+  title.textContent = dbData.browser.selectedTable;
+  meta.textContent = dbData.browser.totalCount + ' rows • ' + dbData.browser.columns.length + ' columns';
+
+  var columns = dbData.browser.columns;
+  head.innerHTML = '<tr>' + columns.map(function(column) {
+    var encodedName = encodeURIComponent(column.name);
+    var isActive = dbData.browser.sortBy === column.name;
+    var arrow = isActive ? (dbData.browser.sortDir === 'asc' ? ' ▲' : ' ▼') : '';
+    return '<th><button class="db-sort-btn' + (isActive ? ' active' : '') + '" onclick="setBrowserSort(decodeURIComponent(\'' + encodedName + '\'))">' +
+      escapeHtml(column.name) + arrow +
+    '</button></th>';
+  }).join('') + '</tr>';
+
+  if (!dbData.browser.rows.length) {
+    body.innerHTML = '<tr><td colspan="' + (columns.length || 1) + '"><div class="db-empty">No rows found.</div></td></tr>';
+  } else {
+    body.innerHTML = dbData.browser.rows.map(function(row) {
+      return '<tr>' + columns.map(function(column) {
+        return '<td>' + formatBrowserCell(row[column.name]) + '</td>';
+      }).join('') + '</tr>';
+    }).join('');
+  }
+
+  var currentPage = dbData.browser.totalPages ? dbData.browser.page : 0;
+  pageInfo.textContent = 'Page ' + currentPage + ' / ' + dbData.browser.totalPages;
+  prevBtn.disabled = dbData.browser.page <= 1;
+  nextBtn.disabled = dbData.browser.totalPages === 0 || dbData.browser.page >= dbData.browser.totalPages;
+}
+
+function setBrowserSort(columnName) {
+  if (!columnName) return;
+
+  if (dbData.browser.sortBy === columnName) {
+    dbData.browser.sortDir = dbData.browser.sortDir === 'asc' ? 'desc' : 'asc';
+  } else {
+    dbData.browser.sortBy = columnName;
+    dbData.browser.sortDir = 'asc';
+  }
+
+  dbData.browser.page = 1;
+  loadBrowserRows();
+}
+
+function formatBrowserCell(value) {
+  if (value === null || typeof value === 'undefined') {
+    return '<span class="db-null">null</span>';
+  }
+
+  if (typeof value === 'object') {
+    return escapeHtml(JSON.stringify(value));
+  }
+
+  return escapeHtml(String(value));
+}
+
+function onBrowserRowSearchInput() {
+  if (browserSearchTimer) {
+    clearTimeout(browserSearchTimer);
+  }
+
+  browserSearchTimer = setTimeout(function() {
+    var input = document.getElementById('dbRowSearch');
+    dbData.browser.query = (input && input.value ? input.value : '').trim();
+    dbData.browser.page = 1;
+    loadBrowserRows();
+  }, 280);
+}
+
+function clearBrowserRowSearch() {
+  var input = document.getElementById('dbRowSearch');
+  if (input) input.value = '';
+  dbData.browser.query = '';
+  dbData.browser.page = 1;
+  loadBrowserRows();
+}
+
+function dbBrowserPrevPage() {
+  if (dbData.browser.page <= 1) return;
+  dbData.browser.page -= 1;
+  loadBrowserRows();
+}
+
+function dbBrowserNextPage() {
+  if (dbData.browser.page >= dbData.browser.totalPages) return;
+  dbData.browser.page += 1;
+  loadBrowserRows();
 }
 
 function buildPayload(type) {
@@ -415,4 +716,5 @@ document.addEventListener('DOMContentLoaded', function() {
 
   loadProgrammes();
   loadMatieres();
+  loadBrowserTables();
 });
