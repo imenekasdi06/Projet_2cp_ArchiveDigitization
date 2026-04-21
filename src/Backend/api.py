@@ -4,6 +4,7 @@ import asyncio
 import json
 import logging
 import os
+import re
 import threading
 from datetime import datetime
 from datetime import date
@@ -20,7 +21,7 @@ from sqlalchemy import func, inspect, text
 from sqlalchemy.orm import selectinload
 
 from src.Backend.extraction_service import ExtractionCancelledError, extract_pdf_with_page_mapping_async
-from src.Database.models import Etudiant, Matiere, Module, PeriodeProgramme, Programme
+from src.Database.models import AnneeUniversitaire, Etudiant, Formation, Inscription, Matiere, Module, PeriodeProgramme, Programme
 from src.services.database import engine, get_session, init_database
 from src.services.fuzzy_name_service import (
     apply_student_search_keys,
@@ -87,6 +88,91 @@ async def root_redirect() -> RedirectResponse:
 @app.get("/health")
 async def health_check() -> dict[str, str]:
     return {"status": "ok"}
+
+
+def _normalize_decision(value: str | None) -> str:
+    return str(value or "").strip().lower()
+
+
+def _extract_specialization(programme_code: str | None) -> str:
+    code = str(programme_code or "").strip()
+    if not code:
+        return "N/A"
+
+    specialization = re.sub(r"^\d+\s*[-_ ]*", "", code)
+    specialization = specialization.strip()
+    return specialization or code
+
+
+def _build_students_main_row(student: Etudiant) -> dict[str, Any]:
+    valid_inscriptions: list[Inscription] = []
+    for inscription in student.inscriptions or []:
+        formation = inscription.formation
+        if formation is None:
+            continue
+        annee_univ = formation.annee_universitaire
+        if annee_univ is None:
+            continue
+        valid_inscriptions.append(inscription)
+
+    valid_inscriptions.sort(
+        key=lambda item: (
+            item.formation.annee_universitaire.date_fin or date.min,
+            int(item.id or 0),
+        )
+    )
+
+    specialization = "N/A"
+    formation_label = "N/A"
+    graduation = "N/A"
+    jury_decision = "N/A"
+    group_code = "N/A"
+
+    if valid_inscriptions:
+        last_inscription = valid_inscriptions[-1]
+        last_formation = last_inscription.formation
+        last_programme = last_formation.programme if last_formation else None
+
+        specialization = _extract_specialization(last_programme.code if last_programme else None)
+
+        start_years: list[int] = []
+        end_years: list[int] = []
+        admitted_end_years: list[int] = []
+
+        for inscription in valid_inscriptions:
+            annee_univ: AnneeUniversitaire = inscription.formation.annee_universitaire
+            if annee_univ.date_debut:
+                start_years.append(int(annee_univ.date_debut.year))
+            if annee_univ.date_fin:
+                end_year = int(annee_univ.date_fin.year)
+                end_years.append(end_year)
+                if _normalize_decision(inscription.decisionJury) == "admis":
+                    admitted_end_years.append(end_year)
+
+        if start_years and end_years:
+            formation_label = f"{specialization} {min(start_years)}-{max(end_years)}"
+
+        admitted_unique = sorted(set(admitted_end_years))
+        if len(admitted_unique) >= 5:
+            graduation = str(admitted_unique[4])
+        elif len(admitted_unique) == 4:
+            graduation = str(admitted_unique[3])
+
+        jury_decision = str(last_inscription.decisionJury or "").strip() or "N/A"
+        group_code = str(last_inscription.groupe.code if last_inscription.groupe else "").strip() or "N/A"
+
+    return {
+        "student_id": int(student.id),
+        "matricule": student.matricule,
+        "last_name": student.nom,
+        "first_name": student.prenom,
+        "diploma": "Ingenieur",
+        "specialization": specialization,
+        "formation": formation_label,
+        "group": group_code,
+        "graduation": graduation,
+        "jury_decision": jury_decision,
+    }
 
 
 def _parse_date(value: str | None) -> date | None:
@@ -1095,6 +1181,96 @@ async def delete_completed_extraction(record_id: str) -> dict:
     if not deleted:
         raise HTTPException(status_code=404, detail="Completed extraction record not found")
     return {"status": "ok", "deleted_id": record_id}
+
+
+@app.get("/students")
+async def list_students(
+    q: str | None = Query(default=None),
+    specialization: str | None = Query(default=None),
+    diploma: str | None = Query(default=None),
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=15, ge=1, le=200),
+) -> dict:
+    q_norm = str(q or "").strip().lower()
+    specialization_norm = str(specialization or "").strip().lower()
+    diploma_norm = str(diploma or "").strip().lower()
+
+    with get_session() as db:
+        students = (
+            db.query(Etudiant)
+            .options(
+                selectinload(Etudiant.inscriptions)
+                .selectinload(Inscription.formation)
+                .selectinload(Formation.programme),
+                selectinload(Etudiant.inscriptions)
+                .selectinload(Inscription.formation)
+                .selectinload(Formation.annee_universitaire),
+                selectinload(Etudiant.inscriptions).selectinload(Inscription.groupe),
+            )
+            .order_by(Etudiant.nom.asc(), Etudiant.prenom.asc(), Etudiant.id.asc())
+            .all()
+        )
+        rows = [_build_students_main_row(student) for student in students]
+
+    if q_norm:
+        rows = [
+            row
+            for row in rows
+            if q_norm in str(row.get("matricule") or "").lower()
+            or q_norm in str(row.get("last_name") or "").lower()
+            or q_norm in str(row.get("first_name") or "").lower()
+        ]
+
+    if specialization_norm:
+        rows = [
+            row
+            for row in rows
+            if str(row.get("specialization") or "").lower() == specialization_norm
+        ]
+
+    if diploma_norm:
+        rows = [
+            row
+            for row in rows
+            if str(row.get("diploma") or "").lower() == diploma_norm
+        ]
+
+    total = len(rows)
+    start = (page - 1) * page_size
+    end = start + page_size
+
+    return {
+        "page": page,
+        "page_size": page_size,
+        "total": total,
+        "items": rows[start:end],
+    }
+
+
+@app.get("/students/{student_id}")
+async def get_student(student_id: int) -> dict:
+    with get_session() as db:
+        student = (
+            db.query(Etudiant)
+            .options(
+                selectinload(Etudiant.inscriptions)
+                .selectinload(Inscription.formation)
+                .selectinload(Formation.programme),
+                selectinload(Etudiant.inscriptions)
+                .selectinload(Inscription.formation)
+                .selectinload(Formation.annee_universitaire),
+                selectinload(Etudiant.inscriptions).selectinload(Inscription.groupe),
+            )
+            .filter(Etudiant.id == student_id)
+            .first()
+        )
+
+        if not student:
+            raise HTTPException(status_code=404, detail="Student not found")
+
+        row = _build_students_main_row(student)
+
+    return row
 
 
 @app.post("/verify/students/save")

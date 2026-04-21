@@ -157,5 +157,23 @@
     });
   };
 
+  ApiClient.prototype.getStudents = async function (params) {
+    var p = params || {};
+    var query = new URLSearchParams();
+
+    if (p.q) query.set('q', p.q);
+    if (p.specialization) query.set('specialization', p.specialization);
+    if (p.diploma) query.set('diploma', p.diploma);
+    if (typeof p.page === 'number') query.set('page', String(p.page));
+    if (typeof p.pageSize === 'number') query.set('page_size', String(p.pageSize));
+
+    var suffix = query.toString() ? ('?' + query.toString()) : '';
+    return this._request('/students' + suffix);
+  };
+
+  ApiClient.prototype.getStudentById = async function (studentId) {
+    return this._request('/students/' + encodeURIComponent(studentId));
+  };
+
   global.DigitizationApiClient = ApiClient;
 })(window);
