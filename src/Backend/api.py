@@ -16,12 +16,13 @@ from fastapi import Body, FastAPI, File, Form, HTTPException, Query, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
-from sqlalchemy import func
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy import func, inspect, text
 from sqlalchemy.orm import selectinload
 
 from src.Backend.extraction_service import ExtractionCancelledError, extract_pdf_with_page_mapping_async
-from src.Database.models import AnneeUniversitaire, Etudiant, Formation, Inscription
-from src.services.database import get_session, init_database
+from src.Database.models import AnneeUniversitaire, Etudiant, Formation, Inscription, Matiere, Module, PeriodeProgramme, Programme
+from src.services.database import engine, get_session, init_database
 from src.services.fuzzy_name_service import (
     apply_student_search_keys,
     rebuild_student_search_keys,
@@ -183,6 +184,64 @@ def _parse_date(value: str | None) -> date | None:
 def _db_writes_enabled() -> bool:
     raw = os.getenv("ALLOW_DB_WRITES", "true").strip().lower()
     return raw in {"1", "true", "yes", "on"}
+
+
+def _as_bool(value: Any) -> bool:
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, (int, float)):
+        return bool(value)
+    if value is None:
+        return False
+    return str(value).strip().lower() in {"1", "true", "yes", "on", "doctorat", "doctoral"}
+
+
+def _serialize_programme(programme: Programme) -> dict[str, Any]:
+    return {
+        "id": int(programme.id),
+        "code": programme.code,
+        "title": programme.titre,
+        "doctorat": bool(programme.doctorat),
+        "diploma_label": "Doctorat" if bool(programme.doctorat) else "Ingenieur",
+        "formations_count": len(programme.formations or []),
+        "periods_count": len(programme.periodes or []),
+        "created_at": programme.created_at.isoformat() if programme.created_at else None,
+        "updated_at": programme.updated_at.isoformat() if programme.updated_at else None,
+    }
+
+
+def _serialize_matiere(matiere: Matiere) -> dict[str, Any]:
+    modules = list(matiere.modules or [])
+    ordered_periods = sorted(
+        {
+            str(module.periode.libelle).strip()
+            for module in modules
+            if module.periode and str(module.periode.libelle or "").strip()
+        }
+    )
+    return {
+        "id": int(matiere.id),
+        "code": matiere.code,
+        "title": matiere.title,
+        "coefficient": float(matiere.coefficient),
+        "module_count": len(modules),
+        "periods": ordered_periods,
+        "periods_label": ", ".join(ordered_periods) if ordered_periods else "Non assignee",
+        "created_at": matiere.created_at.isoformat() if matiere.created_at else None,
+        "updated_at": matiere.updated_at.isoformat() if matiere.updated_at else None,
+    }
+
+
+def _quote_identifier(identifier: str) -> str:
+    return '"' + str(identifier).replace('"', '""') + '"'
+
+
+def _serialize_db_value(value: Any) -> Any:
+    if isinstance(value, (datetime, date)):
+        return value.isoformat()
+    if isinstance(value, (bytes, bytearray, memoryview)):
+        return bytes(value).hex()
+    return value
 
 
 def _build_processing_progress(extraction: dict | None) -> dict:
@@ -1473,6 +1532,359 @@ async def rebuild_students_search_index(batch_size: int = Query(default=500, ge=
         "status": "ok",
         **result,
     }
+
+
+@app.get("/database/tables")
+async def list_database_tables(include_empty: bool = Query(default=True)) -> dict:
+    schema = inspect(engine)
+    table_names = sorted(schema.get_table_names())
+    items: list[dict[str, Any]] = []
+
+    with engine.connect() as conn:
+        for table_name in table_names:
+            columns = schema.get_columns(table_name)
+            primary_key = schema.get_pk_constraint(table_name).get("constrained_columns") or []
+            row_count = int(
+                conn.execute(text(f"SELECT COUNT(*) FROM {_quote_identifier(table_name)}")).scalar() or 0
+            )
+
+            if not include_empty and row_count == 0:
+                continue
+
+            items.append(
+                {
+                    "name": table_name,
+                    "row_count": row_count,
+                    "column_count": len(columns),
+                    "columns": [str(column.get("name") or "") for column in columns],
+                    "primary_key": [str(column) for column in primary_key],
+                }
+            )
+
+    return {"count": len(items), "items": items}
+
+
+@app.get("/database/tables/{table_name}/rows")
+async def list_database_table_rows(
+    table_name: str,
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=25, ge=1, le=200),
+    q: str | None = Query(default=None),
+    sort_by: str | None = Query(default=None),
+    sort_dir: str = Query(default="asc"),
+) -> dict:
+    schema = inspect(engine)
+    table_names = set(schema.get_table_names())
+    if table_name not in table_names:
+        raise HTTPException(status_code=404, detail="Table not found")
+
+    columns_meta = schema.get_columns(table_name)
+    columns = [str(col.get("name") or "") for col in columns_meta if str(col.get("name") or "")]
+    if not columns:
+        return {
+            "table": table_name,
+            "count": 0,
+            "page": page,
+            "page_size": page_size,
+            "total_pages": 0,
+            "has_next": False,
+            "has_prev": False,
+            "columns": [],
+            "items": [],
+        }
+
+    primary_key = schema.get_pk_constraint(table_name).get("constrained_columns") or []
+    fallback_sort = primary_key[0] if primary_key else columns[0]
+    sort_column = sort_by if sort_by in columns else fallback_sort
+    sort_direction = "DESC" if str(sort_dir).strip().lower() == "desc" else "ASC"
+
+    params: dict[str, Any] = {}
+    where_sql = ""
+    search_term = (q or "").strip()
+    if search_term:
+        conditions = [f"CAST({_quote_identifier(column)} AS TEXT) LIKE :q" for column in columns]
+        where_sql = " WHERE " + " OR ".join(conditions)
+        params["q"] = f"%{search_term}%"
+
+    quoted_table = _quote_identifier(table_name)
+    quoted_columns = ", ".join(_quote_identifier(column) for column in columns)
+
+    count_stmt = text(f"SELECT COUNT(*) FROM {quoted_table}{where_sql}")
+    data_stmt = text(
+        f"SELECT {quoted_columns} FROM {quoted_table}{where_sql} "
+        f"ORDER BY {_quote_identifier(sort_column)} {sort_direction} "
+        "LIMIT :limit OFFSET :offset"
+    )
+
+    offset = (page - 1) * page_size
+    with engine.connect() as conn:
+        total_rows = int(conn.execute(count_stmt, params).scalar() or 0)
+
+        query_params = dict(params)
+        query_params.update({"limit": page_size, "offset": offset})
+        rows = conn.execute(data_stmt, query_params).mappings().all()
+
+    items = [{key: _serialize_db_value(value) for key, value in row.items()} for row in rows]
+    total_pages = ((total_rows - 1) // page_size) + 1 if total_rows > 0 else 0
+
+    return {
+        "table": table_name,
+        "count": total_rows,
+        "page": page,
+        "page_size": page_size,
+        "total_pages": total_pages,
+        "has_next": page < total_pages,
+        "has_prev": page > 1,
+        "sort_by": sort_column,
+        "sort_dir": sort_direction.lower(),
+        "query": search_term,
+        "columns": [
+            {
+                "name": str(col.get("name") or ""),
+                "type": str(col.get("type") or ""),
+                "nullable": bool(col.get("nullable", True)),
+            }
+            for col in columns_meta
+        ],
+        "items": items,
+    }
+
+
+@app.get("/database/programmes")
+async def list_programmes(q: str | None = Query(default=None)) -> dict:
+    with get_session() as db:
+        query = (
+            db.query(Programme)
+            .options(selectinload(Programme.formations), selectinload(Programme.periodes))
+            .order_by(Programme.code.asc(), Programme.titre.asc())
+        )
+        if q:
+            pattern = f"%{q.strip().lower()}%"
+            query = query.filter(
+                func.lower(Programme.code).like(pattern) | func.lower(Programme.titre).like(pattern)
+            )
+        items = [_serialize_programme(programme) for programme in query.all()]
+
+    return {"count": len(items), "items": items}
+
+
+@app.post("/database/programmes")
+async def create_programme(payload: dict = Body(...)) -> dict:
+    code = str(payload.get("code") or "").strip().upper()
+    title = str(payload.get("title") or "").strip()
+    doctorat = _as_bool(payload.get("doctorat"))
+
+    if not code or not title:
+        raise HTTPException(status_code=400, detail="code and title are required")
+
+    try:
+        with get_session() as db:
+            existing = db.query(Programme).filter(Programme.code == code).first()
+            if existing:
+                raise HTTPException(status_code=409, detail="A programme with this code already exists")
+
+            programme = Programme(code=code, titre=title, doctorat=1 if doctorat else 0)
+            db.add(programme)
+            db.flush()
+            db.refresh(programme)
+            db.refresh(programme, attribute_names=["formations", "periodes"])
+            item = _serialize_programme(programme)
+    except IntegrityError as exc:
+        raise HTTPException(status_code=409, detail="Unable to create programme") from exc
+
+    return {"status": "ok", "item": item}
+
+
+@app.put("/database/programmes/{programme_id}")
+async def update_programme(programme_id: int, payload: dict = Body(...)) -> dict:
+    code = str(payload.get("code") or "").strip().upper()
+    title = str(payload.get("title") or "").strip()
+    doctorat = _as_bool(payload.get("doctorat"))
+
+    if not code or not title:
+        raise HTTPException(status_code=400, detail="code and title are required")
+
+    try:
+        with get_session() as db:
+            programme = (
+                db.query(Programme)
+                .options(selectinload(Programme.formations), selectinload(Programme.periodes))
+                .filter(Programme.id == programme_id)
+                .first()
+            )
+            if not programme:
+                raise HTTPException(status_code=404, detail="Programme not found")
+
+            duplicate = db.query(Programme).filter(Programme.code == code, Programme.id != programme_id).first()
+            if duplicate:
+                raise HTTPException(status_code=409, detail="Another programme already uses this code")
+
+            programme.code = code
+            programme.titre = title
+            programme.doctorat = 1 if doctorat else 0
+            db.flush()
+            db.refresh(programme)
+            item = _serialize_programme(programme)
+    except IntegrityError as exc:
+        raise HTTPException(status_code=409, detail="Unable to update programme") from exc
+
+    return {"status": "ok", "item": item}
+
+
+@app.delete("/database/programmes/{programme_id}")
+async def delete_programme(programme_id: int) -> dict:
+    with get_session() as db:
+        programme = (
+            db.query(Programme)
+            .options(selectinload(Programme.formations), selectinload(Programme.periodes))
+            .filter(Programme.id == programme_id)
+            .first()
+        )
+        if not programme:
+            raise HTTPException(status_code=404, detail="Programme not found")
+
+        if programme.formations:
+            raise HTTPException(
+                status_code=409,
+                detail="Programme cannot be deleted because it is linked to formations",
+            )
+
+        db.delete(programme)
+
+    return {"status": "ok", "deleted_id": programme_id}
+
+
+@app.get("/database/matieres")
+async def list_matieres(q: str | None = Query(default=None)) -> dict:
+    with get_session() as db:
+        query = (
+            db.query(Matiere)
+            .options(selectinload(Matiere.modules).selectinload(Module.periode))
+            .order_by(Matiere.code.asc(), Matiere.title.asc())
+        )
+        if q:
+            pattern = f"%{q.strip().lower()}%"
+            query = query.filter(
+                func.lower(Matiere.code).like(pattern) | func.lower(Matiere.title).like(pattern)
+            )
+        items = [_serialize_matiere(matiere) for matiere in query.all()]
+
+    return {"count": len(items), "items": items}
+
+
+@app.post("/database/matieres")
+async def create_matiere(payload: dict = Body(...)) -> dict:
+    code = str(payload.get("code") or "").strip().upper()
+    title = str(payload.get("title") or "").strip()
+    coefficient_raw = payload.get("coefficient")
+
+    if not code or not title:
+        raise HTTPException(status_code=400, detail="code and title are required")
+
+    try:
+        coefficient = float(coefficient_raw)
+    except (TypeError, ValueError) as exc:
+        raise HTTPException(status_code=400, detail="coefficient must be a number") from exc
+
+    if coefficient <= 0:
+        raise HTTPException(status_code=400, detail="coefficient must be greater than 0")
+
+    try:
+        with get_session() as db:
+            existing = (
+                db.query(Matiere)
+                .filter(Matiere.code == code, Matiere.title == title, Matiere.coefficient == coefficient)
+                .first()
+            )
+            if existing:
+                raise HTTPException(status_code=409, detail="This matiere already exists")
+
+            matiere = Matiere(code=code, title=title, coefficient=coefficient)
+            db.add(matiere)
+            db.flush()
+            db.refresh(matiere)
+            db.refresh(matiere, attribute_names=["modules"])
+            item = _serialize_matiere(matiere)
+    except IntegrityError as exc:
+        raise HTTPException(status_code=409, detail="Unable to create matiere") from exc
+
+    return {"status": "ok", "item": item}
+
+
+@app.put("/database/matieres/{matiere_id}")
+async def update_matiere(matiere_id: int, payload: dict = Body(...)) -> dict:
+    code = str(payload.get("code") or "").strip().upper()
+    title = str(payload.get("title") or "").strip()
+    coefficient_raw = payload.get("coefficient")
+
+    if not code or not title:
+        raise HTTPException(status_code=400, detail="code and title are required")
+
+    try:
+        coefficient = float(coefficient_raw)
+    except (TypeError, ValueError) as exc:
+        raise HTTPException(status_code=400, detail="coefficient must be a number") from exc
+
+    if coefficient <= 0:
+        raise HTTPException(status_code=400, detail="coefficient must be greater than 0")
+
+    try:
+        with get_session() as db:
+            matiere = (
+                db.query(Matiere)
+                .options(selectinload(Matiere.modules).selectinload(Module.periode))
+                .filter(Matiere.id == matiere_id)
+                .first()
+            )
+            if not matiere:
+                raise HTTPException(status_code=404, detail="Matiere not found")
+
+            duplicate = (
+                db.query(Matiere)
+                .filter(
+                    Matiere.id != matiere_id,
+                    Matiere.code == code,
+                    Matiere.title == title,
+                    Matiere.coefficient == coefficient,
+                )
+                .first()
+            )
+            if duplicate:
+                raise HTTPException(status_code=409, detail="Another matiere already uses these values")
+
+            matiere.code = code
+            matiere.title = title
+            matiere.coefficient = coefficient
+            db.flush()
+            db.refresh(matiere)
+            item = _serialize_matiere(matiere)
+    except IntegrityError as exc:
+        raise HTTPException(status_code=409, detail="Unable to update matiere") from exc
+
+    return {"status": "ok", "item": item}
+
+
+@app.delete("/database/matieres/{matiere_id}")
+async def delete_matiere(matiere_id: int) -> dict:
+    with get_session() as db:
+        matiere = (
+            db.query(Matiere)
+            .options(selectinload(Matiere.modules))
+            .filter(Matiere.id == matiere_id)
+            .first()
+        )
+        if not matiere:
+            raise HTTPException(status_code=404, detail="Matiere not found")
+
+        if matiere.modules:
+            raise HTTPException(
+                status_code=409,
+                detail="Matiere cannot be deleted because it is linked to modules",
+            )
+
+        db.delete(matiere)
+
+    return {"status": "ok", "deleted_id": matiere_id}
 
 
 if FRONTEND_ROOT is not None:
