@@ -11,7 +11,7 @@
 <body>
 <div class="app">
 
-<!-- ═════ SIDEBAR ═════ -->
+
 <div class="sidebar" id="sidebar">
          <div class="sidebar-logo">
       <element class="sidebar-logo-img">
@@ -143,7 +143,7 @@
  
     <div class="content">
 
-      <!-- ══════════ STUDENTS LIST PAGE ══════════ -->
+      
       <div class="page active" id="page-students">
 
         <!-- Filter Bar -->
@@ -160,8 +160,8 @@
               <div class="filter-label">Diploma</div>
               <select class="filter-select" id="diplomaFilter" onchange="filterTable()">
                 <option value="">All Diplomas</option>
-                <option value="Ingénieur">Ingénieur</option>
-                <option value="Technicien Supérieur">Technicien Supérieur</option>
+                <option value="Ingenieur">Ingenieur</option>
+                <option value="Technicien Superieur">Technicien Superieur</option>
               </select>
             </div>
             <div class="filter-group">
@@ -206,7 +206,7 @@
             <button class="pag-btn" id="prevBtn" onclick="changePage(-1)" disabled>
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>
             </button>
-            <span class="pag-info" id="pagInfo">1 – 15</span>
+            <span class="pag-info" id="pagInfo">1 - 15</span>
             <button class="pag-btn" id="nextBtn" onclick="changePage(1)">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
             </button>
@@ -215,7 +215,7 @@
 
       </div><!-- end students page -->
 
-      <!-- ══════════ PROFILE PAGE ══════════ -->
+      
       <div class="page" id="page-profile">
 
         <button class="back-btn" onclick="showStudentsList()">
@@ -276,17 +276,45 @@
           <!-- Year block -->
           <div class="year-block">
             <div class="year-header">
-              <div>
-                <div class="year-title">Academic Year: 1974–1975</div>
+              <div class="year-head-main">
+                <div class="year-select-card">
+                  <div class="year-select-line">
+                    <div class="year-title year-title-select">
+                      <span>Academic Year:</span>
+                      <span id="academicYearValue" class="year-dropdown-value">1974-1975</span>
+                      <select id="academicYearSelect" class="year-dropdown" aria-label="Academic Year">
+                        <option value="1974-1975">1974-1975</option>
+                        <option value="1975-1976">1975-1976</option>
+                        <option value="1976-1977">1976-1977</option>
+                        <option value="1977-1978">1977-1978</option>
+                        <option value="1978-1979">1978-1979</option>
+                        <option value="1979-1980">1979-1980</option>
+                        <option value="1980-1981">1980-1981</option>
+                        <option value="1981-1982">1981-1982</option>
+                        <option value="1982-1983">1982-1983</option>
+                        <option value="1983-1984">1983-1984</option>
+                        <option value="1984-1985">1984-1985</option>
+                        <option value="1985-1986">1985-1986</option>
+                        <option value="1986-1987">1986-1987</option>
+                        <option value="1987-1988">1987-1988</option>
+                      </select>
+                    </div>
+                    <svg class="year-select-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                  </div>
+                </div>
                 <div class="year-sub">Formation: AH (Architecture Hardware) • Group A</div>
               </div>
-              <div>
-                <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--text-muted);text-align:right;margin-bottom:4px;">Period System</div>
+              <div class="year-period-wrap">
                 <div class="period-badge">Semester</div>
+                <div class="period-label">Period System</div>
               </div>
+              <button class="transcript-btn" type="button">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
+                <span>Export the academic transcript</span>
+              </button>
             </div>
 
-            <div class="year-body">
+            <div class="year-body"> 
               <!-- Semestre 1 -->
               <div class="semester-section">
                 <div class="sem-title-row">
@@ -298,13 +326,7 @@
                     <tr>
                       <th>Module</th>
                       <th>Subject</th>
-                      <th>Coordinator</th>
                       <th>Coef.</th>
-                      <th>Credits</th>
-                      <th>Exam</th>
-                      <th>TD</th>
-                      <th>TP</th>
-                      <th>Project</th>
                       <th class="sem1-final">Final</th>
                       <th class="sem1-status">Status</th>
                     </tr>
@@ -313,78 +335,68 @@
                     <tr>
                       <td><div class="mod-code">MOD-ALG01-S1</div></td>
                       <td><div class="mod-subject">Algèbre</div></td>
-                      <td><div class="mod-coord">Boudjemaa A.</div></td>
-                      <td>3</td><td>6</td>
-                      <td class="mod-grade">15.50</td>
-                      <td class="mod-grade">14.00</td>
-                      <td class="mod-dash">-</td>
-                      <td class="mod-dash">-</td>
+                      <td>3</td>
                       <td class="mod-final sem1-final">14.90</td>
-                      <td class="sem1-status"><span class="status-badge badge-admitted">Validé</span></td>
+                      <td class="sem1-status"><span class="status-badge badge-admitted">Validated</span></td>
                     </tr>
                     <tr>
                       <td><div class="mod-code">MOD-ANA01-S1</div></td>
                       <td><div class="mod-subject">Analyse Mathématique</div></td>
-                      <td><div class="mod-coord">Cherif F.</div></td>
-                      <td>3</td><td>6</td>
-                      <td class="mod-grade">14.00</td>
-                      <td class="mod-grade">13.50</td>
-                      <td class="mod-dash">-</td>
-                      <td class="mod-dash">-</td>
+                      <td>3</td>
                       <td class="mod-final sem1-final">13.80</td>
-                      <td class="sem1-status"><span class="status-badge badge-admitted">Validé</span></td>
+                      <td class="sem1-status"><span class="status-badge badge-admitted">Validated</span></td>
                     </tr>
                     <tr>
                       <td><div class="mod-code">MOD-PROG01-S1</div></td>
                       <td><div class="mod-subject">Programmation Structurée</div></td>
-                      <td><div class="mod-coord">Cherif F.</div></td>
-                      <td>3</td><td>6</td>
-                      <td class="mod-grade">16.00</td>
-                      <td class="mod-grade">15.00</td>
-                      <td class="mod-grade">14.50</td>
-                      <td class="mod-dash">-</td>
+                      <td>3</td>
                       <td class="mod-final sem1-final">15.30</td>
-                      <td class="sem1-status"><span class="status-badge badge-admitted">Validé</span></td>
+                      <td class="sem1-status"><span class="status-badge badge-admitted">Validated</span></td>
                     </tr>
                   </tbody>
                 </table>
+              </div>
 
-                <!-- EU blocks -->
-                <div class="eu-block">
-                  <div>
-                    <div class="eu-name">EU Mathématiques Fondamentales</div>
-                    <div class="eu-type">Unité d'Enseignement (EU)</div>
-                  </div>
-                  <div class="eu-stats">
-                    <div class="eu-stat">
-                      <div class="eu-stat-label">Average</div>
-                      <div class="eu-stat-val">14.35</div>
-                    </div>
-                    <div class="eu-stat">
-                      <div class="eu-stat-label">Credits</div>
-                      <div class="eu-stat-val">12</div>
-                    </div>
-                    <span class="status-badge badge-admitted">Validé</span>
-                  </div>
+              <!-- Semestre 2 -->
+              <div class="semester-section">
+                <div class="sem-title-row">
+                  <div class="sem-title">Semestre 2</div>
+                  <div class="sem-count">(3 modules)</div>
                 </div>
-
-                <div class="eu-block">
-                  <div>
-                    <div class="eu-name">EU Informatique Fondamentale</div>
-                    <div class="eu-type">Unité d'Enseignement (EU)</div>
-                  </div>
-                  <div class="eu-stats">
-                    <div class="eu-stat">
-                      <div class="eu-stat-label">Average</div>
-                      <div class="eu-stat-val">15.30</div>
-                    </div>
-                    <div class="eu-stat">
-                      <div class="eu-stat-label">Credits</div>
-                      <div class="eu-stat-val">6</div>
-                    </div>
-                    <span class="status-badge badge-admitted">Validé</span>
-                  </div>
-                </div>
+                <table class="sem2-table">
+                  <thead>
+                    <tr>
+                      <th>Module</th>
+                      <th>Subject</th>
+                      <th>Coef.</th>
+                      <th class="sem2-final">Final</th>
+                      <th class="sem2-status">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td><div class="mod-code">MOD-ARCH01-S2</div></td>
+                      <td><div class="mod-subject">Architecture des Ordinateurs</div></td>
+                      <td>3</td>
+                      <td class="mod-final sem2-final">15.50</td>
+                      <td class="sem2-status"><span class="status-badge badge-admitted">Validated</span></td>
+                    </tr>
+                    <tr>
+                      <td><div class="mod-code">MOD-BD01-S2</div></td>
+                      <td><div class="mod-subject">Bases de Données</div></td>
+                      <td>2</td>
+                      <td class="mod-final sem2-final">14.00</td>
+                      <td class="sem2-status"><span class="status-badge badge-admitted">Validated</span></td>
+                    </tr>
+                    <tr>
+                      <td><div class="mod-code">MOD-IA01-S2</div></td>
+                      <td><div class="mod-subject">Intelligence Artificielle</div></td>
+                      <td>2</td>
+                      <td class="mod-final sem2-final">16.00</td>
+                      <td class="sem2-status"><span class="status-badge badge-failed">Failed</span></td>
+                    </tr>
+                  </tbody>
+                </table>
 
                 <!-- Yearly summary -->
                 <div class="yearly-summary">
@@ -407,49 +419,6 @@
                 </div>
               </div>
 
-              <!-- Semestre 2 -->
-              <div class="semester-section">
-                <div class="sem-title-row">
-                  <div class="sem-title">Semestre 2</div>
-                  <div class="sem-count">(3 modules)</div>
-                </div>
-                <table class="sem2-table">
-                  <thead>
-                    <tr>
-                      <th>Module</th>
-                      <th>Subject</th>
-                      <th>Coef.</th>
-                      <th>Credits</th>
-                      <th>Exam</th>
-                      <th>Status</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr>
-                      <td><div class="mod-code">MOD-ARCH01-S2</div></td>
-                      <td><div class="mod-subject">Architecture des Ordinateurs</div></td>
-                      <td>3</td><td>6</td>
-                      <td class="mod-dash">-</td>
-                      <td class="mod-dash">-</td>
-                    </tr>
-                    <tr>
-                      <td><div class="mod-code">MOD-BD01-S2</div></td>
-                      <td><div class="mod-subject">Bases de Données</div></td>
-                      <td>2</td><td>5</td>
-                      <td class="mod-dash">-</td>
-                      <td class="mod-dash">-</td>
-                    </tr>
-                    <tr>
-                      <td><div class="mod-code">MOD-IA01-S2</div></td>
-                      <td><div class="mod-subject">Intelligence Artificielle</div></td>
-                      <td>2</td><td>5</td>
-                      <td class="mod-dash">-</td>
-                      <td class="mod-dash">-</td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-
             </div><!-- year-body -->
           </div><!-- year-block -->
         </div><!-- academic-card -->
@@ -460,7 +429,7 @@
           <div class="summary-grid">
             <div class="sum-item">
               <div class="sum-label">Overall Diploma Result</div>
-              <div class="sum-val" id="prof-result">Ingénieur en Informatique – AH</div>
+              <div class="sum-val" id="prof-result">IngÃ©nieur en Informatique â€“ AH</div>
             </div>
             <div class="sum-item status-item">
               <div class="sum-label">Graduation Status</div>
