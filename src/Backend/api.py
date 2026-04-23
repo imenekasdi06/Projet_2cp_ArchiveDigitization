@@ -21,7 +21,18 @@ from sqlalchemy import func, inspect, text
 from sqlalchemy.orm import selectinload
 
 from src.Backend.extraction_service import ExtractionCancelledError, extract_pdf_with_page_mapping_async
-from src.Database.models import AnneeUniversitaire, Etudiant, Formation, Inscription, Matiere, Module, PeriodeProgramme, Programme
+from src.Database.models import (
+    AnneeUniversitaire,
+    Etudiant,
+    Formation,
+    Inscription,
+    InscriptionPeriode,
+    Matiere,
+    Module,
+    PeriodeProgramme,
+    Programme,
+    Resultat,
+)
 from src.services.database import engine, get_session, init_database
 from src.services.fuzzy_name_service import (
     apply_student_search_keys,
@@ -104,6 +115,15 @@ def _extract_specialization(programme_code: str | None) -> str:
     return specialization or code
 
 
+def _compute_graduation_year_from_admitted_end_years(admitted_end_years: list[int]) -> str:
+    admitted_unique = sorted(set(int(value) for value in admitted_end_years if value is not None))
+    if len(admitted_unique) >= 5:
+        return str(admitted_unique[4])
+    if len(admitted_unique) == 4:
+        return str(admitted_unique[3])
+    return "N/A"
+
+
 def _build_students_main_row(student: Etudiant) -> dict[str, Any]:
     valid_inscriptions: list[Inscription] = []
     for inscription in student.inscriptions or []:
@@ -152,11 +172,7 @@ def _build_students_main_row(student: Etudiant) -> dict[str, Any]:
         if start_years and end_years:
             formation_label = f"{specialization} {min(start_years)}-{max(end_years)}"
 
-        admitted_unique = sorted(set(admitted_end_years))
-        if len(admitted_unique) >= 5:
-            graduation = str(admitted_unique[4])
-        elif len(admitted_unique) == 4:
-            graduation = str(admitted_unique[3])
+        graduation = _compute_graduation_year_from_admitted_end_years(admitted_end_years)
 
         jury_decision = str(last_inscription.decisionJury or "").strip() or "N/A"
         group_code = str(last_inscription.groupe.code if last_inscription.groupe else "").strip() or "N/A"
@@ -172,6 +188,170 @@ def _build_students_main_row(student: Etudiant) -> dict[str, Any]:
         "group": group_code,
         "graduation": graduation,
         "jury_decision": jury_decision,
+    }
+
+
+def _format_academic_year(annee_univ: AnneeUniversitaire | None) -> str:
+    if not annee_univ:
+        return "N/A"
+
+    if annee_univ.date_debut and annee_univ.date_fin:
+        return f"{annee_univ.date_debut.year}-{annee_univ.date_fin.year}"
+
+    label = str(annee_univ.annee or "").strip()
+    return label or "N/A"
+
+
+def _build_student_profile(student: Etudiant, academic_year: str | None = None) -> dict[str, Any]:
+    valid_inscriptions: list[Inscription] = []
+    for inscription in student.inscriptions or []:
+        formation = inscription.formation
+        if formation is None or formation.annee_universitaire is None:
+            continue
+        valid_inscriptions.append(inscription)
+
+    valid_inscriptions.sort(
+        key=lambda item: (
+            item.formation.annee_universitaire.date_fin or date.min,
+            int(item.id or 0),
+        )
+    )
+
+    admitted_end_years: list[int] = []
+    year_candidates: list[dict[str, Any]] = []
+    selected_by_year: dict[str, Inscription] = {}
+
+    for inscription in valid_inscriptions:
+        annee_univ = inscription.formation.annee_universitaire
+        year_label = _format_academic_year(annee_univ)
+
+        sort_start = int(annee_univ.date_debut.year) if annee_univ.date_debut else -1
+        sort_end = int(annee_univ.date_fin.year) if annee_univ.date_fin else -1
+
+        year_candidates.append(
+            {
+                "label": year_label,
+                "sort_start": sort_start,
+                "sort_end": sort_end,
+            }
+        )
+        selected_by_year[year_label] = inscription
+
+        if annee_univ.date_fin and _normalize_decision(inscription.decisionJury) == "admis":
+            admitted_end_years.append(int(annee_univ.date_fin.year))
+
+    seen_years: set[str] = set()
+    sorted_years = sorted(
+        year_candidates,
+        key=lambda item: (int(item["sort_start"]), int(item["sort_end"]), str(item["label"])),
+    )
+    academic_years: list[str] = []
+    for item in sorted_years:
+        label = str(item["label"])
+        if label in seen_years:
+            continue
+        seen_years.add(label)
+        academic_years.append(label)
+
+    selected_year: str | None = None
+    requested_year = str(academic_year or "").strip()
+    if requested_year and requested_year in selected_by_year:
+        selected_year = requested_year
+    elif academic_years:
+        selected_year = academic_years[-1]
+
+    selected_inscription = selected_by_year.get(selected_year) if selected_year else None
+
+    specialization = "N/A"
+    group_code = "N/A"
+    jury_decision = "N/A"
+    yearly_average: float | None = None
+    yearly_rank: int | None = None
+    retake = False
+    periods: list[dict[str, Any]] = []
+
+    if selected_inscription:
+        formation = selected_inscription.formation
+        programme = formation.programme if formation else None
+
+        specialization = _extract_specialization(programme.code if programme else None)
+        group_code = str(selected_inscription.groupe.code if selected_inscription.groupe else "").strip() or "N/A"
+        jury_decision = str(selected_inscription.decisionJury or "").strip() or "N/A"
+        yearly_average = float(selected_inscription.moy) if selected_inscription.moy is not None else None
+        yearly_rank = int(selected_inscription.rang) if selected_inscription.rang is not None else None
+        retake = bool(selected_inscription.rattrapage)
+
+        for inscription_periode in selected_inscription.periodes or []:
+            periode = inscription_periode.periode_programme
+            period_label = str(periode.libelle if periode else "N/A").strip() or "N/A"
+            period_order = int(periode.ordre if periode and periode.ordre is not None else 999)
+
+            modules: list[dict[str, Any]] = []
+            for result in inscription_periode.resultats or []:
+                module = result.module
+                matiere = module.matiere if module else None
+
+                final_score = float(result.moy) if result.moy is not None else None
+                if final_score is None:
+                    status = "N/A"
+                    status_code = "unknown"
+                elif final_score >= 10:
+                    status = "Validated"
+                    status_code = "validated"
+                else:
+                    status = "Failed"
+                    status_code = "failed"
+
+                modules.append(
+                    {
+                        "module": str(matiere.code if matiere else "N/A").strip() or "N/A",
+                        "subject": str(matiere.title if matiere else "N/A").strip() or "N/A",
+                        "coef": float(matiere.coefficient) if matiere and matiere.coefficient is not None else None,
+                        "final": final_score,
+                        "status": status,
+                        "status_code": status_code,
+                    }
+                )
+
+            modules.sort(key=lambda item: (str(item["module"]), str(item["subject"])))
+
+            periods.append(
+                {
+                    "label": period_label,
+                    "order": period_order,
+                    "average": float(inscription_periode.moy) if inscription_periode.moy is not None else None,
+                    "modules": modules,
+                }
+            )
+
+    periods.sort(key=lambda item: (int(item["order"]), str(item["label"])))
+
+    graduation_year = _compute_graduation_year_from_admitted_end_years(admitted_end_years)
+    graduation_status = (
+        "Graduated"
+        if graduation_year != "N/A"
+        else "Not Graduated (requires at least 4 admitted years)"
+    )
+
+    return {
+        "student_id": int(student.id),
+        "matricule": student.matricule,
+        "last_name": student.nom,
+        "first_name": student.prenom,
+        "diploma": "Ingenieur en Informatique",
+        "specialization": specialization,
+        "academic_years": academic_years,
+        "selected_academic_year": selected_year,
+        "formation_line": f"Formation: {specialization} - Group {group_code}",
+        "group": group_code,
+        "jury_decision": jury_decision,
+        "yearly_average": yearly_average,
+        "yearly_rank": yearly_rank,
+        "retake": retake,
+        "periods": periods,
+        "overall_result": f"Ingenieur en Informatique - {specialization}",
+        "graduation_status": graduation_status,
+        "graduation_year": graduation_year,
     }
 
 
@@ -1271,6 +1451,38 @@ async def get_student(student_id: int) -> dict:
         row = _build_students_main_row(student)
 
     return row
+
+
+@app.get("/students/{student_id}/profile")
+async def get_student_profile(student_id: int, academic_year: str | None = Query(default=None)) -> dict:
+    with get_session() as db:
+        student = (
+            db.query(Etudiant)
+            .options(
+                selectinload(Etudiant.inscriptions)
+                .selectinload(Inscription.formation)
+                .selectinload(Formation.programme),
+                selectinload(Etudiant.inscriptions)
+                .selectinload(Inscription.formation)
+                .selectinload(Formation.annee_universitaire),
+                selectinload(Etudiant.inscriptions).selectinload(Inscription.groupe),
+                selectinload(Etudiant.inscriptions)
+                .selectinload(Inscription.periodes)
+                .selectinload(InscriptionPeriode.periode_programme),
+                selectinload(Etudiant.inscriptions)
+                .selectinload(Inscription.periodes)
+                .selectinload(InscriptionPeriode.resultats)
+                .selectinload(Resultat.module)
+                .selectinload(Module.matiere),
+            )
+            .filter(Etudiant.id == student_id)
+            .first()
+        )
+
+        if not student:
+            raise HTTPException(status_code=404, detail="Student not found")
+
+        return _build_student_profile(student, academic_year=academic_year)
 
 
 @app.post("/verify/students/save")

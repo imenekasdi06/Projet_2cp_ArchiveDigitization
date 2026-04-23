@@ -175,5 +175,15 @@
     return this._request('/students/' + encodeURIComponent(studentId));
   };
 
+  ApiClient.prototype.getStudentProfile = async function (studentId, params) {
+    var p = params || {};
+    var query = new URLSearchParams();
+
+    if (p.academicYear) query.set('academic_year', p.academicYear);
+
+    var suffix = query.toString() ? ('?' + query.toString()) : '';
+    return this._request('/students/' + encodeURIComponent(studentId) + '/profile' + suffix);
+  };
+
   global.DigitizationApiClient = ApiClient;
 })(window);
