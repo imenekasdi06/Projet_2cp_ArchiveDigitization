@@ -306,6 +306,61 @@ def _find_or_create_inscription(
     return inscription
 
 
+def recalculate_formation_ranks(db: Session, *, formation_id: int) -> dict[str, int]:
+    """Recalculate annual ranks for all students in one formation using annual average."""
+    inscriptions = (
+        db.query(Inscription)
+        .filter(Inscription.formation_id == formation_id)
+        .order_by(Inscription.moy.is_(None), Inscription.moy.desc(), Inscription.id.asc())
+        .all()
+    )
+
+    updated = 0
+    ranked_count = 0
+    current_rank = 0
+    previous_moy: float | None = None
+
+    for index, inscription in enumerate(inscriptions, start=1):
+        moy = _to_float(inscription.moy)
+
+        if moy is None:
+            if inscription.rang is not None:
+                inscription.rang = None
+                updated += 1
+            continue
+
+        if previous_moy is None or moy != previous_moy:
+            current_rank = index
+            previous_moy = moy
+
+        ranked_count += 1
+        if inscription.rang != current_rank:
+            inscription.rang = current_rank
+            updated += 1
+
+    if updated:
+        db.flush()
+
+    return {
+        "formation_id": formation_id,
+        "inscriptions_count": len(inscriptions),
+        "ranked_count": ranked_count,
+        "updated_count": updated,
+    }
+
+
+def recalculate_all_formation_ranks(db: Session) -> dict[str, Any]:
+    """One-shot utility to recompute annual ranks for every formation in database."""
+    formation_ids = [row[0] for row in db.query(Formation.id).all()]
+    reports = [recalculate_formation_ranks(db, formation_id=formation_id) for formation_id in formation_ids]
+
+    return {
+        "total_formations": len(formation_ids),
+        "total_updates": sum(int(item.get("updated_count", 0)) for item in reports),
+        "reports": reports,
+    }
+
+
 def _find_or_create_inscription_periode(
     db: Session,
     *,
@@ -910,6 +965,8 @@ def persist_validation_record(db: Session, payload: dict[str, Any]) -> dict[str,
             }
         )
 
+    rank_recalc = recalculate_formation_ranks(db, formation_id=formation.id)
+
     return {
         "status": "ok",
         "programme": {
@@ -927,6 +984,7 @@ def persist_validation_record(db: Session, payload: dict[str, Any]) -> dict[str,
         "formation_id": formation.id,
         "saved_students": saved_students,
         "saved_resultats": saved_resultats,
+        "rank_recalculation": rank_recalc,
         "created_or_updated": created_or_updated,
         "matiere_module_sync": matiere_sync_report,
         "student_report": student_reports,
