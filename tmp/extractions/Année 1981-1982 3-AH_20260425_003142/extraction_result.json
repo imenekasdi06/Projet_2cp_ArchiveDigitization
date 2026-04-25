@@ -1,0 +1,285 @@
+{
+  "file_path": "C:\\Users\\Administrator\\Desktop\\Github\\Projet 2cp\\tmp\\uploads\\batch_20260425_002754_f2e0f04c\\2a9c648390b1\\Année 1981-1982 3-AH.pdf",
+  "run_dir": "C:\\Users\\Administrator\\Desktop\\Github\\Projet 2cp\\tmp\\extractions\\Année 1981-1982 3-AH_20260425_003142",
+  "pages_dir": "C:\\Users\\Administrator\\Desktop\\Github\\Projet 2cp\\tmp\\extractions\\Année 1981-1982 3-AH_20260425_003142\\pages",
+  "total_pages": 4,
+  "ok_pages": 2,
+  "failed_pages": 2,
+  "pages": [
+    {
+      "page_number": 1,
+      "image_path": "C:\\Users\\Administrator\\Desktop\\Github\\Projet 2cp\\tmp\\extractions\\Année 1981-1982 3-AH_20260425_003142\\pages\\page_0001.png",
+      "status": "ok",
+      "attempt": 1,
+      "api_key_suffix": "xfw4",
+      "result": {
+        "type": "cover",
+        "sectionCode": "3-AH",
+        "annee": "1981-1982",
+        "anneeEtude": "3",
+        "section": "AH",
+        "option": null,
+        "institution": null,
+        "error": null,
+        "summary": {
+          "semestre1_moyenne": null,
+          "semestre2_moyenne": null,
+          "general_moyenne": null,
+          "semestre1_rang": null,
+          "semestre2_rang": null,
+          "general_rang": null
+        }
+      },
+      "error": null
+    },
+    {
+      "page_number": 2,
+      "image_path": "C:\\Users\\Administrator\\Desktop\\Github\\Projet 2cp\\tmp\\extractions\\Année 1981-1982 3-AH_20260425_003142\\pages\\page_0002.png",
+      "status": "failed",
+      "attempt": 1,
+      "api_key_suffix": "0feo",
+      "result": null,
+      "error": "403 PERMISSION_DENIED. {'error': {'code': 403, 'message': 'Your project has been denied access. Please contact support.', 'status': 'PERMISSION_DENIED'}}"
+    },
+    {
+      "page_number": 3,
+      "image_path": "C:\\Users\\Administrator\\Desktop\\Github\\Projet 2cp\\tmp\\extractions\\Année 1981-1982 3-AH_20260425_003142\\pages\\page_0003.png",
+      "status": "failed",
+      "attempt": 2,
+      "api_key_suffix": "B60g",
+      "result": null,
+      "error": "403 PERMISSION_DENIED. {'error': {'code': 403, 'message': 'Your project has been denied access. Please contact support.', 'status': 'PERMISSION_DENIED'}}"
+    },
+    {
+      "page_number": 4,
+      "image_path": "C:\\Users\\Administrator\\Desktop\\Github\\Projet 2cp\\tmp\\extractions\\Année 1981-1982 3-AH_20260425_003142\\pages\\page_0004.png",
+      "status": "ok",
+      "attempt": 1,
+      "api_key_suffix": "cSFU",
+      "result": {
+        "type": "multiple_students",
+        "sectionCode": null,
+        "annee": "1981/1982",
+        "anneeEtude": "3",
+        "section": "ANALYSTE",
+        "option": "HARDWARE",
+        "students": [
+          {
+            "nom": "CHALABI",
+            "prenom": "MALEK",
+            "matricule": null,
+            "metadata": {
+              "semestre": null,
+              "sousGroupe": null,
+              "autresChamps": {}
+            },
+            "modules": [
+              {
+                "code": "ELE",
+                "noteS1": 13.75,
+                "noteS2": null
+              },
+              {
+                "code": "SYS",
+                "noteS1": 9.1,
+                "noteS2": null
+              },
+              {
+                "code": "STR",
+                "noteS1": 9.2,
+                "noteS2": null
+              },
+              {
+                "code": "ANG",
+                "noteS1": 14.5,
+                "noteS2": null
+              },
+              {
+                "code": "ELM",
+                "noteS1": 13.0,
+                "noteS2": null
+              }
+            ],
+            "moyenne": {
+              "S1": 11.65,
+              "S2": null,
+              "annuel": null
+            },
+            "rang": {
+              "S1": 2,
+              "S2": null,
+              "annuel": null
+            },
+            "decisionDeJuin": "admis",
+            "nbrAbs": 15,
+            "noteDeStage": null,
+            "decisionFinaleDuConseil": "admis"
+          },
+          {
+            "nom": "KELLOUCHE",
+            "prenom": "MED AMOKRANE",
+            "matricule": null,
+            "metadata": {
+              "semestre": null,
+              "sousGroupe": null,
+              "autresChamps": {}
+            },
+            "modules": [
+              {
+                "code": "ELE",
+                "noteS1": 12.25,
+                "noteS2": null
+              },
+              {
+                "code": "SYS",
+                "noteS1": null,
+                "noteS2": null
+              },
+              {
+                "code": "STR",
+                "noteS1": 11.4,
+                "noteS2": null
+              },
+              {
+                "code": "ANG",
+                "noteS1": 15.0,
+                "noteS2": null
+              },
+              {
+                "code": "ELM",
+                "noteS1": 14.5,
+                "noteS2": null
+              }
+            ],
+            "moyenne": {
+              "S1": 11.21,
+              "S2": null,
+              "annuel": null
+            },
+            "rang": {
+              "S1": 9,
+              "S2": null,
+              "annuel": null
+            },
+            "decisionDeJuin": "admis",
+            "nbrAbs": 13,
+            "noteDeStage": null,
+            "decisionFinaleDuConseil": "admis"
+          },
+          {
+            "nom": "AIT-AISSI",
+            "prenom": "MED MAJID",
+            "matricule": null,
+            "metadata": {
+              "semestre": null,
+              "sousGroupe": null,
+              "autresChamps": {}
+            },
+            "modules": [
+              {
+                "code": "ELE",
+                "noteS1": 12.5,
+                "noteS2": null
+              },
+              {
+                "code": "SYS",
+                "noteS1": 7.4,
+                "noteS2": null
+              },
+              {
+                "code": "STR",
+                "noteS1": 10.2,
+                "noteS2": null
+              },
+              {
+                "code": "ANG",
+                "noteS1": 13.5,
+                "noteS2": null
+              },
+              {
+                "code": "ELM",
+                "noteS1": 12.6,
+                "noteS2": null
+              }
+            ],
+            "moyenne": {
+              "S1": 10.87,
+              "S2": null,
+              "annuel": null
+            },
+            "rang": {
+              "S1": 10,
+              "S2": null,
+              "annuel": null
+            },
+            "decisionDeJuin": "admis",
+            "nbrAbs": 13,
+            "noteDeStage": null,
+            "decisionFinaleDuConseil": "admis"
+          },
+          {
+            "nom": "BAHAMID",
+            "prenom": "DJAMEL",
+            "matricule": null,
+            "metadata": {
+              "semestre": null,
+              "sousGroupe": null,
+              "autresChamps": {}
+            },
+            "modules": [
+              {
+                "code": "ELE",
+                "noteS1": 13.75,
+                "noteS2": null
+              },
+              {
+                "code": "SYS",
+                "noteS1": 6.1,
+                "noteS2": null
+              },
+              {
+                "code": "STR",
+                "noteS1": 10.2,
+                "noteS2": null
+              },
+              {
+                "code": "ANG",
+                "noteS1": 13.0,
+                "noteS2": null
+              },
+              {
+                "code": "ELM",
+                "noteS1": 11.25,
+                "noteS2": null
+              }
+            ],
+            "moyenne": {
+              "S1": 10.42,
+              "S2": null,
+              "annuel": null
+            },
+            "rang": {
+              "S1": 11,
+              "S2": null,
+              "annuel": null
+            },
+            "decisionDeJuin": "admis",
+            "nbrAbs": 15,
+            "noteDeStage": null,
+            "decisionFinaleDuConseil": "admis"
+          }
+        ],
+        "error": null,
+        "summary": {
+          "semestre1_moyenne": null,
+          "semestre2_moyenne": null,
+          "general_moyenne": null,
+          "semestre1_rang": null,
+          "semestre2_rang": null,
+          "general_rang": null
+        }
+      },
+      "error": null
+    }
+  ]
+}

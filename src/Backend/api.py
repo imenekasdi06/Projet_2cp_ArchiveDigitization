@@ -45,6 +45,15 @@ from src.services.matricule_service import (
     check_pending_cases_against_database,
     resolve_student_matricule,
 )
+from src.services.excel_export_service import (
+    export_decision_moyenne_annuelle_excel,
+    export_etudiants_excel,
+    export_matieres_excel,
+    export_moyenne_semestrielle_s1_excel,
+    export_moyenne_semestrielle_s2_excel,
+    export_notes_s1_excel,
+    export_notes_s2_excel,
+)
 from src.services.validation_db_integration import persist_validation_record
 
 
@@ -2097,6 +2106,189 @@ async def delete_matiere(matiere_id: int) -> dict:
         db.delete(matiere)
 
     return {"status": "ok", "deleted_id": matiere_id}
+
+
+@app.post("/exports/matieres")
+async def export_matieres_file() -> dict:
+    exports_root = PROJECT_ROOT / "tmp" / "exports"
+    try:
+        with get_session() as db:
+            export_meta = export_matieres_excel(db, output_dir=exports_root)
+    except RuntimeError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+    except Exception as exc:
+        logger.exception("Failed to generate matieres export: %s", exc)
+        raise HTTPException(status_code=500, detail="Failed to generate matieres export") from exc
+
+    file_name = str(export_meta.get("file_name") or "")
+    download_url = f"/tmp/exports/{file_name}" if file_name else None
+    return {
+        "status": "ok",
+        "export_type": "matieres",
+        "download_url": download_url,
+        **export_meta,
+    }
+
+
+@app.post("/exports/etudiants")
+async def export_etudiants_file() -> dict:
+    exports_root = PROJECT_ROOT / "tmp" / "exports"
+    try:
+        with get_session() as db:
+            export_meta = export_etudiants_excel(db, output_dir=exports_root)
+    except RuntimeError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+    except Exception as exc:
+        logger.exception("Failed to generate etudiants export: %s", exc)
+        raise HTTPException(status_code=500, detail="Failed to generate etudiants export") from exc
+
+    file_name = str(export_meta.get("file_name") or "")
+    download_url = f"/tmp/exports/{file_name}" if file_name else None
+    return {
+        "status": "ok",
+        "export_type": "etudiants",
+        "download_url": download_url,
+        **export_meta,
+    }
+
+
+@app.post("/exports/decision-moyenne-annuel")
+async def export_decision_moyenne_annuel_file() -> dict:
+    exports_root = PROJECT_ROOT / "tmp" / "exports"
+    try:
+        with get_session() as db:
+            export_meta = export_decision_moyenne_annuelle_excel(db, output_dir=exports_root)
+    except RuntimeError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+    except Exception as exc:
+        logger.exception("Failed to generate decision moyenne annuel export: %s", exc)
+        raise HTTPException(
+            status_code=500,
+            detail="Failed to generate decision moyenne annuel export",
+        ) from exc
+
+    file_name = str(export_meta.get("file_name") or "")
+    download_url = f"/tmp/exports/{file_name}" if file_name else None
+    return {
+        "status": "ok",
+        "export_type": "decision_moyenne_annuel",
+        "download_url": download_url,
+        **export_meta,
+    }
+
+
+@app.post("/exports/notes-s1")
+async def export_notes_s1_file(payload: dict = Body(default_factory=dict)) -> dict:
+    exports_root = PROJECT_ROOT / "tmp" / "exports"
+    programme_code = str(payload.get("programme_code") or "").strip() or None
+    academic_year = str(payload.get("academic_year") or "").strip() or None
+    annee_etude = str(payload.get("annee_etude") or "").strip() or None
+
+    try:
+        with get_session() as db:
+            export_meta = export_notes_s1_excel(
+                db,
+                output_dir=exports_root,
+                programme_code=programme_code,
+                academic_year=academic_year,
+                annee_etude=annee_etude,
+            )
+    except RuntimeError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+    except Exception as exc:
+        logger.exception("Failed to generate Notes S1 export: %s", exc)
+        raise HTTPException(status_code=500, detail="Failed to generate Notes S1 export") from exc
+
+    file_name = str(export_meta.get("file_name") or "")
+    download_url = f"/tmp/exports/{file_name}" if file_name else None
+    return {
+        "status": "ok",
+        "export_type": "notes_s1",
+        "download_url": download_url,
+        **export_meta,
+    }
+
+
+@app.post("/exports/notes-s2")
+async def export_notes_s2_file(payload: dict = Body(default_factory=dict)) -> dict:
+    exports_root = PROJECT_ROOT / "tmp" / "exports"
+    programme_code = str(payload.get("programme_code") or "").strip() or None
+    academic_year = str(payload.get("academic_year") or "").strip() or None
+    annee_etude = str(payload.get("annee_etude") or "").strip() or None
+
+    try:
+        with get_session() as db:
+            export_meta = export_notes_s2_excel(
+                db,
+                output_dir=exports_root,
+                programme_code=programme_code,
+                academic_year=academic_year,
+                annee_etude=annee_etude,
+            )
+    except RuntimeError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+    except Exception as exc:
+        logger.exception("Failed to generate Notes S2 export: %s", exc)
+        raise HTTPException(status_code=500, detail="Failed to generate Notes S2 export") from exc
+
+    file_name = str(export_meta.get("file_name") or "")
+    download_url = f"/tmp/exports/{file_name}" if file_name else None
+    return {
+        "status": "ok",
+        "export_type": "notes_s2",
+        "download_url": download_url,
+        **export_meta,
+    }
+
+
+@app.post("/exports/moyenne-semestrielle-s1")
+async def export_moyenne_semestrielle_s1_file() -> dict:
+    exports_root = PROJECT_ROOT / "tmp" / "exports"
+    try:
+        with get_session() as db:
+            export_meta = export_moyenne_semestrielle_s1_excel(db, output_dir=exports_root)
+    except RuntimeError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+    except Exception as exc:
+        logger.exception("Failed to generate moyenne semestrielle S1 export: %s", exc)
+        raise HTTPException(
+            status_code=500,
+            detail="Failed to generate moyenne semestrielle S1 export",
+        ) from exc
+
+    file_name = str(export_meta.get("file_name") or "")
+    download_url = f"/tmp/exports/{file_name}" if file_name else None
+    return {
+        "status": "ok",
+        "export_type": "moyenne_semestrielle_s1",
+        "download_url": download_url,
+        **export_meta,
+    }
+
+
+@app.post("/exports/moyenne-semestrielle-s2")
+async def export_moyenne_semestrielle_s2_file() -> dict:
+    exports_root = PROJECT_ROOT / "tmp" / "exports"
+    try:
+        with get_session() as db:
+            export_meta = export_moyenne_semestrielle_s2_excel(db, output_dir=exports_root)
+    except RuntimeError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+    except Exception as exc:
+        logger.exception("Failed to generate moyenne semestrielle S2 export: %s", exc)
+        raise HTTPException(
+            status_code=500,
+            detail="Failed to generate moyenne semestrielle S2 export",
+        ) from exc
+
+    file_name = str(export_meta.get("file_name") or "")
+    download_url = f"/tmp/exports/{file_name}" if file_name else None
+    return {
+        "status": "ok",
+        "export_type": "moyenne_semestrielle_s2",
+        "download_url": download_url,
+        **export_meta,
+    }
 
 
 if FRONTEND_ROOT is not None:

@@ -1,0 +1,480 @@
+{
+  "file_path": "C:\\Users\\Administrator\\Desktop\\Github\\Projet 2cp\\tmp\\uploads\\batch_20260423_223010_7e083934\\4296928e0a6b\\1-I-TRC.pdf",
+  "run_dir": "C:\\Users\\Administrator\\Desktop\\Github\\Projet 2cp\\tmp\\extractions\\1-I-TRC_20260423_223010",
+  "pages_dir": "C:\\Users\\Administrator\\Desktop\\Github\\Projet 2cp\\tmp\\extractions\\1-I-TRC_20260423_223010\\pages",
+  "total_pages": 11,
+  "ok_pages": 2,
+  "failed_pages": 9,
+  "pages": [
+    {
+      "page_number": 1,
+      "image_path": "C:\\Users\\Administrator\\Desktop\\Github\\Projet 2cp\\tmp\\extractions\\1-I-TRC_20260423_223010\\pages\\page_0001.png",
+      "status": "failed",
+      "attempt": 2,
+      "api_key_suffix": "0feo",
+      "result": null,
+      "error": "403 PERMISSION_DENIED. {'error': {'code': 403, 'message': 'Your project has been denied access. Please contact support.', 'status': 'PERMISSION_DENIED'}}"
+    },
+    {
+      "page_number": 2,
+      "image_path": "C:\\Users\\Administrator\\Desktop\\Github\\Projet 2cp\\tmp\\extractions\\1-I-TRC_20260423_223010\\pages\\page_0002.png",
+      "status": "failed",
+      "attempt": 2,
+      "api_key_suffix": "B60g",
+      "result": null,
+      "error": "403 PERMISSION_DENIED. {'error': {'code': 403, 'message': 'Your project has been denied access. Please contact support.', 'status': 'PERMISSION_DENIED'}}"
+    },
+    {
+      "page_number": 3,
+      "image_path": "C:\\Users\\Administrator\\Desktop\\Github\\Projet 2cp\\tmp\\extractions\\1-I-TRC_20260423_223010\\pages\\page_0003.png",
+      "status": "ok",
+      "attempt": 1,
+      "api_key_suffix": "cSFU",
+      "result": {
+        "type": "cover",
+        "sectionCode": "1-I-TRC",
+        "annee": "1977-1978",
+        "anneeEtude": "1ère année",
+        "section": "Informatiques",
+        "option": null,
+        "institution": "CENTRE D'ETUDES ET DE RECHERCHES EN INFORMATIQUES",
+        "error": null,
+        "summary": {
+          "semestre1_moyenne": null,
+          "semestre2_moyenne": null,
+          "general_moyenne": null,
+          "semestre1_rang": null,
+          "semestre2_rang": null,
+          "general_rang": null
+        }
+      },
+      "error": null
+    },
+    {
+      "page_number": 4,
+      "image_path": "C:\\Users\\Administrator\\Desktop\\Github\\Projet 2cp\\tmp\\extractions\\1-I-TRC_20260423_223010\\pages\\page_0004.png",
+      "status": "failed",
+      "attempt": 4,
+      "api_key_suffix": null,
+      "result": null,
+      "error": "429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai.google.dev/gemini-api/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-2.5-flash\\nPlease retry in 10.142547021s.', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://ai.google.dev/gemini-api/docs/rate-limits'}]}, {'@type': 'type.googleapis.com/google.rpc.QuotaFailure', 'violations': [{'quotaMetric': 'generativelanguage.googleapis.com/generate_content_free_tier_requests', 'quotaId': 'GenerateRequestsPerDayPerProjectPerModel-FreeTier', 'quotaDimensions': {'location': 'global', 'model': 'gemini-2.5-flash'}, 'quotaValue': '20'}]}, {'@type': 'type.googleapis.com/google.rpc.RetryInfo', 'retryDelay': '10s'}]}}"
+    },
+    {
+      "page_number": 5,
+      "image_path": "C:\\Users\\Administrator\\Desktop\\Github\\Projet 2cp\\tmp\\extractions\\1-I-TRC_20260423_223010\\pages\\page_0005.png",
+      "status": "failed",
+      "attempt": 2,
+      "api_key_suffix": "0feo",
+      "result": null,
+      "error": "403 PERMISSION_DENIED. {'error': {'code': 403, 'message': 'Your project has been denied access. Please contact support.', 'status': 'PERMISSION_DENIED'}}"
+    },
+    {
+      "page_number": 6,
+      "image_path": "C:\\Users\\Administrator\\Desktop\\Github\\Projet 2cp\\tmp\\extractions\\1-I-TRC_20260423_223010\\pages\\page_0006.png",
+      "status": "failed",
+      "attempt": 2,
+      "api_key_suffix": "B60g",
+      "result": null,
+      "error": "403 PERMISSION_DENIED. {'error': {'code': 403, 'message': 'Your project has been denied access. Please contact support.', 'status': 'PERMISSION_DENIED'}}"
+    },
+    {
+      "page_number": 7,
+      "image_path": "C:\\Users\\Administrator\\Desktop\\Github\\Projet 2cp\\tmp\\extractions\\1-I-TRC_20260423_223010\\pages\\page_0007.png",
+      "status": "failed",
+      "attempt": 4,
+      "api_key_suffix": null,
+      "result": null,
+      "error": "429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai.google.dev/gemini-api/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-2.5-flash\\nPlease retry in 47.966002845s.', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://ai.google.dev/gemini-api/docs/rate-limits'}]}, {'@type': 'type.googleapis.com/google.rpc.QuotaFailure', 'violations': [{'quotaMetric': 'generativelanguage.googleapis.com/generate_content_free_tier_requests', 'quotaId': 'GenerateRequestsPerDayPerProjectPerModel-FreeTier', 'quotaDimensions': {'location': 'global', 'model': 'gemini-2.5-flash'}, 'quotaValue': '20'}]}, {'@type': 'type.googleapis.com/google.rpc.RetryInfo', 'retryDelay': '47s'}]}}"
+    },
+    {
+      "page_number": 8,
+      "image_path": "C:\\Users\\Administrator\\Desktop\\Github\\Projet 2cp\\tmp\\extractions\\1-I-TRC_20260423_223010\\pages\\page_0008.png",
+      "status": "failed",
+      "attempt": 3,
+      "api_key_suffix": "0feo",
+      "result": null,
+      "error": "403 PERMISSION_DENIED. {'error': {'code': 403, 'message': 'Your project has been denied access. Please contact support.', 'status': 'PERMISSION_DENIED'}}"
+    },
+    {
+      "page_number": 9,
+      "image_path": "C:\\Users\\Administrator\\Desktop\\Github\\Projet 2cp\\tmp\\extractions\\1-I-TRC_20260423_223010\\pages\\page_0009.png",
+      "status": "failed",
+      "attempt": 2,
+      "api_key_suffix": "B60g",
+      "result": null,
+      "error": "403 PERMISSION_DENIED. {'error': {'code': 403, 'message': 'Your project has been denied access. Please contact support.', 'status': 'PERMISSION_DENIED'}}"
+    },
+    {
+      "page_number": 10,
+      "image_path": "C:\\Users\\Administrator\\Desktop\\Github\\Projet 2cp\\tmp\\extractions\\1-I-TRC_20260423_223010\\pages\\page_0010.png",
+      "status": "failed",
+      "attempt": 3,
+      "api_key_suffix": "WYjM",
+      "result": null,
+      "error": "403 PERMISSION_DENIED. {'error': {'code': 403, 'message': 'Your project has been denied access. Please contact support.', 'status': 'PERMISSION_DENIED'}}"
+    },
+    {
+      "page_number": 11,
+      "image_path": "C:\\Users\\Administrator\\Desktop\\Github\\Projet 2cp\\tmp\\extractions\\1-I-TRC_20260423_223010\\pages\\page_0011.png",
+      "status": "ok",
+      "attempt": 3,
+      "api_key_suffix": "xfw4",
+      "result": {
+        "type": "multiple_students",
+        "sectionCode": null,
+        "annee": "1977/1978",
+        "anneeEtude": "I",
+        "section": "CENTRE D ETUDES ET DE RECHERCHES EN INFORMATIQUE",
+        "option": "CYCLE LONG",
+        "students": [
+          {
+            "nom": "MAHUADI",
+            "prenom": "KHELIFA",
+            "matricule": "770059",
+            "metadata": {
+              "semestre": 1,
+              "sousGroupe": 2,
+              "autresChamps": {}
+            },
+            "modules": [
+              {
+                "code": "MAT",
+                "noteS1": 7.25,
+                "noteS2": 7.75
+              },
+              {
+                "code": "FOR",
+                "noteS1": 9.47,
+                "noteS2": 8.17
+              },
+              {
+                "code": "PLI",
+                "noteS1": 1.88,
+                "noteS2": 8.17
+              },
+              {
+                "code": "GES",
+                "noteS1": 5.0,
+                "noteS2": 10.0
+              },
+              {
+                "code": "ANG",
+                "noteS1": 10.5,
+                "noteS2": 8.5
+              },
+              {
+                "code": "STR",
+                "noteS1": 5.75,
+                "noteS2": 8.5
+              }
+            ],
+            "moyenne": {
+              "S1": 7.94,
+              "S2": 5.57,
+              "annuel": null
+            },
+            "rang": {
+              "S1": 62,
+              "S2": 69,
+              "annuel": null
+            },
+            "decisionDeJuin": "elimine",
+            "nbrAbs": null,
+            "noteDeStage": null,
+            "decisionFinaleDuConseil": "elimine"
+          },
+          {
+            "nom": "MAHFOUD",
+            "prenom": "SENIA",
+            "matricule": "770060",
+            "metadata": {
+              "semestre": 1,
+              "sousGroupe": 1,
+              "autresChamps": {}
+            },
+            "modules": [
+              {
+                "code": "MAT",
+                "noteS1": 7.47,
+                "noteS2": 7.75
+              },
+              {
+                "code": "FOR",
+                "noteS1": 8.62,
+                "noteS2": 9.5
+              },
+              {
+                "code": "PLI",
+                "noteS1": 2.75,
+                "noteS2": 3.54
+              },
+              {
+                "code": "GES",
+                "noteS1": 8.62,
+                "noteS2": 10.0
+              },
+              {
+                "code": "ANG",
+                "noteS1": 6.0,
+                "noteS2": 9.0
+              },
+              {
+                "code": "STR",
+                "noteS1": 4.1,
+                "noteS2": 9.0
+              }
+            ],
+            "moyenne": {
+              "S1": 8.53,
+              "S2": 4.94,
+              "annuel": null
+            },
+            "rang": {
+              "S1": 62,
+              "S2": 73,
+              "annuel": null
+            },
+            "decisionDeJuin": "elimine",
+            "nbrAbs": null,
+            "noteDeStage": null,
+            "decisionFinaleDuConseil": "elimine"
+          },
+          {
+            "nom": "KADDOUR",
+            "prenom": "AHMED",
+            "matricule": "770061A",
+            "metadata": {
+              "semestre": 1,
+              "sousGroupe": 1,
+              "autresChamps": {}
+            },
+            "modules": [
+              {
+                "code": "MAT",
+                "noteS1": 7.75,
+                "noteS2": 7.0
+              },
+              {
+                "code": "FOR",
+                "noteS1": 9.87,
+                "noteS2": 8.5
+              },
+              {
+                "code": "PLI",
+                "noteS1": 3.3,
+                "noteS2": 2.1
+              },
+              {
+                "code": "GES",
+                "noteS1": 9.87,
+                "noteS2": 8.5
+              },
+              {
+                "code": "ANG",
+                "noteS1": 9.5,
+                "noteS2": 9.5
+              },
+              {
+                "code": "STR",
+                "noteS1": 2.25,
+                "noteS2": 8.5
+              }
+            ],
+            "moyenne": {
+              "S1": 7.81,
+              "S2": 5.59,
+              "annuel": null
+            },
+            "rang": {
+              "S1": 64,
+              "S2": 69,
+              "annuel": null
+            },
+            "decisionDeJuin": "elimine",
+            "nbrAbs": null,
+            "noteDeStage": null,
+            "decisionFinaleDuConseil": "elimine"
+          },
+          {
+            "nom": "QURINET",
+            "prenom": "RAHTANE",
+            "matricule": "770062",
+            "metadata": {
+              "semestre": 1,
+              "sousGroupe": 1,
+              "autresChamps": {}
+            },
+            "modules": [
+              {
+                "code": "MAT",
+                "noteS1": 7.5,
+                "noteS2": 7.5
+              },
+              {
+                "code": "FOR",
+                "noteS1": 9.83,
+                "noteS2": 8.5
+              },
+              {
+                "code": "PLI",
+                "noteS1": 2.92,
+                "noteS2": 3.04
+              },
+              {
+                "code": "GES",
+                "noteS1": 8.0,
+                "noteS2": 7.0
+              },
+              {
+                "code": "ANG",
+                "noteS1": 5.5,
+                "noteS2": 5.5
+              },
+              {
+                "code": "STR",
+                "noteS1": 5.0,
+                "noteS2": 5.0
+              }
+            ],
+            "moyenne": {
+              "S1": 8.12,
+              "S2": 4.99,
+              "annuel": null
+            },
+            "rang": {
+              "S1": 65,
+              "S2": 72,
+              "annuel": null
+            },
+            "decisionDeJuin": "elimine",
+            "nbrAbs": null,
+            "noteDeStage": null,
+            "decisionFinaleDuConseil": "elimine"
+          },
+          {
+            "nom": "KADIEL",
+            "prenom": "RAMBOUL",
+            "matricule": "770063",
+            "metadata": {
+              "semestre": 1,
+              "sousGroupe": 1,
+              "autresChamps": {}
+            },
+            "modules": [
+              {
+                "code": "MAT",
+                "noteS1": 7.5,
+                "noteS2": 7.5
+              },
+              {
+                "code": "FOR",
+                "noteS1": 10.5,
+                "noteS2": 7.0
+              },
+              {
+                "code": "PLI",
+                "noteS1": 2.68,
+                "noteS2": 3.15
+              },
+              {
+                "code": "GES",
+                "noteS1": 13.0,
+                "noteS2": 5.0
+              },
+              {
+                "code": "ANG",
+                "noteS1": 9.25,
+                "noteS2": 9.25
+              },
+              {
+                "code": "STR",
+                "noteS1": 3.25,
+                "noteS2": 5.0
+              }
+            ],
+            "moyenne": {
+              "S1": 6.31,
+              "S2": 5.04,
+              "annuel": null
+            },
+            "rang": {
+              "S1": 66,
+              "S2": 70,
+              "annuel": null
+            },
+            "decisionDeJuin": "elimine",
+            "nbrAbs": null,
+            "noteDeStage": null,
+            "decisionFinaleDuConseil": "elimine"
+          },
+          {
+            "nom": "BENTAHAR",
+            "prenom": "HOUNIA",
+            "matricule": "770064",
+            "metadata": {
+              "semestre": 1,
+              "sousGroupe": 1,
+              "autresChamps": {}
+            },
+            "modules": [
+              {
+                "code": "MAT",
+                "noteS1": 10.0,
+                "noteS2": 7.5
+              },
+              {
+                "code": "FOR",
+                "noteS1": 11.0,
+                "noteS2": 9.5
+              },
+              {
+                "code": "PLI",
+                "noteS1": 5.38,
+                "noteS2": 3.72
+              },
+              {
+                "code": "GES",
+                "noteS1": 9.5,
+                "noteS2": 10.0
+              },
+              {
+                "code": "ANG",
+                "noteS1": 7.5,
+                "noteS2": 7.5
+              },
+              {
+                "code": "STR",
+                "noteS1": 9.6,
+                "noteS2": 9.6
+              }
+            ],
+            "moyenne": {
+              "S1": 6.97,
+              "S2": 9.02,
+              "annuel": null
+            },
+            "rang": {
+              "S1": 56,
+              "S2": 56,
+              "annuel": null
+            },
+            "decisionDeJuin": "elimine",
+            "nbrAbs": null,
+            "noteDeStage": null,
+            "decisionFinaleDuConseil": "elimine"
+          }
+        ],
+        "error": null,
+        "summary": {
+          "semestre1_moyenne": null,
+          "semestre2_moyenne": null,
+          "general_moyenne": null,
+          "semestre1_rang": null,
+          "semestre2_rang": null,
+          "general_rang": null
+        }
+      },
+      "error": null
+    }
+  ]
+}

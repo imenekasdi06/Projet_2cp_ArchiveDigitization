@@ -89,16 +89,78 @@ function simulateImport() {
   }, 1500);
 }
 
-function simulateGenerate() {
-  var checked = [].slice.call(document.querySelectorAll('#modalBox input[type=checkbox]')).filter(function(c) { return c.checked; });
-  if (!checked.length) { alert('Please select at least one report.'); return; }
+function simulateGenerate(exportType) {
+  var endpointMap = {
+    matieres: { endpoint: '/exports/matieres', type: 'matieres' },
+    etudiants: { endpoint: '/exports/etudiants', type: 'etudiants' },
+    decision_moyenne_annuel: { endpoint: '/exports/decision-moyenne-annuel', type: 'decision_moyenne_annuel' },
+    notes_s1: { endpoint: '/exports/notes-s1', type: 'notes_s1' },
+    notes_s2: { endpoint: '/exports/notes-s2', type: 'notes_s2' },
+    moyenne_semestrielle_s1: { endpoint: '/exports/moyenne-semestrielle-s1', type: 'moyenne_semestrielle_s1' },
+    moyenne_semestrielle_s2: { endpoint: '/exports/moyenne-semestrielle-s2', type: 'moyenne_semestrielle_s2' }
+  };
+
+  var item = endpointMap[exportType];
+  if (!item) {
+    alert('No valid export selected.');
+    return;
+  }
+
+  var programmeCodeEl = document.getElementById('exportProgrammeCode');
+  var academicYearEl = document.getElementById('exportAcademicYear');
+  var anneeEtudeEl = document.getElementById('exportAnneeEtude');
+
+  var filters = {
+    programme_code: programmeCodeEl ? programmeCodeEl.value.trim() : '',
+    academic_year: academicYearEl ? academicYearEl.value.trim() : '',
+    annee_etude: anneeEtudeEl ? anneeEtudeEl.value.trim() : ''
+  };
+
+  var hasNoteFilters = !!(filters.programme_code || filters.academic_year || filters.annee_etude);
+
+  var apiBaseUrl = (function() {
+    try {
+      return (localStorage.getItem('apiBaseUrl') || 'http://127.0.0.1:8000').replace(/\/$/, '');
+    } catch (e) {
+      return 'http://127.0.0.1:8000';
+    }
+  })();
+
   var box = document.getElementById('modalBox');
   box.innerHTML = '<div style="text-align:center;padding:20px 0;"><div style="font-size:40px;margin-bottom:16px;">📄</div><div style="font-size:17px;font-weight:700;color:#02112a;margin-bottom:8px;">Generating Report...</div><div style="background:#e5e7eb;border-radius:99px;height:6px;overflow:hidden;margin:16px 0;"><div id="progressBar" style="height:100%;background:linear-gradient(90deg,#3c8bc1,#70b2e9);width:0%;transition:width 1.2s ease;border-radius:99px;"></div></div><div id="genStatus" style="font-size:13px;color:#6b7280;">Preparing data...</div></div>';
-  requestAnimationFrame(function() { var pb = document.getElementById('progressBar'); if (pb) pb.style.width = '100%'; });
-  setTimeout(function() { var el = document.getElementById('genStatus'); if (el) el.textContent = 'Finalizing PDF...'; }, 600);
-  setTimeout(function() {
-    box.innerHTML = '<div style="text-align:center;padding:20px 0;"><div style="font-size:44px;margin-bottom:12px;">✅</div><div style="font-size:17px;font-weight:700;color:#02112a;margin-bottom:6px;">Report Ready!</div><div style="font-size:13px;color:#6b7280;margin-bottom:20px;">' + checked.length + ' report(s) generated</div><button onclick="closeModal()" style="background:linear-gradient(116deg,#3c8bc1,#70b2e9);border:none;border-radius:10px;padding:12px 32px;font-size:14px;font-weight:600;color:#fff;cursor:pointer;">Done</button></div>';
-  }, 1400);
+  requestAnimationFrame(function() {
+    var pb = document.getElementById('progressBar');
+    if (pb) pb.style.width = '100%';
+  });
+
+  var isNotesExport = item.type === 'notes_s1' || item.type === 'notes_s2';
+  var requestOptions = { method: 'POST' };
+
+  if (isNotesExport && hasNoteFilters) {
+    requestOptions.headers = { 'Content-Type': 'application/json' };
+    requestOptions.body = JSON.stringify(filters);
+  }
+
+  fetch(apiBaseUrl + item.endpoint, requestOptions)
+    .then(function(res) {
+      if (!res.ok) {
+        return res.text().then(function(text) {
+          throw new Error(item.type + ': ' + text);
+        });
+      }
+      return res.json();
+    })
+    .then(function(payload) {
+      var fileName = payload && payload.file_name ? payload.file_name : null;
+      var downloadUrl = payload && payload.download_url ? payload.download_url : null;
+      var href = downloadUrl ? (apiBaseUrl + downloadUrl) : '#';
+      var label = fileName || (item.type + '.xlsx');
+
+      box.innerHTML = '<div style="padding:12px 2px;"><div style="text-align:center;"><div style="font-size:40px;margin-bottom:10px;">✅</div><div style="font-size:17px;font-weight:700;color:#02112a;margin-bottom:4px;">Excel export ready</div><div style="font-size:13px;color:#6b7280;margin-bottom:16px;">1 file generated</div></div><div style="display:flex;flex-direction:column;gap:10px;max-height:220px;overflow:auto;"><a href="' + href + '" target="_blank" rel="noopener" style="display:flex;align-items:center;justify-content:space-between;padding:10px 12px;border:1px solid #dbe5ff;border-radius:10px;background:#f8faff;text-decoration:none;color:#0f2d55;"><span style="font-size:13px;font-weight:600;">' + label + '</span><span style="font-size:12px;color:#3c8bc1;font-weight:700;">Download</span></a></div><div style="display:flex;gap:10px;margin-top:16px;"><button onclick="closeModal()" style="flex:1;background:#f3f4f6;border:none;border-radius:10px;padding:12px;font-size:14px;font-weight:600;color:#374151;cursor:pointer;">Close</button></div></div>';
+    })
+    .catch(function(err) {
+      box.innerHTML = '<div style="text-align:center;padding:20px 0;"><div style="font-size:44px;margin-bottom:12px;">⚠️</div><div style="font-size:17px;font-weight:700;color:#02112a;margin-bottom:8px;">Unexpected error</div><div style="font-size:13px;color:#6b7280;margin-bottom:16px;">' + String(err && err.message ? err.message : err) + '</div><button onclick="closeModal()" style="background:linear-gradient(116deg,#3c8bc1,#70b2e9);border:none;border-radius:10px;padding:12px 32px;font-size:14px;font-weight:600;color:#fff;cursor:pointer;">Close</button></div>';
+    });
 }
 
 function searchStudents(q) {
@@ -438,14 +500,28 @@ document.addEventListener('DOMContentLoaded', function() {
   /* Generate Reports button */
   if (searchBtns[1]) {
     searchBtns[1].addEventListener('click', function() {
-      var reports = [['Full Archive Report','All promotions 1974–1988'],['Promotions Summary','Success & failure rates'],['Modules Performance','Grades & dispersion'],['Top Students Ranking','Best 150 students']];
+      var reports = [
+        ['matieres', 'Matieres Excel', 'code, titre, coef, programme, diplôme(cycle)'],
+        ['etudiants', 'Etudiants Excel', 'student registry export'],
+        ['decision_moyenne_annuel', 'Decision Moyenne Annuel', 'annual decision and average'],
+        ['notes_s1', 'Notes S1', 'dynamic module columns for S1'],
+        ['notes_s2', 'Notes S2', 'dynamic module columns for S2'],
+        ['moyenne_semestrielle_s1', 'Moyenne Semestrielle S1', 'Matricule, Moy, RACMoy, Formation, Annee'],
+        ['moyenne_semestrielle_s2', 'Moyenne Semestrielle S2', 'Matricule, Moy, RACMoy, Formation, Annee']
+      ];
       openModal(
-        modalHeader('Generate Report') +
+        modalHeader('Generate Excel Files') +
+        '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px;">' +
+          '<input id="exportProgrammeCode" type="text" placeholder="programme_code (optional)" style="padding:9px 10px;border:1.4px solid #d1d5db;border-radius:10px;font-size:13px;outline:none;" />' +
+          '<input id="exportAcademicYear" type="text" placeholder="academic_year (optional)" style="padding:9px 10px;border:1.4px solid #d1d5db;border-radius:10px;font-size:13px;outline:none;" />' +
+          '<input id="exportAnneeEtude" type="text" placeholder="annee_etude (optional)" style="padding:9px 10px;border:1.4px solid #d1d5db;border-radius:10px;font-size:13px;outline:none;grid-column:1 / span 2;" />' +
+        '</div>' +
+        '<div style="font-size:12px;color:#6b7280;margin:-4px 0 12px;">Use one button to generate one Excel file. Filters apply to Notes S1/S2 only.</div>' +
         '<div style="display:flex;flex-direction:column;gap:10px;margin-bottom:20px;">' +
-        reports.map(function(r, i) {
-          return '<label style="display:flex;align-items:center;gap:14px;padding:14px 16px;border-radius:12px;border:1.4px solid #e5e7eb;cursor:pointer;" onmouseover="this.style.borderColor=\'#3c8bc1\';this.style.background=\'#f0f7ff\'" onmouseout="this.style.borderColor=\'#e5e7eb\';this.style.background=\'#fff\'"><input type="checkbox" id="rep' + i + '" style="width:16px;height:16px;accent-color:#3c8bc1;cursor:pointer;"/><div><div style="font-size:14px;font-weight:600;color:#02112a;">' + r[0] + '</div><div style="font-size:12px;color:#6b7280;">' + r[1] + '</div></div></label>';
+        reports.map(function(r) {
+          return '<button onclick="simulateGenerate(\'' + r[0] + '\')" style="display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px 16px;border-radius:12px;border:1.4px solid #e5e7eb;cursor:pointer;background:#fff;text-align:left;" onmouseover="this.style.borderColor=\'#3c8bc1\';this.style.background=\'#f0f7ff\'" onmouseout="this.style.borderColor=\'#e5e7eb\';this.style.background=\'#fff\'"><div><div style="font-size:14px;font-weight:600;color:#02112a;">' + r[1] + '</div><div style="font-size:12px;color:#6b7280;">' + r[2] + '</div></div><span style="font-size:12px;font-weight:700;color:#3c8bc1;white-space:nowrap;">Generate</span></button>';
         }).join('') +
-        '</div><div style="display:flex;gap:10px;"><button onclick="closeModal()" style="flex:1;background:#f3f4f6;border:none;border-radius:10px;padding:12px;font-size:14px;font-weight:600;color:#374151;cursor:pointer;">Cancel</button><button onclick="simulateGenerate()" style="flex:1;background:linear-gradient(116deg,#3c8bc1,#70b2e9);border:none;border-radius:10px;padding:12px;font-size:14px;font-weight:600;color:#fff;cursor:pointer;">Generate PDF</button></div>'
+        '</div><div style="display:flex;gap:10px;"><button onclick="closeModal()" style="flex:1;background:#f3f4f6;border:none;border-radius:10px;padding:12px;font-size:14px;font-weight:600;color:#374151;cursor:pointer;">Close</button></div>'
       );
     });
   }

@@ -1,3 +1,6 @@
 # .gitignore
 .env
 *.env
+
+# Office temporary lock files
+~$*.xlsx
