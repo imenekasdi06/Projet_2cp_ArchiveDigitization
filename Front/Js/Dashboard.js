@@ -116,7 +116,7 @@ function simulateGenerate(exportType) {
     annee_etude: anneeEtudeEl ? anneeEtudeEl.value.trim() : ''
   };
 
-  var hasNoteFilters = !!(filters.programme_code || filters.academic_year || filters.annee_etude);
+  var hasFilters = !!(filters.programme_code || filters.academic_year || filters.annee_etude);
 
   var apiBaseUrl = (function() {
     try {
@@ -133,10 +133,9 @@ function simulateGenerate(exportType) {
     if (pb) pb.style.width = '100%';
   });
 
-  var isNotesExport = item.type === 'notes_s1' || item.type === 'notes_s2';
   var requestOptions = { method: 'POST' };
 
-  if (isNotesExport && hasNoteFilters) {
+  if (hasFilters) {
     requestOptions.headers = { 'Content-Type': 'application/json' };
     requestOptions.body = JSON.stringify(filters);
   }

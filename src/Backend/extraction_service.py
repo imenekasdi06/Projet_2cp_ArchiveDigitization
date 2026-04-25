@@ -23,7 +23,7 @@ ENV_FILE = PROJECT_ROOT / "env.env"
 load_dotenv(ENV_FILE)
 
 
-DEFAULT_MODEL = "models/gemini-2.5-flash"
+DEFAULT_MODEL = os.getenv("GEMINI_MODEL", "models/gemini-3-flash-preview").strip() or "models/gemini-3-flash-preview"
 DEFAULT_DPI = 200
 DEFAULT_MAX_RETRIES_PER_PAGE = 4
 DEFAULT_KEY_COOLDOWN_SECONDS = 20

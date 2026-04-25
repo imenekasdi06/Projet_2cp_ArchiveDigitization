@@ -2109,11 +2109,20 @@ async def delete_matiere(matiere_id: int) -> dict:
 
 
 @app.post("/exports/matieres")
-async def export_matieres_file() -> dict:
+async def export_matieres_file(payload: dict = Body(default_factory=dict)) -> dict:
     exports_root = PROJECT_ROOT / "tmp" / "exports"
+    programme_code = str(payload.get("programme_code") or "").strip() or None
+    academic_year = str(payload.get("academic_year") or "").strip() or None
+    annee_etude = str(payload.get("annee_etude") or "").strip() or None
     try:
         with get_session() as db:
-            export_meta = export_matieres_excel(db, output_dir=exports_root)
+            export_meta = export_matieres_excel(
+                db,
+                output_dir=exports_root,
+                programme_code=programme_code,
+                academic_year=academic_year,
+                annee_etude=annee_etude,
+            )
     except RuntimeError as exc:
         raise HTTPException(status_code=500, detail=str(exc)) from exc
     except Exception as exc:
@@ -2131,11 +2140,20 @@ async def export_matieres_file() -> dict:
 
 
 @app.post("/exports/etudiants")
-async def export_etudiants_file() -> dict:
+async def export_etudiants_file(payload: dict = Body(default_factory=dict)) -> dict:
     exports_root = PROJECT_ROOT / "tmp" / "exports"
+    programme_code = str(payload.get("programme_code") or "").strip() or None
+    academic_year = str(payload.get("academic_year") or "").strip() or None
+    annee_etude = str(payload.get("annee_etude") or "").strip() or None
     try:
         with get_session() as db:
-            export_meta = export_etudiants_excel(db, output_dir=exports_root)
+            export_meta = export_etudiants_excel(
+                db,
+                output_dir=exports_root,
+                programme_code=programme_code,
+                academic_year=academic_year,
+                annee_etude=annee_etude,
+            )
     except RuntimeError as exc:
         raise HTTPException(status_code=500, detail=str(exc)) from exc
     except Exception as exc:
@@ -2153,11 +2171,20 @@ async def export_etudiants_file() -> dict:
 
 
 @app.post("/exports/decision-moyenne-annuel")
-async def export_decision_moyenne_annuel_file() -> dict:
+async def export_decision_moyenne_annuel_file(payload: dict = Body(default_factory=dict)) -> dict:
     exports_root = PROJECT_ROOT / "tmp" / "exports"
+    programme_code = str(payload.get("programme_code") or "").strip() or None
+    academic_year = str(payload.get("academic_year") or "").strip() or None
+    annee_etude = str(payload.get("annee_etude") or "").strip() or None
     try:
         with get_session() as db:
-            export_meta = export_decision_moyenne_annuelle_excel(db, output_dir=exports_root)
+            export_meta = export_decision_moyenne_annuelle_excel(
+                db,
+                output_dir=exports_root,
+                programme_code=programme_code,
+                academic_year=academic_year,
+                annee_etude=annee_etude,
+            )
     except RuntimeError as exc:
         raise HTTPException(status_code=500, detail=str(exc)) from exc
     except Exception as exc:
@@ -2242,11 +2269,20 @@ async def export_notes_s2_file(payload: dict = Body(default_factory=dict)) -> di
 
 
 @app.post("/exports/moyenne-semestrielle-s1")
-async def export_moyenne_semestrielle_s1_file() -> dict:
+async def export_moyenne_semestrielle_s1_file(payload: dict = Body(default_factory=dict)) -> dict:
     exports_root = PROJECT_ROOT / "tmp" / "exports"
+    programme_code = str(payload.get("programme_code") or "").strip() or None
+    academic_year = str(payload.get("academic_year") or "").strip() or None
+    annee_etude = str(payload.get("annee_etude") or "").strip() or None
     try:
         with get_session() as db:
-            export_meta = export_moyenne_semestrielle_s1_excel(db, output_dir=exports_root)
+            export_meta = export_moyenne_semestrielle_s1_excel(
+                db,
+                output_dir=exports_root,
+                programme_code=programme_code,
+                academic_year=academic_year,
+                annee_etude=annee_etude,
+            )
     except RuntimeError as exc:
         raise HTTPException(status_code=500, detail=str(exc)) from exc
     except Exception as exc:
@@ -2267,11 +2303,20 @@ async def export_moyenne_semestrielle_s1_file() -> dict:
 
 
 @app.post("/exports/moyenne-semestrielle-s2")
-async def export_moyenne_semestrielle_s2_file() -> dict:
+async def export_moyenne_semestrielle_s2_file(payload: dict = Body(default_factory=dict)) -> dict:
     exports_root = PROJECT_ROOT / "tmp" / "exports"
+    programme_code = str(payload.get("programme_code") or "").strip() or None
+    academic_year = str(payload.get("academic_year") or "").strip() or None
+    annee_etude = str(payload.get("annee_etude") or "").strip() or None
     try:
         with get_session() as db:
-            export_meta = export_moyenne_semestrielle_s2_excel(db, output_dir=exports_root)
+            export_meta = export_moyenne_semestrielle_s2_excel(
+                db,
+                output_dir=exports_root,
+                programme_code=programme_code,
+                academic_year=academic_year,
+                annee_etude=annee_etude,
+            )
     except RuntimeError as exc:
         raise HTTPException(status_code=500, detail=str(exc)) from exc
     except Exception as exc:

@@ -1,0 +1,5068 @@
+{
+  "batch_id": "batch_20260425_115559_4e0f56ff",
+  "processed_at": "2026-04-25T12:41:23",
+  "count": 1,
+  "records": [
+    {
+      "id": "batch_20260425_115559_4e0f56ff::1-I-TRC.pdf",
+      "batch_id": "batch_20260425_115559_4e0f56ff",
+      "file_name": "1-I-TRC.pdf",
+      "processed_at": "2026-04-25T12:41:23",
+      "status": "ok",
+      "error": null,
+      "total_pages": 11,
+      "ok_pages": 11,
+      "failed_pages": 0,
+      "pages": [
+        {
+          "page_number": 1,
+          "status": "ok",
+          "image_path": "C:\\Users\\Administrator\\Desktop\\Github\\Projet 2cp\\tmp\\extractions\\1-I-TRC_20260425_115600\\pages\\page_0001.png",
+          "result": {
+            "type": "resultats_annonce",
+            "annee": "1977/1978",
+            "anneeEtude": "1ère ANNEE",
+            "sectionCode": null,
+            "students": [
+              {
+                "nom": "DRID",
+                "prenom": "Khaled",
+                "decision": "admis"
+              },
+              {
+                "nom": "LICHANI",
+                "prenom": "Djamel",
+                "decision": "admis"
+              },
+              {
+                "nom": "BENMANSOUR",
+                "prenom": "Med Noury",
+                "decision": "admis"
+              },
+              {
+                "nom": "MAAMERI",
+                "prenom": "Zoubir",
+                "decision": "admis"
+              },
+              {
+                "nom": "CHERGUI",
+                "prenom": "Ali",
+                "decision": "admis"
+              },
+              {
+                "nom": "BAGHDADI",
+                "prenom": "Youcef",
+                "decision": "admis"
+              },
+              {
+                "nom": "GAGOU",
+                "prenom": "Ali",
+                "decision": "admis"
+              },
+              {
+                "nom": "AMKOUKENE",
+                "prenom": "Fodil",
+                "decision": "admis"
+              },
+              {
+                "nom": "OUARAB",
+                "prenom": "Rachid",
+                "decision": "admis"
+              },
+              {
+                "nom": "HADJADJ-AOUL",
+                "prenom": "Djemali",
+                "decision": "admis"
+              },
+              {
+                "nom": "ZAOUCHI",
+                "prenom": "Dalila",
+                "decision": "admis"
+              },
+              {
+                "nom": "MANSOURA",
+                "prenom": "Sid-Ahmed",
+                "decision": "admis"
+              },
+              {
+                "nom": "OUNIS",
+                "prenom": "Med Larbi",
+                "decision": "admis"
+              },
+              {
+                "nom": "YAHIAOUI",
+                "prenom": "Akli",
+                "decision": "admis"
+              },
+              {
+                "nom": "CHEBEL",
+                "prenom": "Abdelouahab",
+                "decision": "admis"
+              },
+              {
+                "nom": "IZEM",
+                "prenom": "Radia",
+                "decision": "admis"
+              },
+              {
+                "nom": "AYOUNE",
+                "prenom": "Fouzia",
+                "decision": "admis"
+              },
+              {
+                "nom": "CHERIF-OUAZANI",
+                "prenom": "Moulay-Youcef",
+                "decision": "admis"
+              },
+              {
+                "nom": "HAMRI",
+                "prenom": "Salah",
+                "decision": "admis"
+              },
+              {
+                "nom": "BENAMOU",
+                "prenom": "Samir",
+                "decision": "admis"
+              },
+              {
+                "nom": "LADLI",
+                "prenom": "Omar",
+                "decision": "admis"
+              },
+              {
+                "nom": "BOUDJOGHRA",
+                "prenom": "Ammar",
+                "decision": "admis"
+              },
+              {
+                "nom": "REHAILI",
+                "prenom": "Abed",
+                "decision": "admis"
+              },
+              {
+                "nom": "HADJIMI",
+                "prenom": "Aicha",
+                "decision": "admis"
+              },
+              {
+                "nom": "CHEIKH",
+                "prenom": "Ahmed",
+                "decision": "admis"
+              },
+              {
+                "nom": "KHENIFSA",
+                "prenom": "Abderrafiq",
+                "decision": "admis"
+              },
+              {
+                "nom": "SEKKAI",
+                "prenom": "Rachida",
+                "decision": "admis"
+              },
+              {
+                "nom": "KHERFI",
+                "prenom": "Saouda",
+                "decision": "admis"
+              },
+              {
+                "nom": "BOUNAR",
+                "prenom": "Azzedine",
+                "decision": "admis"
+              },
+              {
+                "nom": "BENAOUDA",
+                "prenom": "Djilali",
+                "decision": "admis"
+              },
+              {
+                "nom": "HAMID",
+                "prenom": "Med Nadjib",
+                "decision": "provisoirement_elimine"
+              },
+              {
+                "nom": "SRAIRI",
+                "prenom": "Mohammed",
+                "decision": "provisoirement_elimine"
+              },
+              {
+                "nom": "ZEGGOUR",
+                "prenom": "Mustapha",
+                "decision": "provisoirement_elimine"
+              }
+            ],
+            "error": null,
+            "summary": {
+              "semestre1_moyenne": null,
+              "semestre2_moyenne": null,
+              "general_moyenne": null,
+              "semestre1_rang": null,
+              "semestre2_rang": null,
+              "general_rang": null
+            }
+          },
+          "error": null
+        },
+        {
+          "page_number": 2,
+          "status": "ok",
+          "image_path": "C:\\Users\\Administrator\\Desktop\\Github\\Projet 2cp\\tmp\\extractions\\1-I-TRC_20260425_115600\\pages\\page_0002.png",
+          "result": {
+            "type": "resultats_annonce",
+            "annee": "1978",
+            "anneeEtude": "2ème année",
+            "sectionCode": null,
+            "students": [
+              {
+                "nom": "ANNAD",
+                "prenom": "Farida",
+                "decision": "non_admis"
+              },
+              {
+                "nom": "BENGUEDOUAR",
+                "prenom": "Tahar",
+                "decision": "non_admis"
+              },
+              {
+                "nom": "ALEM",
+                "prenom": "Rachid",
+                "decision": "non_admis"
+              },
+              {
+                "nom": "BELKADI",
+                "prenom": "Tahar",
+                "decision": "non_admis"
+              },
+              {
+                "nom": "DAHLI",
+                "prenom": "Mabrouk",
+                "decision": "non_admis"
+              },
+              {
+                "nom": "BERMAD",
+                "prenom": "Youcef",
+                "decision": "non_admis"
+              },
+              {
+                "nom": "BENBELIL",
+                "prenom": "Mansour",
+                "decision": "non_admis"
+              },
+              {
+                "nom": "KIZAI",
+                "prenom": "Boudjemaa",
+                "decision": "non_admis"
+              },
+              {
+                "nom": "ABBOUCHE",
+                "prenom": "Abdelaziz",
+                "decision": "non_admis"
+              },
+              {
+                "nom": "HADJ-KOUIDER",
+                "prenom": "Abdelkader",
+                "decision": "non_admis"
+              },
+              {
+                "nom": "YAHIA-AMAR",
+                "prenom": "Ahmed",
+                "decision": "non_admis"
+              },
+              {
+                "nom": "BENAMEUR-BELKACEM",
+                "prenom": "Tamazouzt",
+                "decision": "non_admis"
+              },
+              {
+                "nom": "CHIBOUT",
+                "prenom": "Mohammed",
+                "decision": "non_admis"
+              },
+              {
+                "nom": "MAHDADI",
+                "prenom": "Khelifa",
+                "decision": "non_admis"
+              },
+              {
+                "nom": "KADDOUR",
+                "prenom": "Ahmed",
+                "decision": "non_admis"
+              },
+              {
+                "nom": "RAMOUL",
+                "prenom": "Kamel",
+                "decision": "non_admis"
+              },
+              {
+                "nom": "KAHIL",
+                "prenom": "Djelloul",
+                "decision": "non_admis"
+              },
+              {
+                "nom": "LADJICI",
+                "prenom": "Chabane",
+                "decision": "non_admis"
+              },
+              {
+                "nom": "CHIHANI",
+                "prenom": "Mahmoud",
+                "decision": "non_admis"
+              },
+              {
+                "nom": "BENKARA",
+                "prenom": "Ameur",
+                "decision": "non_admis"
+              },
+              {
+                "nom": "AISSAOUI",
+                "prenom": "Med Akli",
+                "decision": "non_admis"
+              },
+              {
+                "nom": "MERICHE",
+                "prenom": "Moad",
+                "decision": "non_admis"
+              },
+              {
+                "nom": "BOUKACEM",
+                "prenom": "Boucif",
+                "decision": "non_admis"
+              },
+              {
+                "nom": "CHERIF",
+                "prenom": "Nadia",
+                "decision": "non_admis"
+              },
+              {
+                "nom": "BOUBZARI",
+                "prenom": "Nassim",
+                "decision": "non_admis"
+              },
+              {
+                "nom": "BENTAHAR",
+                "prenom": "Rabah",
+                "decision": "non_admis"
+              },
+              {
+                "nom": "OUARET",
+                "prenom": "Fatiha",
+                "decision": "non_admis"
+              },
+              {
+                "nom": "FERHAT",
+                "prenom": "M'Hamed",
+                "decision": "non_admis"
+              },
+              {
+                "nom": "BOUADJENEK",
+                "prenom": "Abdelhamid",
+                "decision": "non_admis"
+              },
+              {
+                "nom": "DERGUINI",
+                "prenom": "Djamel",
+                "decision": "non_admis"
+              },
+              {
+                "nom": "SENIA",
+                "prenom": "Mahfoud",
+                "decision": "non_admis"
+              },
+              {
+                "nom": "GORINET",
+                "prenom": "Rahmane",
+                "decision": "non_admis"
+              },
+              {
+                "nom": "BENTAHAR",
+                "prenom": "Houria",
+                "decision": "non_admis"
+              }
+            ],
+            "error": null,
+            "summary": {
+              "semestre1_moyenne": null,
+              "semestre2_moyenne": null,
+              "general_moyenne": null,
+              "semestre1_rang": null,
+              "semestre2_rang": null,
+              "general_rang": null
+            }
+          },
+          "error": null
+        },
+        {
+          "page_number": 3,
+          "status": "ok",
+          "image_path": "C:\\Users\\Administrator\\Desktop\\Github\\Projet 2cp\\tmp\\extractions\\1-I-TRC_20260425_115600\\pages\\page_0003.png",
+          "result": {
+            "type": "cover",
+            "sectionCode": "77-1I-TRC",
+            "annee": "1977-1978",
+            "anneeEtude": "1ère Année",
+            "section": "TRC",
+            "option": null,
+            "institution": "CENTRE D'ETUDES ET DE RECHERCHES EN INFORMATIQUES",
+            "error": null,
+            "summary": {
+              "semestre1_moyenne": null,
+              "semestre2_moyenne": null,
+              "general_moyenne": null,
+              "semestre1_rang": null,
+              "semestre2_rang": null,
+              "general_rang": null
+            }
+          },
+          "error": null
+        },
+        {
+          "page_number": 4,
+          "status": "ok",
+          "image_path": "C:\\Users\\Administrator\\Desktop\\Github\\Projet 2cp\\tmp\\extractions\\1-I-TRC_20260425_115600\\pages\\page_0004.png",
+          "result": {
+            "type": "table_de_matieres",
+            "sectionCode": null,
+            "annee": null,
+            "anneeEtude": null,
+            "matieres": [
+              {
+                "abrev": "MAT",
+                "libelle": "MATHEMATIQUES",
+                "coef": {
+                  "S1": 5.0,
+                  "S2": 5.0
+                },
+                "moyenne": {
+                  "S1": 8.98,
+                  "S1_80pct": null,
+                  "S2": 9.35,
+                  "S2_80pct": null,
+                  "annuel": null,
+                  "annuel_80pct": null
+                }
+              },
+              {
+                "abrev": "FBR",
+                "libelle": "ALG8-FORTRAN",
+                "coef": {
+                  "S1": 5.0,
+                  "S2": 3.0
+                },
+                "moyenne": {
+                  "S1": 10.18,
+                  "S1_80pct": null,
+                  "S2": 10.92,
+                  "S2_80pct": null,
+                  "annuel": null,
+                  "annuel_80pct": null
+                }
+              },
+              {
+                "abrev": "PL1",
+                "libelle": "PL1",
+                "coef": {
+                  "S1": null,
+                  "S2": 3.0
+                },
+                "moyenne": {
+                  "S1": null,
+                  "S1_80pct": null,
+                  "S2": 8.53,
+                  "S2_80pct": null,
+                  "annuel": null,
+                  "annuel_80pct": null
+                }
+              },
+              {
+                "abrev": "GES",
+                "libelle": "GESTION",
+                "coef": {
+                  "S1": 4.0,
+                  "S2": 2.0
+                },
+                "moyenne": {
+                  "S1": 9.93,
+                  "S1_80pct": null,
+                  "S2": 10.54,
+                  "S2_80pct": null,
+                  "annuel": null,
+                  "annuel_80pct": null
+                }
+              },
+              {
+                "abrev": "ANG",
+                "libelle": "ANGLAIS",
+                "coef": {
+                  "S1": 3.0,
+                  "S2": 3.0
+                },
+                "moyenne": {
+                  "S1": 9.3,
+                  "S1_80pct": null,
+                  "S2": 10.05,
+                  "S2_80pct": null,
+                  "annuel": null,
+                  "annuel_80pct": null
+                }
+              },
+              {
+                "abrev": "STR",
+                "libelle": "STRUCTURE MACHINE",
+                "coef": {
+                  "S1": null,
+                  "S2": 3.0
+                },
+                "moyenne": {
+                  "S1": null,
+                  "S1_80pct": null,
+                  "S2": 8.9,
+                  "S2_80pct": null,
+                  "annuel": null,
+                  "annuel_80pct": null
+                }
+              }
+            ],
+            "moyennePromotion": {
+              "S1": null,
+              "S1_80pct": null,
+              "S2": null,
+              "S2_80pct": null,
+              "annuel": null,
+              "annuel_80pct": null
+            },
+            "error": null,
+            "summary": {
+              "semestre1_moyenne": null,
+              "semestre2_moyenne": null,
+              "general_moyenne": null,
+              "semestre1_rang": null,
+              "semestre2_rang": null,
+              "general_rang": null
+            }
+          },
+          "error": null
+        },
+        {
+          "page_number": 5,
+          "status": "ok",
+          "image_path": "C:\\Users\\Administrator\\Desktop\\Github\\Projet 2cp\\tmp\\extractions\\1-I-TRC_20260425_115600\\pages\\page_0005.png",
+          "result": {
+            "type": "multiple_students",
+            "sectionCode": null,
+            "annee": "1977/1978",
+            "anneeEtude": "I / CYCLE LONG",
+            "section": "INFORMATIQUE",
+            "option": null,
+            "students": [
+              {
+                "nom": "DRID",
+                "prenom": "KHALED",
+                "matricule": "770001",
+                "metadata": {
+                  "semestre": 1,
+                  "sousGroupe": 1,
+                  "autresChamps": {
+                    "NOTE": {
+                      "S1": null,
+                      "S2": null
+                    },
+                    "STAGE/FIN": {
+                      "S1": null,
+                      "S2": null
+                    },
+                    "CON": {
+                      "S1": null,
+                      "S2": null
+                    }
+                  }
+                },
+                "modules": [
+                  {
+                    "code": "MAT",
+                    "noteS1": 12.5,
+                    "noteS2": 15.15
+                  },
+                  {
+                    "code": "FOR",
+                    "noteS1": 15.47,
+                    "noteS2": 16.71
+                  },
+                  {
+                    "code": "PLI",
+                    "noteS1": null,
+                    "noteS2": 14.08
+                  },
+                  {
+                    "code": "GES",
+                    "noteS1": 10.5,
+                    "noteS2": 13.37
+                  },
+                  {
+                    "code": "ANG",
+                    "noteS1": 11.0,
+                    "noteS2": 11.0
+                  },
+                  {
+                    "code": "STR",
+                    "noteS1": 14.35,
+                    "noteS2": 14.35
+                  },
+                  {
+                    "code": "DEC",
+                    "noteS1": null,
+                    "noteS2": null
+                  }
+                ],
+                "moyenne": {
+                  "S1": 12.63,
+                  "S2": 14.35,
+                  "annuel": null
+                },
+                "rang": {
+                  "S1": 1,
+                  "S2": null,
+                  "annuel": null
+                },
+                "decisionDeJuin": "admis",
+                "nbrAbs": null,
+                "noteDeStage": null,
+                "decisionFinaleDuConseil": null
+              },
+              {
+                "nom": "LICHANI",
+                "prenom": "DJAMEL",
+                "matricule": "770002",
+                "metadata": {
+                  "semestre": 1,
+                  "sousGroupe": 2,
+                  "autresChamps": {
+                    "NOTE": {
+                      "S1": null,
+                      "S2": null
+                    },
+                    "STAGE/FIN": {
+                      "S1": null,
+                      "S2": null
+                    },
+                    "CON": {
+                      "S1": null,
+                      "S2": null
+                    }
+                  }
+                },
+                "modules": [
+                  {
+                    "code": "MAT",
+                    "noteS1": 15.0,
+                    "noteS2": 14.04
+                  },
+                  {
+                    "code": "FOR",
+                    "noteS1": 15.4,
+                    "noteS2": 13.04
+                  },
+                  {
+                    "code": "PLI",
+                    "noteS1": null,
+                    "noteS2": null
+                  },
+                  {
+                    "code": "GES",
+                    "noteS1": 10.12,
+                    "noteS2": 12.0
+                  },
+                  {
+                    "code": "ANG",
+                    "noteS1": 11.0,
+                    "noteS2": 16.3
+                  },
+                  {
+                    "code": "STR",
+                    "noteS1": 14.35,
+                    "noteS2": 16.3
+                  },
+                  {
+                    "code": "DEC",
+                    "noteS1": null,
+                    "noteS2": null
+                  }
+                ],
+                "moyenne": {
+                  "S1": 14.01,
+                  "S2": 12.5,
+                  "annuel": null
+                },
+                "rang": {
+                  "S1": 2,
+                  "S2": null,
+                  "annuel": null
+                },
+                "decisionDeJuin": "admis",
+                "nbrAbs": null,
+                "noteDeStage": null,
+                "decisionFinaleDuConseil": null
+              },
+              {
+                "nom": "BENMANSOUR",
+                "prenom": "MED MOURY",
+                "matricule": "770003",
+                "metadata": {
+                  "semestre": 1,
+                  "sousGroupe": 3,
+                  "autresChamps": {
+                    "NOTE": {
+                      "S1": null,
+                      "S2": null
+                    },
+                    "STAGE/FIN": {
+                      "S1": null,
+                      "S2": null
+                    },
+                    "CON": {
+                      "S1": null,
+                      "S2": null
+                    }
+                  }
+                },
+                "modules": [
+                  {
+                    "code": "MAT",
+                    "noteS1": 4.5,
+                    "noteS2": 9.0
+                  },
+                  {
+                    "code": "FOR",
+                    "noteS1": 14.48,
+                    "noteS2": 15.94
+                  },
+                  {
+                    "code": "PLI",
+                    "noteS1": null,
+                    "noteS2": null
+                  },
+                  {
+                    "code": "GES",
+                    "noteS1": 7.12,
+                    "noteS2": 11.0
+                  },
+                  {
+                    "code": "ANG",
+                    "noteS1": 16.0,
+                    "noteS2": 16.0
+                  },
+                  {
+                    "code": "STR",
+                    "noteS1": null,
+                    "noteS2": null
+                  },
+                  {
+                    "code": "DEC",
+                    "noteS1": null,
+                    "noteS2": null
+                  }
+                ],
+                "moyenne": {
+                  "S1": 14.81,
+                  "S2": 10.93,
+                  "annuel": null
+                },
+                "rang": {
+                  "S1": 3,
+                  "S2": null,
+                  "annuel": null
+                },
+                "decisionDeJuin": "admis",
+                "nbrAbs": null,
+                "noteDeStage": null,
+                "decisionFinaleDuConseil": null
+              },
+              {
+                "nom": "MAAMERI",
+                "prenom": "ZOUBIR",
+                "matricule": "770004",
+                "metadata": {
+                  "semestre": 1,
+                  "sousGroupe": 1,
+                  "autresChamps": {
+                    "NOTE": {
+                      "S1": null,
+                      "S2": null
+                    },
+                    "STAGE/FIN": {
+                      "S1": null,
+                      "S2": null
+                    },
+                    "CON": {
+                      "S1": null,
+                      "S2": null
+                    }
+                  }
+                },
+                "modules": [
+                  {
+                    "code": "MAT",
+                    "noteS1": 12.25,
+                    "noteS2": 12.55
+                  },
+                  {
+                    "code": "FOR",
+                    "noteS1": 15.85,
+                    "noteS2": 12.55
+                  },
+                  {
+                    "code": "PLI",
+                    "noteS1": null,
+                    "noteS2": 8.0
+                  },
+                  {
+                    "code": "GES",
+                    "noteS1": 12.25,
+                    "noteS2": 10.0
+                  },
+                  {
+                    "code": "ANG",
+                    "noteS1": 11.0,
+                    "noteS2": 11.75
+                  },
+                  {
+                    "code": "STR",
+                    "noteS1": null,
+                    "noteS2": null
+                  },
+                  {
+                    "code": "DEC",
+                    "noteS1": null,
+                    "noteS2": null
+                  }
+                ],
+                "moyenne": {
+                  "S1": 11.44,
+                  "S2": 13.62,
+                  "annuel": null
+                },
+                "rang": {
+                  "S1": 4,
+                  "S2": null,
+                  "annuel": null
+                },
+                "decisionDeJuin": "admis",
+                "nbrAbs": null,
+                "noteDeStage": null,
+                "decisionFinaleDuConseil": null
+              },
+              {
+                "nom": "CHERGUI",
+                "prenom": "ALI",
+                "matricule": "770005",
+                "metadata": {
+                  "semestre": 1,
+                  "sousGroupe": 2,
+                  "autresChamps": {
+                    "NOTE": {
+                      "S1": null,
+                      "S2": null
+                    },
+                    "STAGE/FIN": {
+                      "S1": null,
+                      "S2": null
+                    },
+                    "CON": {
+                      "S1": null,
+                      "S2": null
+                    }
+                  }
+                },
+                "modules": [
+                  {
+                    "code": "MAT",
+                    "noteS1": 14.75,
+                    "noteS2": 16.21
+                  },
+                  {
+                    "code": "FOR",
+                    "noteS1": 14.88,
+                    "noteS2": 13.97
+                  },
+                  {
+                    "code": "PLI",
+                    "noteS1": null,
+                    "noteS2": null
+                  },
+                  {
+                    "code": "GES",
+                    "noteS1": 11.5,
+                    "noteS2": 10.5
+                  },
+                  {
+                    "code": "ANG",
+                    "noteS1": 11.0,
+                    "noteS2": 14.0
+                  },
+                  {
+                    "code": "STR",
+                    "noteS1": null,
+                    "noteS2": null
+                  },
+                  {
+                    "code": "DEC",
+                    "noteS1": null,
+                    "noteS2": null
+                  }
+                ],
+                "moyenne": {
+                  "S1": 10.86,
+                  "S2": 13.92,
+                  "annuel": null
+                },
+                "rang": {
+                  "S1": 5,
+                  "S2": null,
+                  "annuel": null
+                },
+                "decisionDeJuin": "admis",
+                "nbrAbs": null,
+                "noteDeStage": null,
+                "decisionFinaleDuConseil": null
+              },
+              {
+                "nom": "BAGHDADI",
+                "prenom": "YOUCEF",
+                "matricule": "770006",
+                "metadata": {
+                  "semestre": 1,
+                  "sousGroupe": 1,
+                  "autresChamps": {
+                    "NOTE": {
+                      "S1": null,
+                      "S2": null
+                    },
+                    "STAGE/FIN": {
+                      "S1": null,
+                      "S2": null
+                    },
+                    "CON": {
+                      "S1": null,
+                      "S2": null
+                    }
+                  }
+                },
+                "modules": [
+                  {
+                    "code": "MAT",
+                    "noteS1": 12.12,
+                    "noteS2": 11.46
+                  },
+                  {
+                    "code": "FOR",
+                    "noteS1": 14.04,
+                    "noteS2": 14.04
+                  },
+                  {
+                    "code": "PLI",
+                    "noteS1": null,
+                    "noteS2": null
+                  },
+                  {
+                    "code": "GES",
+                    "noteS1": 12.0,
+                    "noteS2": 12.0
+                  },
+                  {
+                    "code": "ANG",
+                    "noteS1": 13.12,
+                    "noteS2": 13.12
+                  },
+                  {
+                    "code": "STR",
+                    "noteS1": null,
+                    "noteS2": null
+                  },
+                  {
+                    "code": "DEC",
+                    "noteS1": null,
+                    "noteS2": null
+                  }
+                ],
+                "moyenne": {
+                  "S1": 11.68,
+                  "S2": 12.74,
+                  "annuel": null
+                },
+                "rang": {
+                  "S1": 6,
+                  "S2": null,
+                  "annuel": null
+                },
+                "decisionDeJuin": "admis",
+                "nbrAbs": null,
+                "noteDeStage": null,
+                "decisionFinaleDuConseil": null
+              },
+              {
+                "nom": "GAGGOU",
+                "prenom": "ALI",
+                "matricule": "770007",
+                "metadata": {
+                  "semestre": 1,
+                  "sousGroupe": 1,
+                  "autresChamps": {
+                    "NOTE": {
+                      "S1": null,
+                      "S2": null
+                    },
+                    "STAGE/FIN": {
+                      "S1": null,
+                      "S2": null
+                    },
+                    "CON": {
+                      "S1": null,
+                      "S2": null
+                    }
+                  }
+                },
+                "modules": [
+                  {
+                    "code": "MAT",
+                    "noteS1": 9.5,
+                    "noteS2": 13.5
+                  },
+                  {
+                    "code": "FOR",
+                    "noteS1": 14.78,
+                    "noteS2": 14.78
+                  },
+                  {
+                    "code": "PLI",
+                    "noteS1": null,
+                    "noteS2": 9.0
+                  },
+                  {
+                    "code": "GES",
+                    "noteS1": 9.25,
+                    "noteS2": 10.0
+                  },
+                  {
+                    "code": "ANG",
+                    "noteS1": 10.0,
+                    "noteS2": 10.0
+                  },
+                  {
+                    "code": "STR",
+                    "noteS1": null,
+                    "noteS2": null
+                  },
+                  {
+                    "code": "DEC",
+                    "noteS1": null,
+                    "noteS2": null
+                  }
+                ],
+                "moyenne": {
+                  "S1": 11.9,
+                  "S2": 11.83,
+                  "annuel": null
+                },
+                "rang": {
+                  "S1": 7,
+                  "S2": null,
+                  "annuel": null
+                },
+                "decisionDeJuin": "admis",
+                "nbrAbs": null,
+                "noteDeStage": null,
+                "decisionFinaleDuConseil": null
+              },
+              {
+                "nom": "AMKOUKEME",
+                "prenom": "FODIL",
+                "matricule": "821055",
+                "metadata": {
+                  "semestre": 1,
+                  "sousGroupe": 1,
+                  "autresChamps": {
+                    "NOTE": {
+                      "S1": null,
+                      "S2": null
+                    },
+                    "STAGE/FIN": {
+                      "S1": null,
+                      "S2": null
+                    },
+                    "CON": {
+                      "S1": null,
+                      "S2": null
+                    }
+                  }
+                },
+                "modules": [
+                  {
+                    "code": "MAT",
+                    "noteS1": 17.19,
+                    "noteS2": 17.19
+                  },
+                  {
+                    "code": "FOR",
+                    "noteS1": 13.58,
+                    "noteS2": 14.37
+                  },
+                  {
+                    "code": "PLI",
+                    "noteS1": null,
+                    "noteS2": null
+                  },
+                  {
+                    "code": "GES",
+                    "noteS1": 13.0,
+                    "noteS2": 11.0
+                  },
+                  {
+                    "code": "ANG",
+                    "noteS1": 11.0,
+                    "noteS2": 11.0
+                  },
+                  {
+                    "code": "STR",
+                    "noteS1": null,
+                    "noteS2": null
+                  },
+                  {
+                    "code": "DEC",
+                    "noteS1": null,
+                    "noteS2": null
+                  }
+                ],
+                "moyenne": {
+                  "S1": 11.62,
+                  "S2": 10.9,
+                  "annuel": null
+                },
+                "rang": {
+                  "S1": 8,
+                  "S2": null,
+                  "annuel": null
+                },
+                "decisionDeJuin": "admis",
+                "nbrAbs": null,
+                "noteDeStage": null,
+                "decisionFinaleDuConseil": null
+              },
+              {
+                "nom": "BUARAB",
+                "prenom": "RACHID",
+                "matricule": "770008",
+                "metadata": {
+                  "semestre": 1,
+                  "sousGroupe": 1,
+                  "autresChamps": {
+                    "NOTE": {
+                      "S1": null,
+                      "S2": null
+                    },
+                    "STAGE/FIN": {
+                      "S1": null,
+                      "S2": null
+                    },
+                    "CON": {
+                      "S1": null,
+                      "S2": null
+                    }
+                  }
+                },
+                "modules": [
+                  {
+                    "code": "MAT",
+                    "noteS1": 14.1,
+                    "noteS2": 14.1
+                  },
+                  {
+                    "code": "FOR",
+                    "noteS1": 10.13,
+                    "noteS2": 12.62
+                  },
+                  {
+                    "code": "PLI",
+                    "noteS1": null,
+                    "noteS2": null
+                  },
+                  {
+                    "code": "GES",
+                    "noteS1": 11.0,
+                    "noteS2": 11.0
+                  },
+                  {
+                    "code": "ANG",
+                    "noteS1": 8.75,
+                    "noteS2": null
+                  },
+                  {
+                    "code": "STR",
+                    "noteS1": null,
+                    "noteS2": null
+                  },
+                  {
+                    "code": "DEC",
+                    "noteS1": null,
+                    "noteS2": null
+                  }
+                ],
+                "moyenne": {
+                  "S1": 11.54,
+                  "S2": 11.71,
+                  "annuel": null
+                },
+                "rang": {
+                  "S1": 9,
+                  "S2": null,
+                  "annuel": null
+                },
+                "decisionDeJuin": "admis",
+                "nbrAbs": null,
+                "noteDeStage": null,
+                "decisionFinaleDuConseil": null
+              },
+              {
+                "nom": "HADJADJ ABUL",
+                "prenom": "DJILALI",
+                "matricule": "770009",
+                "metadata": {
+                  "semestre": 1,
+                  "sousGroupe": 1,
+                  "autresChamps": {
+                    "NOTE": {
+                      "S1": null,
+                      "S2": null
+                    },
+                    "STAGE/FIN": {
+                      "S1": null,
+                      "S2": null
+                    },
+                    "CON": {
+                      "S1": null,
+                      "S2": null
+                    }
+                  }
+                },
+                "modules": [
+                  {
+                    "code": "MAT",
+                    "noteS1": 12.12,
+                    "noteS2": 12.5
+                  },
+                  {
+                    "code": "FOR",
+                    "noteS1": 9.83,
+                    "noteS2": 13.42
+                  },
+                  {
+                    "code": "PLI",
+                    "noteS1": null,
+                    "noteS2": null
+                  },
+                  {
+                    "code": "GES",
+                    "noteS1": 12.5,
+                    "noteS2": 12.5
+                  },
+                  {
+                    "code": "ANG",
+                    "noteS1": 11.0,
+                    "noteS2": 11.0
+                  },
+                  {
+                    "code": "STR",
+                    "noteS1": null,
+                    "noteS2": null
+                  },
+                  {
+                    "code": "DEC",
+                    "noteS1": null,
+                    "noteS2": null
+                  }
+                ],
+                "moyenne": {
+                  "S1": 11.47,
+                  "S2": 11.51,
+                  "annuel": null
+                },
+                "rang": {
+                  "S1": 10,
+                  "S2": null,
+                  "annuel": null
+                },
+                "decisionDeJuin": "admis",
+                "nbrAbs": null,
+                "noteDeStage": null,
+                "decisionFinaleDuConseil": null
+              }
+            ],
+            "error": null,
+            "summary": {
+              "semestre1_moyenne": null,
+              "semestre2_moyenne": null,
+              "general_moyenne": null,
+              "semestre1_rang": null,
+              "semestre2_rang": null,
+              "general_rang": null
+            }
+          },
+          "error": null
+        },
+        {
+          "page_number": 6,
+          "status": "ok",
+          "image_path": "C:\\Users\\Administrator\\Desktop\\Github\\Projet 2cp\\tmp\\extractions\\1-I-TRC_20260425_115600\\pages\\page_0006.png",
+          "result": {
+            "type": "multiple_students",
+            "sectionCode": "2-I-TRC",
+            "annee": "1977/1978",
+            "anneeEtude": "1",
+            "section": "INFORMATIQUE",
+            "option": "CYCLE LONG",
+            "students": [
+              {
+                "nom": "ZABUCHI",
+                "prenom": "DALILA",
+                "matricule": "770010",
+                "metadata": {
+                  "semestre": 1,
+                  "sousGroupe": 1,
+                  "autresChamps": {}
+                },
+                "modules": [
+                  {
+                    "code": "MAT",
+                    "noteS1": 11.75,
+                    "noteS2": 12.75
+                  },
+                  {
+                    "code": "FOR",
+                    "noteS1": 10.9,
+                    "noteS2": 13.32
+                  },
+                  {
+                    "code": "PL1",
+                    "noteS1": 10.95,
+                    "noteS2": 12.29
+                  },
+                  {
+                    "code": "GES",
+                    "noteS1": 11.5,
+                    "noteS2": 13.37
+                  },
+                  {
+                    "code": "ANG",
+                    "noteS1": 11.0,
+                    "noteS2": 12.0
+                  },
+                  {
+                    "code": "STR",
+                    "noteS1": 10.5,
+                    "noteS2": 10.5
+                  }
+                ],
+                "moyenne": {
+                  "S1": 11.02,
+                  "S2": 11.9,
+                  "annuel": null
+                },
+                "rang": {
+                  "S1": 11,
+                  "S2": 12,
+                  "annuel": 14
+                },
+                "decisionDeJuin": "admis",
+                "nbrAbs": null,
+                "noteDeStage": null,
+                "decisionFinaleDuConseil": "admis"
+              },
+              {
+                "nom": "MARSOURA",
+                "prenom": "SID-AHMED",
+                "matricule": "770011",
+                "metadata": {
+                  "semestre": 1,
+                  "sousGroupe": 1,
+                  "autresChamps": {}
+                },
+                "modules": [
+                  {
+                    "code": "MAT",
+                    "noteS1": 12.38,
+                    "noteS2": 12.75
+                  },
+                  {
+                    "code": "FOR",
+                    "noteS1": 13.79,
+                    "noteS2": 12.29
+                  },
+                  {
+                    "code": "PL1",
+                    "noteS1": 13.22,
+                    "noteS2": 10.83
+                  },
+                  {
+                    "code": "GES",
+                    "noteS1": 14.12,
+                    "noteS2": 12.0
+                  },
+                  {
+                    "code": "ANG",
+                    "noteS1": 9.0,
+                    "noteS2": 9.0
+                  },
+                  {
+                    "code": "STR",
+                    "noteS1": null,
+                    "noteS2": 9.5
+                  }
+                ],
+                "moyenne": {
+                  "S1": 11.13,
+                  "S2": 11.58,
+                  "annuel": null
+                },
+                "rang": {
+                  "S1": 11,
+                  "S2": 12,
+                  "annuel": 14
+                },
+                "decisionDeJuin": "admis",
+                "nbrAbs": null,
+                "noteDeStage": null,
+                "decisionFinaleDuConseil": "admis"
+              },
+              {
+                "nom": "BUNIS",
+                "prenom": "MOHAMMED LARBI",
+                "matricule": "770000",
+                "metadata": {
+                  "semestre": 1,
+                  "sousGroupe": 1,
+                  "autresChamps": {}
+                },
+                "modules": [
+                  {
+                    "code": "MAT",
+                    "noteS1": 11.75,
+                    "noteS2": 11.75
+                  },
+                  {
+                    "code": "FOR",
+                    "noteS1": 12.98,
+                    "noteS2": 12.98
+                  },
+                  {
+                    "code": "PL1",
+                    "noteS1": 11.7,
+                    "noteS2": 11.92
+                  },
+                  {
+                    "code": "GES",
+                    "noteS1": 8.5,
+                    "noteS2": 10.0
+                  },
+                  {
+                    "code": "ANG",
+                    "noteS1": 10.5,
+                    "noteS2": 10.5
+                  },
+                  {
+                    "code": "STR",
+                    "noteS1": null,
+                    "noteS2": 11.5
+                  }
+                ],
+                "moyenne": {
+                  "S1": 11.12,
+                  "S2": 11.56,
+                  "annuel": null
+                },
+                "rang": {
+                  "S1": 13,
+                  "S2": 13,
+                  "annuel": 15
+                },
+                "decisionDeJuin": "admis",
+                "nbrAbs": null,
+                "noteDeStage": null,
+                "decisionFinaleDuConseil": "admis"
+              },
+              {
+                "nom": "YAHIAOUI",
+                "prenom": "AKLI",
+                "matricule": "770012",
+                "metadata": {
+                  "semestre": 1,
+                  "sousGroupe": 2,
+                  "autresChamps": {}
+                },
+                "modules": [
+                  {
+                    "code": "MAT",
+                    "noteS1": 12.25,
+                    "noteS2": 11.0
+                  },
+                  {
+                    "code": "FOR",
+                    "noteS1": 11.53,
+                    "noteS2": 11.0
+                  },
+                  {
+                    "code": "PL1",
+                    "noteS1": 15.13,
+                    "noteS2": 13.08
+                  },
+                  {
+                    "code": "GES",
+                    "noteS1": 11.92,
+                    "noteS2": 11.92
+                  },
+                  {
+                    "code": "ANG",
+                    "noteS1": 8.0,
+                    "noteS2": 12.0
+                  },
+                  {
+                    "code": "STR",
+                    "noteS1": null,
+                    "noteS2": 9.5
+                  }
+                ],
+                "moyenne": {
+                  "S1": 10.17,
+                  "S2": 12.3,
+                  "annuel": null
+                },
+                "rang": {
+                  "S1": 13,
+                  "S2": 14,
+                  "annuel": 16
+                },
+                "decisionDeJuin": "admis",
+                "nbrAbs": null,
+                "noteDeStage": null,
+                "decisionFinaleDuConseil": "admis"
+              },
+              {
+                "nom": "ABDELOUAHAB",
+                "prenom": "CHEBEL",
+                "matricule": "770013",
+                "metadata": {
+                  "semestre": 1,
+                  "sousGroupe": 2,
+                  "autresChamps": {}
+                },
+                "modules": [
+                  {
+                    "code": "MAT",
+                    "noteS1": 14.07,
+                    "noteS2": 13.08
+                  },
+                  {
+                    "code": "FOR",
+                    "noteS1": 12.41,
+                    "noteS2": 11.62
+                  },
+                  {
+                    "code": "PL1",
+                    "noteS1": 16.41,
+                    "noteS2": 8.0
+                  },
+                  {
+                    "code": "GES",
+                    "noteS1": 11.9,
+                    "noteS2": 14.75
+                  },
+                  {
+                    "code": "ANG",
+                    "noteS1": 12.0,
+                    "noteS2": 11.0
+                  },
+                  {
+                    "code": "STR",
+                    "noteS1": null,
+                    "noteS2": null
+                  }
+                ],
+                "moyenne": {
+                  "S1": 10.34,
+                  "S2": 11.87,
+                  "annuel": null
+                },
+                "rang": {
+                  "S1": 15,
+                  "S2": 15,
+                  "annuel": 17
+                },
+                "decisionDeJuin": "admis",
+                "nbrAbs": null,
+                "noteDeStage": null,
+                "decisionFinaleDuConseil": "admis"
+              },
+              {
+                "nom": "KAOUIA",
+                "prenom": "IZEM",
+                "matricule": "770014",
+                "metadata": {
+                  "semestre": 1,
+                  "sousGroupe": 2,
+                  "autresChamps": {}
+                },
+                "modules": [
+                  {
+                    "code": "MAT",
+                    "noteS1": 11.75,
+                    "noteS2": 11.75
+                  },
+                  {
+                    "code": "FOR",
+                    "noteS1": 11.5,
+                    "noteS2": 11.15
+                  },
+                  {
+                    "code": "PL1",
+                    "noteS1": 10.47,
+                    "noteS2": 15.21
+                  },
+                  {
+                    "code": "GES",
+                    "noteS1": 10.26,
+                    "noteS2": 10.5
+                  },
+                  {
+                    "code": "ANG",
+                    "noteS1": 10.0,
+                    "noteS2": 11.0
+                  },
+                  {
+                    "code": "STR",
+                    "noteS1": 9.0,
+                    "noteS2": 11.0
+                  }
+                ],
+                "moyenne": {
+                  "S1": 11.1,
+                  "S2": 11.87,
+                  "annuel": null
+                },
+                "rang": {
+                  "S1": 16,
+                  "S2": 16,
+                  "annuel": 18
+                },
+                "decisionDeJuin": "admis",
+                "nbrAbs": null,
+                "noteDeStage": null,
+                "decisionFinaleDuConseil": "admis"
+              },
+              {
+                "nom": "ATYOUE",
+                "prenom": "FOUZIA",
+                "matricule": "770015",
+                "metadata": {
+                  "semestre": 1,
+                  "sousGroupe": 3,
+                  "autresChamps": {}
+                },
+                "modules": [
+                  {
+                    "code": "MAT",
+                    "noteS1": 12.5,
+                    "noteS2": 12.5
+                  },
+                  {
+                    "code": "FOR",
+                    "noteS1": 11.75,
+                    "noteS2": 11.0
+                  },
+                  {
+                    "code": "PL1",
+                    "noteS1": 11.15,
+                    "noteS2": 12.5
+                  },
+                  {
+                    "code": "GES",
+                    "noteS1": 11.0,
+                    "noteS2": 10.0
+                  },
+                  {
+                    "code": "ANG",
+                    "noteS1": 11.0,
+                    "noteS2": 11.0
+                  },
+                  {
+                    "code": "STR",
+                    "noteS1": 10.5,
+                    "noteS2": 10.5
+                  }
+                ],
+                "moyenne": {
+                  "S1": 10.96,
+                  "S2": 10.67,
+                  "annuel": null
+                },
+                "rang": {
+                  "S1": 17,
+                  "S2": 17,
+                  "annuel": 19
+                },
+                "decisionDeJuin": "admis",
+                "nbrAbs": null,
+                "noteDeStage": null,
+                "decisionFinaleDuConseil": "admis"
+              },
+              {
+                "nom": "ANNAD",
+                "prenom": "FARIDA",
+                "matricule": "770016",
+                "metadata": {
+                  "semestre": 1,
+                  "sousGroupe": 3,
+                  "autresChamps": {}
+                },
+                "modules": [
+                  {
+                    "code": "MAT",
+                    "noteS1": 12.5,
+                    "noteS2": 12.5
+                  },
+                  {
+                    "code": "FOR",
+                    "noteS1": 10.13,
+                    "noteS2": 11.87
+                  },
+                  {
+                    "code": "PL1",
+                    "noteS1": 10.32,
+                    "noteS2": 8.71
+                  },
+                  {
+                    "code": "GES",
+                    "noteS1": 10.0,
+                    "noteS2": 10.0
+                  },
+                  {
+                    "code": "ANG",
+                    "noteS1": 11.0,
+                    "noteS2": 11.0
+                  },
+                  {
+                    "code": "STR",
+                    "noteS1": 9.0,
+                    "noteS2": 8.0
+                  }
+                ],
+                "moyenne": {
+                  "S1": 10.92,
+                  "S2": 10.92,
+                  "annuel": null
+                },
+                "rang": {
+                  "S1": 18,
+                  "S2": 18,
+                  "annuel": 20
+                },
+                "decisionDeJuin": "elimine",
+                "nbrAbs": null,
+                "noteDeStage": null,
+                "decisionFinaleDuConseil": "elimine"
+              },
+              {
+                "nom": "MOUHAY-YOUSCEF",
+                "prenom": "CHERIF OUAZANI",
+                "matricule": "770017",
+                "metadata": {
+                  "semestre": 1,
+                  "sousGroupe": 3,
+                  "autresChamps": {}
+                },
+                "modules": [
+                  {
+                    "code": "MAT",
+                    "noteS1": 12.25,
+                    "noteS2": 11.52
+                  },
+                  {
+                    "code": "FOR",
+                    "noteS1": 10.5,
+                    "noteS2": 7.92
+                  },
+                  {
+                    "code": "PL1",
+                    "noteS1": 11.52,
+                    "noteS2": 12.2
+                  },
+                  {
+                    "code": "GES",
+                    "noteS1": 9.12,
+                    "noteS2": 12.33
+                  },
+                  {
+                    "code": "ANG",
+                    "noteS1": 11.0,
+                    "noteS2": 11.0
+                  },
+                  {
+                    "code": "STR",
+                    "noteS1": 6.0,
+                    "noteS2": 9.0
+                  }
+                ],
+                "moyenne": {
+                  "S1": 10.64,
+                  "S2": 10.99,
+                  "annuel": null
+                },
+                "rang": {
+                  "S1": 19,
+                  "S2": 19,
+                  "annuel": 21
+                },
+                "decisionDeJuin": "admis",
+                "nbrAbs": null,
+                "noteDeStage": null,
+                "decisionFinaleDuConseil": "admis"
+              },
+              {
+                "nom": "HANNI",
+                "prenom": "SALAH",
+                "matricule": "770018",
+                "metadata": {
+                  "semestre": 1,
+                  "sousGroupe": 3,
+                  "autresChamps": {}
+                },
+                "modules": [
+                  {
+                    "code": "MAT",
+                    "noteS1": 12.5,
+                    "noteS2": 12.5
+                  },
+                  {
+                    "code": "FOR",
+                    "noteS1": 9.65,
+                    "noteS2": 11.6
+                  },
+                  {
+                    "code": "PL1",
+                    "noteS1": 9.4,
+                    "noteS2": 6.07
+                  },
+                  {
+                    "code": "GES",
+                    "noteS1": 13.5,
+                    "noteS2": 10.62
+                  },
+                  {
+                    "code": "ANG",
+                    "noteS1": 11.0,
+                    "noteS2": 11.0
+                  },
+                  {
+                    "code": "STR",
+                    "noteS1": 9.0,
+                    "noteS2": 9.0
+                  }
+                ],
+                "moyenne": {
+                  "S1": 10.73,
+                  "S2": 10.24,
+                  "annuel": null
+                },
+                "rang": {
+                  "S1": 20,
+                  "S2": 20,
+                  "annuel": 22
+                },
+                "decisionDeJuin": "admis",
+                "nbrAbs": null,
+                "noteDeStage": null,
+                "decisionFinaleDuConseil": "admis"
+              }
+            ],
+            "error": null,
+            "summary": {
+              "semestre1_moyenne": null,
+              "semestre2_moyenne": null,
+              "general_moyenne": null,
+              "semestre1_rang": null,
+              "semestre2_rang": null,
+              "general_rang": null
+            }
+          },
+          "error": null
+        },
+        {
+          "page_number": 7,
+          "status": "ok",
+          "image_path": "C:\\Users\\Administrator\\Desktop\\Github\\Projet 2cp\\tmp\\extractions\\1-I-TRC_20260425_115600\\pages\\page_0007.png",
+          "result": {
+            "type": "multiple_students",
+            "sectionCode": null,
+            "annee": "1977/1978",
+            "anneeEtude": "LONG",
+            "section": "INFORMATIQUE",
+            "option": null,
+            "students": [
+              {
+                "nom": "BENAMMOU",
+                "prenom": "SAMIR",
+                "matricule": "770019",
+                "metadata": {
+                  "semestre": 1,
+                  "sousGroupe": 1,
+                  "autresChamps": {}
+                },
+                "modules": [
+                  {
+                    "code": "MAT",
+                    "noteS1": 7.5,
+                    "noteS2": 15.0
+                  },
+                  {
+                    "code": "FOR",
+                    "noteS1": 12.25,
+                    "noteS2": 9.0
+                  },
+                  {
+                    "code": "PLI",
+                    "noteS1": null,
+                    "noteS2": 8.75
+                  },
+                  {
+                    "code": "GES",
+                    "noteS1": 12.5,
+                    "noteS2": 12.87
+                  },
+                  {
+                    "code": "ANG",
+                    "noteS1": 11.0,
+                    "noteS2": 11.0
+                  },
+                  {
+                    "code": "STR",
+                    "noteS1": 6.35,
+                    "noteS2": 6.75
+                  },
+                  {
+                    "code": "DEC",
+                    "noteS1": null,
+                    "noteS2": null
+                  },
+                  {
+                    "code": "STH",
+                    "noteS1": null,
+                    "noteS2": null
+                  },
+                  {
+                    "code": "IST",
+                    "noteS1": null,
+                    "noteS2": null
+                  },
+                  {
+                    "code": "STA",
+                    "noteS1": null,
+                    "noteS2": null
+                  },
+                  {
+                    "code": "CBB",
+                    "noteS1": null,
+                    "noteS2": null
+                  },
+                  {
+                    "code": "ASS",
+                    "noteS1": null,
+                    "noteS2": null
+                  }
+                ],
+                "moyenne": {
+                  "S1": 10.66,
+                  "S2": 10.68,
+                  "annuel": null
+                },
+                "rang": {
+                  "S1": 8,
+                  "S2": 21,
+                  "annuel": null
+                },
+                "decisionDeJuin": "admis",
+                "nbrAbs": null,
+                "noteDeStage": null,
+                "decisionFinaleDuConseil": null
+              },
+              {
+                "nom": "LADLI",
+                "prenom": "OMAR",
+                "matricule": "770020",
+                "metadata": {
+                  "semestre": 1,
+                  "sousGroupe": 2,
+                  "autresChamps": {}
+                },
+                "modules": [
+                  {
+                    "code": "MAT",
+                    "noteS1": 1.75,
+                    "noteS2": 15.0
+                  },
+                  {
+                    "code": "FOR",
+                    "noteS1": 10.6,
+                    "noteS2": 9.04
+                  },
+                  {
+                    "code": "PLI",
+                    "noteS1": null,
+                    "noteS2": 15.12
+                  },
+                  {
+                    "code": "GES",
+                    "noteS1": 11.5,
+                    "noteS2": 10.0
+                  },
+                  {
+                    "code": "ANG",
+                    "noteS1": 6.0,
+                    "noteS2": 10.8
+                  },
+                  {
+                    "code": "STR",
+                    "noteS1": 8.5,
+                    "noteS2": 10.5
+                  },
+                  {
+                    "code": "DEC",
+                    "noteS1": null,
+                    "noteS2": null
+                  },
+                  {
+                    "code": "STH",
+                    "noteS1": null,
+                    "noteS2": null
+                  },
+                  {
+                    "code": "IST",
+                    "noteS1": null,
+                    "noteS2": null
+                  },
+                  {
+                    "code": "STA",
+                    "noteS1": null,
+                    "noteS2": null
+                  },
+                  {
+                    "code": "CBB",
+                    "noteS1": null,
+                    "noteS2": null
+                  },
+                  {
+                    "code": "ASS",
+                    "noteS1": null,
+                    "noteS2": null
+                  }
+                ],
+                "moyenne": {
+                  "S1": 10.04,
+                  "S2": 11.27,
+                  "annuel": null
+                },
+                "rang": {
+                  "S1": 9,
+                  "S2": 22,
+                  "annuel": null
+                },
+                "decisionDeJuin": "admis",
+                "nbrAbs": null,
+                "noteDeStage": null,
+                "decisionFinaleDuConseil": null
+              },
+              {
+                "nom": "BOULJOGHRA",
+                "prenom": "AMMAR",
+                "matricule": "770021",
+                "metadata": {
+                  "semestre": 1,
+                  "sousGroupe": 1,
+                  "autresChamps": {}
+                },
+                "modules": [
+                  {
+                    "code": "MAT",
+                    "noteS1": 11.75,
+                    "noteS2": 11.0
+                  },
+                  {
+                    "code": "FOR",
+                    "noteS1": 11.3,
+                    "noteS2": 13.03
+                  },
+                  {
+                    "code": "PLI",
+                    "noteS1": null,
+                    "noteS2": 8.75
+                  },
+                  {
+                    "code": "GES",
+                    "noteS1": 12.0,
+                    "noteS2": 9.71
+                  },
+                  {
+                    "code": "ANG",
+                    "noteS1": 7.0,
+                    "noteS2": 7.0
+                  },
+                  {
+                    "code": "STR",
+                    "noteS1": 7.5,
+                    "noteS2": 9.5
+                  },
+                  {
+                    "code": "DEC",
+                    "noteS1": null,
+                    "noteS2": null
+                  },
+                  {
+                    "code": "STH",
+                    "noteS1": null,
+                    "noteS2": null
+                  },
+                  {
+                    "code": "IST",
+                    "noteS1": null,
+                    "noteS2": null
+                  },
+                  {
+                    "code": "STA",
+                    "noteS1": null,
+                    "noteS2": null
+                  },
+                  {
+                    "code": "CBB",
+                    "noteS1": null,
+                    "noteS2": null
+                  },
+                  {
+                    "code": "ASS",
+                    "noteS1": null,
+                    "noteS2": null
+                  }
+                ],
+                "moyenne": {
+                  "S1": 10.83,
+                  "S2": 10.33,
+                  "annuel": null
+                },
+                "rang": {
+                  "S1": 8,
+                  "S2": 23,
+                  "annuel": null
+                },
+                "decisionDeJuin": "admis",
+                "nbrAbs": null,
+                "noteDeStage": null,
+                "decisionFinaleDuConseil": null
+              },
+              {
+                "nom": "HAMDI",
+                "prenom": "MED. HADJIB",
+                "matricule": "770023",
+                "metadata": {
+                  "semestre": 1,
+                  "sousGroupe": 2,
+                  "autresChamps": {
+                    "decisionJuin_S1_printed": "PL1 : 08",
+                    "decisionJuin_S2_printed": "STR : 05"
+                  }
+                },
+                "modules": [
+                  {
+                    "code": "MAT",
+                    "noteS1": 12.0,
+                    "noteS2": 13.0
+                  },
+                  {
+                    "code": "FOR",
+                    "noteS1": 9.3,
+                    "noteS2": 10.79
+                  },
+                  {
+                    "code": "PLI",
+                    "noteS1": null,
+                    "noteS2": 11.62
+                  },
+                  {
+                    "code": "GES",
+                    "noteS1": 9.5,
+                    "noteS2": 11.0
+                  },
+                  {
+                    "code": "ANG",
+                    "noteS1": 7.0,
+                    "noteS2": 9.0
+                  },
+                  {
+                    "code": "STR",
+                    "noteS1": 9.5,
+                    "noteS2": 9.4
+                  },
+                  {
+                    "code": "DEC",
+                    "noteS1": null,
+                    "noteS2": null
+                  },
+                  {
+                    "code": "STH",
+                    "noteS1": null,
+                    "noteS2": null
+                  },
+                  {
+                    "code": "IST",
+                    "noteS1": null,
+                    "noteS2": null
+                  },
+                  {
+                    "code": "STA",
+                    "noteS1": null,
+                    "noteS2": null
+                  },
+                  {
+                    "code": "CBB",
+                    "noteS1": null,
+                    "noteS2": null
+                  },
+                  {
+                    "code": "ASS",
+                    "noteS1": null,
+                    "noteS2": null
+                  }
+                ],
+                "moyenne": {
+                  "S1": 9.73,
+                  "S2": 11.37,
+                  "annuel": null
+                },
+                "rang": {
+                  "S1": null,
+                  "S2": 24,
+                  "annuel": null
+                },
+                "decisionDeJuin": "admis",
+                "nbrAbs": null,
+                "noteDeStage": null,
+                "decisionFinaleDuConseil": null
+              },
+              {
+                "nom": "REHAILI",
+                "prenom": "ABDELKADER",
+                "matricule": "770024",
+                "metadata": {
+                  "semestre": 1,
+                  "sousGroupe": 2,
+                  "autresChamps": {
+                    "decisionJuin_S1_printed": "S-R:0.5",
+                    "decisionJuin_S2_printed": "STR:0.5"
+                  }
+                },
+                "modules": [
+                  {
+                    "code": "MAT",
+                    "noteS1": 9.75,
+                    "noteS2": 10.15
+                  },
+                  {
+                    "code": "FOR",
+                    "noteS1": 10.75,
+                    "noteS2": 11.0
+                  },
+                  {
+                    "code": "PLI",
+                    "noteS1": 10.25,
+                    "noteS2": 11.0
+                  },
+                  {
+                    "code": "GES",
+                    "noteS1": 10.92,
+                    "noteS2": 9.82
+                  },
+                  {
+                    "code": "ANG",
+                    "noteS1": 11.5,
+                    "noteS2": 9.46
+                  },
+                  {
+                    "code": "STR",
+                    "noteS1": 6.75,
+                    "noteS2": 5.67
+                  },
+                  {
+                    "code": "DEC",
+                    "noteS1": null,
+                    "noteS2": null
+                  },
+                  {
+                    "code": "STH",
+                    "noteS1": null,
+                    "noteS2": null
+                  },
+                  {
+                    "code": "IST",
+                    "noteS1": null,
+                    "noteS2": null
+                  },
+                  {
+                    "code": "STA",
+                    "noteS1": null,
+                    "noteS2": null
+                  },
+                  {
+                    "code": "CBB",
+                    "noteS1": null,
+                    "noteS2": null
+                  },
+                  {
+                    "code": "ASS",
+                    "noteS1": null,
+                    "noteS2": null
+                  }
+                ],
+                "moyenne": {
+                  "S1": 9.72,
+                  "S2": 10.39,
+                  "annuel": null
+                },
+                "rang": {
+                  "S1": null,
+                  "S2": 26,
+                  "annuel": null
+                },
+                "decisionDeJuin": "admis",
+                "nbrAbs": null,
+                "noteDeStage": null,
+                "decisionFinaleDuConseil": null
+              },
+              {
+                "nom": "HADJIN",
+                "prenom": "AICHAL",
+                "matricule": "770025",
+                "metadata": {
+                  "semestre": 1,
+                  "sousGroupe": 1,
+                  "autresChamps": {
+                    "decisionJuin_S1_printed": "PL1:08",
+                    "decisionJuin_S2_printed": "S-R:0.5"
+                  }
+                },
+                "modules": [
+                  {
+                    "code": "MAT",
+                    "noteS1": 11.0,
+                    "noteS2": 12.25
+                  },
+                  {
+                    "code": "FOR",
+                    "noteS1": 11.45,
+                    "noteS2": 11.43
+                  },
+                  {
+                    "code": "PLI",
+                    "noteS1": 12.29,
+                    "noteS2": 9.93
+                  },
+                  {
+                    "code": "GES",
+                    "noteS1": 11.43,
+                    "noteS2": 8.29
+                  },
+                  {
+                    "code": "ANG",
+                    "noteS1": 9.46,
+                    "noteS2": 9.93
+                  },
+                  {
+                    "code": "STR",
+                    "noteS1": 5.67,
+                    "noteS2": 8.29
+                  },
+                  {
+                    "code": "DEC",
+                    "noteS1": null,
+                    "noteS2": null
+                  },
+                  {
+                    "code": "STH",
+                    "noteS1": null,
+                    "noteS2": null
+                  },
+                  {
+                    "code": "IST",
+                    "noteS1": null,
+                    "noteS2": null
+                  },
+                  {
+                    "code": "STA",
+                    "noteS1": null,
+                    "noteS2": null
+                  },
+                  {
+                    "code": "CBB",
+                    "noteS1": null,
+                    "noteS2": null
+                  },
+                  {
+                    "code": "ASS",
+                    "noteS1": null,
+                    "noteS2": null
+                  }
+                ],
+                "moyenne": {
+                  "S1": 10.62,
+                  "S2": 10.16,
+                  "annuel": null
+                },
+                "rang": {
+                  "S1": null,
+                  "S2": 26,
+                  "annuel": null
+                },
+                "decisionDeJuin": "admis",
+                "nbrAbs": null,
+                "noteDeStage": null,
+                "decisionFinaleDuConseil": null
+              },
+              {
+                "nom": "BERGUEDOUAK",
+                "prenom": "TAHAR",
+                "matricule": "770026",
+                "metadata": {
+                  "semestre": 1,
+                  "sousGroupe": 3,
+                  "autresChamps": {
+                    "decisionJuin_S1_printed": "S-R:0.5",
+                    "decisionJuin_S2_printed": "STR:0.5"
+                  }
+                },
+                "modules": [
+                  {
+                    "code": "MAT",
+                    "noteS1": 9.5,
+                    "noteS2": 11.0
+                  },
+                  {
+                    "code": "FOR",
+                    "noteS1": 9.87,
+                    "noteS2": 9.93
+                  },
+                  {
+                    "code": "PLI",
+                    "noteS1": null,
+                    "noteS2": 8.5
+                  },
+                  {
+                    "code": "GES",
+                    "noteS1": 9.18,
+                    "noteS2": 11.0
+                  },
+                  {
+                    "code": "ANG",
+                    "noteS1": 8.0,
+                    "noteS2": 10.0
+                  },
+                  {
+                    "code": "STR",
+                    "noteS1": 9.75,
+                    "noteS2": 8.8
+                  },
+                  {
+                    "code": "DEC",
+                    "noteS1": null,
+                    "noteS2": null
+                  },
+                  {
+                    "code": "STH",
+                    "noteS1": null,
+                    "noteS2": null
+                  },
+                  {
+                    "code": "IST",
+                    "noteS1": null,
+                    "noteS2": null
+                  },
+                  {
+                    "code": "STA",
+                    "noteS1": null,
+                    "noteS2": null
+                  },
+                  {
+                    "code": "CBB",
+                    "noteS1": null,
+                    "noteS2": null
+                  },
+                  {
+                    "code": "ASS",
+                    "noteS1": null,
+                    "noteS2": null
+                  }
+                ],
+                "moyenne": {
+                  "S1": 10.7,
+                  "S2": 9.58,
+                  "annuel": null
+                },
+                "rang": {
+                  "S1": null,
+                  "S2": 27,
+                  "annuel": null
+                },
+                "decisionDeJuin": "elimine",
+                "nbrAbs": null,
+                "noteDeStage": null,
+                "decisionFinaleDuConseil": null
+              },
+              {
+                "nom": "CHEIKH",
+                "prenom": "AHMED",
+                "matricule": "770027",
+                "metadata": {
+                  "semestre": 1,
+                  "sousGroupe": 1,
+                  "autresChamps": {
+                    "decisionJuin_S1_printed": "MAT:06",
+                    "decisionJuin_S2_printed": "MAT:2"
+                  }
+                },
+                "modules": [
+                  {
+                    "code": "MAT",
+                    "noteS1": 8.75,
+                    "noteS2": 11.0
+                  },
+                  {
+                    "code": "FOR",
+                    "noteS1": 11.0,
+                    "noteS2": 11.04
+                  },
+                  {
+                    "code": "PLI",
+                    "noteS1": null,
+                    "noteS2": 12.63
+                  },
+                  {
+                    "code": "GES",
+                    "noteS1": 10.12,
+                    "noteS2": 11.0
+                  },
+                  {
+                    "code": "ANG",
+                    "noteS1": 10.4,
+                    "noteS2": 9.75
+                  },
+                  {
+                    "code": "STR",
+                    "noteS1": 10.9,
+                    "noteS2": 5.75
+                  },
+                  {
+                    "code": "DEC",
+                    "noteS1": null,
+                    "noteS2": null
+                  },
+                  {
+                    "code": "STH",
+                    "noteS1": null,
+                    "noteS2": null
+                  },
+                  {
+                    "code": "IST",
+                    "noteS1": null,
+                    "noteS2": null
+                  },
+                  {
+                    "code": "STA",
+                    "noteS1": null,
+                    "noteS2": null
+                  },
+                  {
+                    "code": "CBB",
+                    "noteS1": null,
+                    "noteS2": null
+                  },
+                  {
+                    "code": "ASS",
+                    "noteS1": null,
+                    "noteS2": null
+                  }
+                ],
+                "moyenne": {
+                  "S1": 9.67,
+                  "S2": 10.53,
+                  "annuel": null
+                },
+                "rang": {
+                  "S1": null,
+                  "S2": 28,
+                  "annuel": null
+                },
+                "decisionDeJuin": "admis",
+                "nbrAbs": null,
+                "noteDeStage": null,
+                "decisionFinaleDuConseil": null
+              },
+              {
+                "nom": "KHEMIPSA",
+                "prenom": "ABDERRAFIC",
+                "matricule": "770028",
+                "metadata": {
+                  "semestre": 1,
+                  "sousGroupe": 1,
+                  "autresChamps": {
+                    "decisionJuin_S1_printed": "STR:0.6",
+                    "decisionJuin_S2_printed": "STR:0.5"
+                  }
+                },
+                "modules": [
+                  {
+                    "code": "MAT",
+                    "noteS1": 10.0,
+                    "noteS2": 12.48
+                  },
+                  {
+                    "code": "FOR",
+                    "noteS1": 14.5,
+                    "noteS2": 11.0
+                  },
+                  {
+                    "code": "PLI",
+                    "noteS1": null,
+                    "noteS2": 10.25
+                  },
+                  {
+                    "code": "GES",
+                    "noteS1": 11.0,
+                    "noteS2": 11.0
+                  },
+                  {
+                    "code": "ANG",
+                    "noteS1": 6.5,
+                    "noteS2": 9.75
+                  },
+                  {
+                    "code": "STR",
+                    "noteS1": 6.0,
+                    "noteS2": 8.0
+                  },
+                  {
+                    "code": "DEC",
+                    "noteS1": null,
+                    "noteS2": null
+                  },
+                  {
+                    "code": "STH",
+                    "noteS1": null,
+                    "noteS2": null
+                  },
+                  {
+                    "code": "IST",
+                    "noteS1": null,
+                    "noteS2": null
+                  },
+                  {
+                    "code": "STA",
+                    "noteS1": null,
+                    "noteS2": null
+                  },
+                  {
+                    "code": "CBB",
+                    "noteS1": null,
+                    "noteS2": null
+                  },
+                  {
+                    "code": "ASS",
+                    "noteS1": null,
+                    "noteS2": null
+                  }
+                ],
+                "moyenne": {
+                  "S1": 9.61,
+                  "S2": 10.63,
+                  "annuel": null
+                },
+                "rang": {
+                  "S1": null,
+                  "S2": 28,
+                  "annuel": null
+                },
+                "decisionDeJuin": "admis",
+                "nbrAbs": null,
+                "noteDeStage": null,
+                "decisionFinaleDuConseil": null
+              },
+              {
+                "nom": "SEKFAI",
+                "prenom": "RACHIDA",
+                "matricule": "770029",
+                "metadata": {
+                  "semestre": 1,
+                  "sousGroupe": 1,
+                  "autresChamps": {
+                    "decisionJuin_S1_printed": "STR:0.5"
+                  }
+                },
+                "modules": [
+                  {
+                    "code": "MAT",
+                    "noteS1": 11.0,
+                    "noteS2": 10.25
+                  },
+                  {
+                    "code": "FOR",
+                    "noteS1": 11.03,
+                    "noteS2": 11.0
+                  },
+                  {
+                    "code": "PLI",
+                    "noteS1": null,
+                    "noteS2": 10.2
+                  },
+                  {
+                    "code": "GES",
+                    "noteS1": 11.0,
+                    "noteS2": 11.0
+                  },
+                  {
+                    "code": "ANG",
+                    "noteS1": 10.0,
+                    "noteS2": 10.25
+                  },
+                  {
+                    "code": "STR",
+                    "noteS1": 11.0,
+                    "noteS2": 6.5
+                  },
+                  {
+                    "code": "DEC",
+                    "noteS1": null,
+                    "noteS2": null
+                  },
+                  {
+                    "code": "STH",
+                    "noteS1": null,
+                    "noteS2": null
+                  },
+                  {
+                    "code": "IST",
+                    "noteS1": null,
+                    "noteS2": null
+                  },
+                  {
+                    "code": "STA",
+                    "noteS1": null,
+                    "noteS2": null
+                  },
+                  {
+                    "code": "CBB",
+                    "noteS1": null,
+                    "noteS2": null
+                  },
+                  {
+                    "code": "ASS",
+                    "noteS1": null,
+                    "noteS2": null
+                  }
+                ],
+                "moyenne": {
+                  "S1": 9.33,
+                  "S2": 10.92,
+                  "annuel": null
+                },
+                "rang": {
+                  "S1": null,
+                  "S2": 28,
+                  "annuel": null
+                },
+                "decisionDeJuin": "admis",
+                "nbrAbs": null,
+                "noteDeStage": null,
+                "decisionFinaleDuConseil": null
+              }
+            ],
+            "error": null,
+            "summary": {
+              "semestre1_moyenne": null,
+              "semestre2_moyenne": null,
+              "general_moyenne": null,
+              "semestre1_rang": null,
+              "semestre2_rang": null,
+              "general_rang": null
+            }
+          },
+          "error": null
+        },
+        {
+          "page_number": 8,
+          "status": "ok",
+          "image_path": "C:\\Users\\Administrator\\Desktop\\Github\\Projet 2cp\\tmp\\extractions\\1-I-TRC_20260425_115600\\pages\\page_0008.png",
+          "result": {
+            "type": "multiple_students",
+            "sectionCode": "2-I-TRC",
+            "annee": "1977/1978",
+            "anneeEtude": "1",
+            "section": "INFORMATIQUE",
+            "option": null,
+            "students": [
+              {
+                "nom": "KHERFI",
+                "prenom": "SABODA",
+                "matricule": "770030",
+                "metadata": {
+                  "semestre": 1,
+                  "sousGroupe": 1,
+                  "autresChamps": {}
+                },
+                "modules": [
+                  {
+                    "code": "MAT",
+                    "noteS1": 9.25,
+                    "noteS2": 12.4
+                  },
+                  {
+                    "code": "FOR",
+                    "noteS1": 10.7,
+                    "noteS2": 10.0
+                  },
+                  {
+                    "code": "PLI",
+                    "noteS1": 10.79,
+                    "noteS2": 9.75
+                  },
+                  {
+                    "code": "GES",
+                    "noteS1": 9.21,
+                    "noteS2": 11.5
+                  },
+                  {
+                    "code": "ANG",
+                    "noteS1": 10.32,
+                    "noteS2": 11.0
+                  },
+                  {
+                    "code": "STR",
+                    "noteS1": 11.0,
+                    "noteS2": 10.0
+                  },
+                  {
+                    "code": "CBB",
+                    "noteS1": 6.5,
+                    "noteS2": 7.0
+                  }
+                ],
+                "moyenne": {
+                  "S1": 9.7,
+                  "S2": 10.16,
+                  "annuel": 9.92
+                },
+                "rang": {
+                  "S1": 31,
+                  "S2": null,
+                  "annuel": 8
+                },
+                "decisionDeJuin": "admis",
+                "nbrAbs": null,
+                "noteDeStage": 7.5,
+                "decisionFinaleDuConseil": null
+              },
+              {
+                "nom": "BOUKAR",
+                "prenom": "AZZEDINE",
+                "matricule": "770031",
+                "metadata": {
+                  "semestre": 1,
+                  "sousGroupe": 2,
+                  "autresChamps": {}
+                },
+                "modules": [
+                  {
+                    "code": "MAT",
+                    "noteS1": 10.0,
+                    "noteS2": 15.0
+                  },
+                  {
+                    "code": "FOR",
+                    "noteS1": 10.0,
+                    "noteS2": 10.0
+                  },
+                  {
+                    "code": "PLI",
+                    "noteS1": 10.0,
+                    "noteS2": 10.0
+                  },
+                  {
+                    "code": "GES",
+                    "noteS1": 10.0,
+                    "noteS2": 10.0
+                  },
+                  {
+                    "code": "ANG",
+                    "noteS1": 10.0,
+                    "noteS2": 10.0
+                  },
+                  {
+                    "code": "STR",
+                    "noteS1": 10.0,
+                    "noteS2": 10.0
+                  },
+                  {
+                    "code": "CBB",
+                    "noteS1": 10.0,
+                    "noteS2": 10.0
+                  }
+                ],
+                "moyenne": {
+                  "S1": 10.0,
+                  "S2": 10.0,
+                  "annuel": 10.0
+                },
+                "rang": {
+                  "S1": 32,
+                  "S2": null,
+                  "annuel": 9
+                },
+                "decisionDeJuin": "admis",
+                "nbrAbs": null,
+                "noteDeStage": 7.5,
+                "decisionFinaleDuConseil": null
+              },
+              {
+                "nom": "ALEM",
+                "prenom": "RACHID",
+                "matricule": "770032",
+                "metadata": {
+                  "semestre": 1,
+                  "sousGroupe": 1,
+                  "autresChamps": {}
+                },
+                "modules": [
+                  {
+                    "code": "MAT",
+                    "noteS1": 9.25,
+                    "noteS2": 12.57
+                  },
+                  {
+                    "code": "FOR",
+                    "noteS1": 9.77,
+                    "noteS2": 12.21
+                  },
+                  {
+                    "code": "PLI",
+                    "noteS1": 8.92,
+                    "noteS2": 7.33
+                  },
+                  {
+                    "code": "GES",
+                    "noteS1": 9.47,
+                    "noteS2": 6.88
+                  },
+                  {
+                    "code": "ANG",
+                    "noteS1": 10.0,
+                    "noteS2": 11.25
+                  },
+                  {
+                    "code": "STR",
+                    "noteS1": 9.0,
+                    "noteS2": 8.0
+                  },
+                  {
+                    "code": "CBB",
+                    "noteS1": 9.0,
+                    "noteS2": 9.35
+                  }
+                ],
+                "moyenne": {
+                  "S1": 9.91,
+                  "S2": 9.82,
+                  "annuel": 9.83
+                },
+                "rang": {
+                  "S1": 33,
+                  "S2": null,
+                  "annuel": 5
+                },
+                "decisionDeJuin": "elimine",
+                "nbrAbs": null,
+                "noteDeStage": 8.05,
+                "decisionFinaleDuConseil": null
+              },
+              {
+                "nom": "KAHIL",
+                "prenom": "DJELLOUL",
+                "matricule": "770033",
+                "metadata": {
+                  "semestre": 1,
+                  "sousGroupe": 3,
+                  "autresChamps": {}
+                },
+                "modules": [
+                  {
+                    "code": "MAT",
+                    "noteS1": 9.5,
+                    "noteS2": 11.5
+                  },
+                  {
+                    "code": "FOR",
+                    "noteS1": 10.0,
+                    "noteS2": 10.0
+                  },
+                  {
+                    "code": "PLI",
+                    "noteS1": 8.7,
+                    "noteS2": 10.0
+                  },
+                  {
+                    "code": "GES",
+                    "noteS1": 10.0,
+                    "noteS2": 10.0
+                  },
+                  {
+                    "code": "ANG",
+                    "noteS1": 11.0,
+                    "noteS2": 10.0
+                  },
+                  {
+                    "code": "STR",
+                    "noteS1": 10.0,
+                    "noteS2": 10.0
+                  },
+                  {
+                    "code": "CBB",
+                    "noteS1": 10.0,
+                    "noteS2": 11.25
+                  }
+                ],
+                "moyenne": {
+                  "S1": 9.74,
+                  "S2": 10.55,
+                  "annuel": 9.9
+                },
+                "rang": {
+                  "S1": 34,
+                  "S2": null,
+                  "annuel": 7
+                },
+                "decisionDeJuin": "elimine",
+                "nbrAbs": null,
+                "noteDeStage": 9.5,
+                "decisionFinaleDuConseil": null
+              },
+              {
+                "nom": "LADJICI",
+                "prenom": "CHADANE",
+                "matricule": "770034",
+                "metadata": {
+                  "semestre": 1,
+                  "sousGroupe": 2,
+                  "autresChamps": {}
+                },
+                "modules": [
+                  {
+                    "code": "MAT",
+                    "noteS1": 9.5,
+                    "noteS2": 15.0
+                  },
+                  {
+                    "code": "FOR",
+                    "noteS1": 8.2,
+                    "noteS2": 10.0
+                  },
+                  {
+                    "code": "PLI",
+                    "noteS1": 5.04,
+                    "noteS2": 11.75
+                  },
+                  {
+                    "code": "GES",
+                    "noteS1": 10.87,
+                    "noteS2": 8.17
+                  },
+                  {
+                    "code": "ANG",
+                    "noteS1": 11.0,
+                    "noteS2": 11.0
+                  },
+                  {
+                    "code": "STR",
+                    "noteS1": 10.0,
+                    "noteS2": 10.0
+                  },
+                  {
+                    "code": "CBB",
+                    "noteS1": 10.0,
+                    "noteS2": 7.75
+                  }
+                ],
+                "moyenne": {
+                  "S1": 9.78,
+                  "S2": 9.96,
+                  "annuel": 9.6
+                },
+                "rang": {
+                  "S1": 35,
+                  "S2": null,
+                  "annuel": 8
+                },
+                "decisionDeJuin": "elimine",
+                "nbrAbs": null,
+                "noteDeStage": 10.55,
+                "decisionFinaleDuConseil": null
+              },
+              {
+                "nom": "CHIHANI",
+                "prenom": "MAHFOUD",
+                "matricule": "770035",
+                "metadata": {
+                  "semestre": 1,
+                  "sousGroupe": 1,
+                  "autresChamps": {}
+                },
+                "modules": [
+                  {
+                    "code": "MAT",
+                    "noteS1": 9.75,
+                    "noteS2": 11.42
+                  },
+                  {
+                    "code": "FOR",
+                    "noteS1": 11.3,
+                    "noteS2": 9.0
+                  },
+                  {
+                    "code": "PLI",
+                    "noteS1": 10.5,
+                    "noteS2": 12.12
+                  },
+                  {
+                    "code": "GES",
+                    "noteS1": 10.4,
+                    "noteS2": 10.0
+                  },
+                  {
+                    "code": "ANG",
+                    "noteS1": 11.0,
+                    "noteS2": 11.0
+                  },
+                  {
+                    "code": "STR",
+                    "noteS1": 10.0,
+                    "noteS2": 10.0
+                  },
+                  {
+                    "code": "CBB",
+                    "noteS1": 10.5,
+                    "noteS2": 7.25
+                  }
+                ],
+                "moyenne": {
+                  "S1": 10.51,
+                  "S2": 9.65,
+                  "annuel": 8.8
+                },
+                "rang": {
+                  "S1": 36,
+                  "S2": null,
+                  "annuel": 4
+                },
+                "decisionDeJuin": "elimine",
+                "nbrAbs": null,
+                "noteDeStage": 10.04,
+                "decisionFinaleDuConseil": null
+              },
+              {
+                "nom": "BENABUDA",
+                "prenom": "DJILALI",
+                "matricule": null,
+                "metadata": {
+                  "semestre": 1,
+                  "sousGroupe": 1,
+                  "autresChamps": {}
+                },
+                "modules": [
+                  {
+                    "code": "MAT",
+                    "noteS1": 11.0,
+                    "noteS2": 13.91
+                  },
+                  {
+                    "code": "FOR",
+                    "noteS1": 11.0,
+                    "noteS2": 11.17
+                  },
+                  {
+                    "code": "PLI",
+                    "noteS1": 11.0,
+                    "noteS2": 7.75
+                  },
+                  {
+                    "code": "GES",
+                    "noteS1": 11.0,
+                    "noteS2": 11.0
+                  },
+                  {
+                    "code": "ANG",
+                    "noteS1": 11.0,
+                    "noteS2": 11.0
+                  },
+                  {
+                    "code": "STR",
+                    "noteS1": 11.0,
+                    "noteS2": 11.0
+                  },
+                  {
+                    "code": "CBB",
+                    "noteS1": 11.0,
+                    "noteS2": 8.6
+                  }
+                ],
+                "moyenne": {
+                  "S1": 8.84,
+                  "S2": 9.52,
+                  "annuel": 10.21
+                },
+                "rang": {
+                  "S1": 37,
+                  "S2": null,
+                  "annuel": 5
+                },
+                "decisionDeJuin": "admis",
+                "nbrAbs": null,
+                "noteDeStage": 8.5,
+                "decisionFinaleDuConseil": null
+              },
+              {
+                "nom": "BELHADJ",
+                "prenom": "TAHAR",
+                "matricule": "770037",
+                "metadata": {
+                  "semestre": 1,
+                  "sousGroupe": 2,
+                  "autresChamps": {}
+                },
+                "modules": [
+                  {
+                    "code": "MAT",
+                    "noteS1": 8.94,
+                    "noteS2": 7.96
+                  },
+                  {
+                    "code": "FOR",
+                    "noteS1": 3.6,
+                    "noteS2": null
+                  },
+                  {
+                    "code": "PLI",
+                    "noteS1": 7.12,
+                    "noteS2": 10.5
+                  },
+                  {
+                    "code": "GES",
+                    "noteS1": 12.15,
+                    "noteS2": 7.25
+                  },
+                  {
+                    "code": "ANG",
+                    "noteS1": 10.5,
+                    "noteS2": 11.0
+                  },
+                  {
+                    "code": "STR",
+                    "noteS1": 11.0,
+                    "noteS2": 11.0
+                  },
+                  {
+                    "code": "CBB",
+                    "noteS1": 11.0,
+                    "noteS2": 7.25
+                  }
+                ],
+                "moyenne": {
+                  "S1": 10.39,
+                  "S2": 9.42,
+                  "annuel": 8.45
+                },
+                "rang": {
+                  "S1": 38,
+                  "S2": null,
+                  "annuel": 8
+                },
+                "decisionDeJuin": "elimine",
+                "nbrAbs": null,
+                "noteDeStage": null,
+                "decisionFinaleDuConseil": null
+              },
+              {
+                "nom": "BENARFA",
+                "prenom": "AMEUR",
+                "matricule": "770038",
+                "metadata": {
+                  "semestre": 1,
+                  "sousGroupe": 1,
+                  "autresChamps": {}
+                },
+                "modules": [
+                  {
+                    "code": "MAT",
+                    "noteS1": 9.75,
+                    "noteS2": 9.86
+                  },
+                  {
+                    "code": "FOR",
+                    "noteS1": null,
+                    "noteS2": 12.15
+                  },
+                  {
+                    "code": "PLI",
+                    "noteS1": 7.8,
+                    "noteS2": 7.12
+                  },
+                  {
+                    "code": "GES",
+                    "noteS1": null,
+                    "noteS2": 10.0
+                  },
+                  {
+                    "code": "ANG",
+                    "noteS1": 11.0,
+                    "noteS2": 10.0
+                  },
+                  {
+                    "code": "STR",
+                    "noteS1": 11.0,
+                    "noteS2": 10.0
+                  },
+                  {
+                    "code": "CBB",
+                    "noteS1": 11.0,
+                    "noteS2": 8.5
+                  }
+                ],
+                "moyenne": {
+                  "S1": 8.81,
+                  "S2": 10.04,
+                  "annuel": 9.42
+                },
+                "rang": {
+                  "S1": 38,
+                  "S2": null,
+                  "annuel": 8
+                },
+                "decisionDeJuin": "elimine",
+                "nbrAbs": null,
+                "noteDeStage": null,
+                "decisionFinaleDuConseil": null
+              },
+              {
+                "nom": "SMAILI",
+                "prenom": "MUHAMMEL",
+                "matricule": "770039",
+                "metadata": {
+                  "semestre": 1,
+                  "sousGroupe": 1,
+                  "autresChamps": {}
+                },
+                "modules": [
+                  {
+                    "code": "MAT",
+                    "noteS1": 9.75,
+                    "noteS2": null
+                  },
+                  {
+                    "code": "FOR",
+                    "noteS1": null,
+                    "noteS2": null
+                  },
+                  {
+                    "code": "PLI",
+                    "noteS1": null,
+                    "noteS2": null
+                  },
+                  {
+                    "code": "GES",
+                    "noteS1": 9.79,
+                    "noteS2": null
+                  },
+                  {
+                    "code": "ANG",
+                    "noteS1": 11.0,
+                    "noteS2": null
+                  },
+                  {
+                    "code": "STR",
+                    "noteS1": null,
+                    "noteS2": null
+                  },
+                  {
+                    "code": "CBB",
+                    "noteS1": null,
+                    "noteS2": null
+                  }
+                ],
+                "moyenne": {
+                  "S1": 8.08,
+                  "S2": null,
+                  "annuel": 10.76
+                },
+                "rang": {
+                  "S1": 38,
+                  "S2": null,
+                  "annuel": 8
+                },
+                "decisionDeJuin": "admis",
+                "nbrAbs": null,
+                "noteDeStage": null,
+                "decisionFinaleDuConseil": null
+              }
+            ],
+            "error": null,
+            "summary": {
+              "semestre1_moyenne": null,
+              "semestre2_moyenne": null,
+              "general_moyenne": null,
+              "semestre1_rang": null,
+              "semestre2_rang": null,
+              "general_rang": null
+            }
+          },
+          "error": null
+        },
+        {
+          "page_number": 9,
+          "status": "ok",
+          "image_path": "C:\\Users\\Administrator\\Desktop\\Github\\Projet 2cp\\tmp\\extractions\\1-I-TRC_20260425_115600\\pages\\page_0009.png",
+          "result": {
+            "type": "multiple_students",
+            "sectionCode": null,
+            "annee": "1977/1978",
+            "anneeEtude": "1",
+            "section": "INFORMATIQUE",
+            "option": null,
+            "students": [
+              {
+                "nom": "ZEGUEUR",
+                "prenom": "MUSTAPHA",
+                "matricule": "770040",
+                "metadata": {
+                  "semestre": 1,
+                  "sousGroupe": 1,
+                  "autresChamps": {}
+                },
+                "modules": [
+                  {
+                    "code": "MAT",
+                    "noteS1": 11.0,
+                    "noteS2": 11.25
+                  },
+                  {
+                    "code": "FBR",
+                    "noteS1": 8.0,
+                    "noteS2": 8.0
+                  },
+                  {
+                    "code": "PLI",
+                    "noteS1": 7.5,
+                    "noteS2": 11.75
+                  },
+                  {
+                    "code": "GES",
+                    "noteS1": 8.0,
+                    "noteS2": 8.0
+                  },
+                  {
+                    "code": "ANG",
+                    "noteS1": 11.0,
+                    "noteS2": 11.0
+                  },
+                  {
+                    "code": "STR",
+                    "noteS1": 7.5,
+                    "noteS2": 11.75
+                  },
+                  {
+                    "code": "IST",
+                    "noteS1": 10.5,
+                    "noteS2": 10.5
+                  }
+                ],
+                "moyenne": {
+                  "S1": 9.14,
+                  "S2": 9.41,
+                  "annuel": 9.69
+                },
+                "rang": {
+                  "S1": 41,
+                  "S2": null,
+                  "annuel": null
+                },
+                "decisionDeJuin": "admis",
+                "nbrAbs": null,
+                "noteDeStage": null,
+                "decisionFinaleDuConseil": null
+              },
+              {
+                "nom": "DAHRI",
+                "prenom": "MABROUK",
+                "matricule": "770041",
+                "metadata": {
+                  "semestre": 1,
+                  "sousGroupe": 1,
+                  "autresChamps": {}
+                },
+                "modules": [
+                  {
+                    "code": "MAT",
+                    "noteS1": 9.25,
+                    "noteS2": 12.75
+                  },
+                  {
+                    "code": "FBR",
+                    "noteS1": 11.0,
+                    "noteS2": 12.5
+                  },
+                  {
+                    "code": "PLI",
+                    "noteS1": 9.0,
+                    "noteS2": 10.75
+                  },
+                  {
+                    "code": "GES",
+                    "noteS1": 12.0,
+                    "noteS2": 10.25
+                  },
+                  {
+                    "code": "ANG",
+                    "noteS1": 11.0,
+                    "noteS2": 11.0
+                  },
+                  {
+                    "code": "STR",
+                    "noteS1": 9.0,
+                    "noteS2": 10.5
+                  },
+                  {
+                    "code": "IST",
+                    "noteS1": 10.25,
+                    "noteS2": 10.5
+                  }
+                ],
+                "moyenne": {
+                  "S1": 9.35,
+                  "S2": 7.71,
+                  "annuel": 8.77
+                },
+                "rang": {
+                  "S1": 42,
+                  "S2": null,
+                  "annuel": null
+                },
+                "decisionDeJuin": "elimine",
+                "nbrAbs": null,
+                "noteDeStage": null,
+                "decisionFinaleDuConseil": null
+              },
+              {
+                "nom": "AISSAOUI",
+                "prenom": "MOHAND AKLI",
+                "matricule": "770042",
+                "metadata": {
+                  "semestre": 1,
+                  "sousGroupe": 2,
+                  "autresChamps": {}
+                },
+                "modules": [
+                  {
+                    "code": "MAT",
+                    "noteS1": 8.75,
+                    "noteS2": 11.75
+                  },
+                  {
+                    "code": "FBR",
+                    "noteS1": 12.5,
+                    "noteS2": 12.5
+                  },
+                  {
+                    "code": "PLI",
+                    "noteS1": 7.5,
+                    "noteS2": 10.0
+                  },
+                  {
+                    "code": "GES",
+                    "noteS1": 8.62,
+                    "noteS2": 12.0
+                  },
+                  {
+                    "code": "ANG",
+                    "noteS1": 8.0,
+                    "noteS2": 8.0
+                  },
+                  {
+                    "code": "STR",
+                    "noteS1": 7.5,
+                    "noteS2": 9.75
+                  },
+                  {
+                    "code": "IST",
+                    "noteS1": 10.5,
+                    "noteS2": 10.5
+                  }
+                ],
+                "moyenne": {
+                  "S1": 9.89,
+                  "S2": 8.35,
+                  "annuel": 8.77
+                },
+                "rang": {
+                  "S1": 43,
+                  "S2": null,
+                  "annuel": null
+                },
+                "decisionDeJuin": "elimine",
+                "nbrAbs": null,
+                "noteDeStage": null,
+                "decisionFinaleDuConseil": null
+              },
+              {
+                "nom": "MERIECHE",
+                "prenom": "NADIA",
+                "matricule": "770043",
+                "metadata": {
+                  "semestre": 1,
+                  "sousGroupe": 1,
+                  "autresChamps": {}
+                },
+                "modules": [
+                  {
+                    "code": "MAT",
+                    "noteS1": 9.87,
+                    "noteS2": 12.41
+                  },
+                  {
+                    "code": "FBR",
+                    "noteS1": 11.0,
+                    "noteS2": 9.75
+                  },
+                  {
+                    "code": "PLI",
+                    "noteS1": 7.5,
+                    "noteS2": 9.0
+                  },
+                  {
+                    "code": "GES",
+                    "noteS1": 11.0,
+                    "noteS2": 11.0
+                  },
+                  {
+                    "code": "ANG",
+                    "noteS1": 11.0,
+                    "noteS2": 11.0
+                  },
+                  {
+                    "code": "STR",
+                    "noteS1": 7.5,
+                    "noteS2": 9.5
+                  },
+                  {
+                    "code": "IST",
+                    "noteS1": 10.5,
+                    "noteS2": 10.5
+                  }
+                ],
+                "moyenne": {
+                  "S1": 9.12,
+                  "S2": 9.47,
+                  "annuel": 8.6
+                },
+                "rang": {
+                  "S1": 43,
+                  "S2": null,
+                  "annuel": null
+                },
+                "decisionDeJuin": "elimine",
+                "nbrAbs": null,
+                "noteDeStage": null,
+                "decisionFinaleDuConseil": null
+              },
+              {
+                "nom": "ABAD",
+                "prenom": "YOULEF",
+                "matricule": "770044",
+                "metadata": {
+                  "semestre": 1,
+                  "sousGroupe": 2,
+                  "autresChamps": {}
+                },
+                "modules": [
+                  {
+                    "code": "MAT",
+                    "noteS1": 9.25,
+                    "noteS2": 8.77
+                  },
+                  {
+                    "code": "FBR",
+                    "noteS1": 11.0,
+                    "noteS2": 9.5
+                  },
+                  {
+                    "code": "PLI",
+                    "noteS1": 7.5,
+                    "noteS2": 11.5
+                  },
+                  {
+                    "code": "GES",
+                    "noteS1": 9.25,
+                    "noteS2": 11.0
+                  },
+                  {
+                    "code": "ANG",
+                    "noteS1": 11.0,
+                    "noteS2": 11.0
+                  },
+                  {
+                    "code": "STR",
+                    "noteS1": 7.5,
+                    "noteS2": 10.5
+                  },
+                  {
+                    "code": "IST",
+                    "noteS1": 10.5,
+                    "noteS2": 10.5
+                  }
+                ],
+                "moyenne": {
+                  "S1": 9.03,
+                  "S2": 8.47,
+                  "annuel": 8.73
+                },
+                "rang": {
+                  "S1": 45,
+                  "S2": null,
+                  "annuel": null
+                },
+                "decisionDeJuin": "elimine",
+                "nbrAbs": null,
+                "noteDeStage": null,
+                "decisionFinaleDuConseil": null
+              },
+              {
+                "nom": "BOUKACEM",
+                "prenom": "BOUCIE",
+                "matricule": "770045",
+                "metadata": {
+                  "semestre": 1,
+                  "sousGroupe": 1,
+                  "autresChamps": {}
+                },
+                "modules": [
+                  {
+                    "code": "MAT",
+                    "noteS1": 7.5,
+                    "noteS2": 12.48
+                  },
+                  {
+                    "code": "FBR",
+                    "noteS1": 11.0,
+                    "noteS2": 7.5
+                  },
+                  {
+                    "code": "PLI",
+                    "noteS1": 7.5,
+                    "noteS2": 11.5
+                  },
+                  {
+                    "code": "GES",
+                    "noteS1": 7.5,
+                    "noteS2": 11.0
+                  },
+                  {
+                    "code": "ANG",
+                    "noteS1": 11.0,
+                    "noteS2": 11.0
+                  },
+                  {
+                    "code": "STR",
+                    "noteS1": 7.5,
+                    "noteS2": 10.5
+                  },
+                  {
+                    "code": "IST",
+                    "noteS1": 10.5,
+                    "noteS2": 10.5
+                  }
+                ],
+                "moyenne": {
+                  "S1": 8.94,
+                  "S2": 9.15,
+                  "annuel": 8.75
+                },
+                "rang": {
+                  "S1": 46,
+                  "S2": null,
+                  "annuel": null
+                },
+                "decisionDeJuin": "elimine",
+                "nbrAbs": null,
+                "noteDeStage": null,
+                "decisionFinaleDuConseil": null
+              },
+              {
+                "nom": "BENBELIL",
+                "prenom": "MANSEUR",
+                "matricule": "770046",
+                "metadata": {
+                  "semestre": 1,
+                  "sousGroupe": 1,
+                  "autresChamps": {}
+                },
+                "modules": [
+                  {
+                    "code": "MAT",
+                    "noteS1": 9.0,
+                    "noteS2": 9.5
+                  },
+                  {
+                    "code": "FBR",
+                    "noteS1": 11.0,
+                    "noteS2": 7.67
+                  },
+                  {
+                    "code": "PLI",
+                    "noteS1": 7.5,
+                    "noteS2": 10.0
+                  },
+                  {
+                    "code": "GES",
+                    "noteS1": 9.62,
+                    "noteS2": 10.17
+                  },
+                  {
+                    "code": "ANG",
+                    "noteS1": 11.0,
+                    "noteS2": 11.0
+                  },
+                  {
+                    "code": "STR",
+                    "noteS1": 7.5,
+                    "noteS2": 10.5
+                  },
+                  {
+                    "code": "IST",
+                    "noteS1": 10.5,
+                    "noteS2": 10.5
+                  }
+                ],
+                "moyenne": {
+                  "S1": 8.89,
+                  "S2": 8.68,
+                  "annuel": 8.87
+                },
+                "rang": {
+                  "S1": 47,
+                  "S2": null,
+                  "annuel": null
+                },
+                "decisionDeJuin": "elimine",
+                "nbrAbs": null,
+                "noteDeStage": null,
+                "decisionFinaleDuConseil": null
+              },
+              {
+                "nom": "CHERIF",
+                "prenom": "NADIA",
+                "matricule": "770047",
+                "metadata": {
+                  "semestre": 1,
+                  "sousGroupe": 2,
+                  "autresChamps": {}
+                },
+                "modules": [
+                  {
+                    "code": "MAT",
+                    "noteS1": 13.0,
+                    "noteS2": 8.75
+                  },
+                  {
+                    "code": "FBR",
+                    "noteS1": 11.0,
+                    "noteS2": 8.14
+                  },
+                  {
+                    "code": "PLI",
+                    "noteS1": 7.5,
+                    "noteS2": 9.0
+                  },
+                  {
+                    "code": "GES",
+                    "noteS1": 12.0,
+                    "noteS2": 10.0
+                  },
+                  {
+                    "code": "ANG",
+                    "noteS1": 11.0,
+                    "noteS2": 11.0
+                  },
+                  {
+                    "code": "STR",
+                    "noteS1": 7.5,
+                    "noteS2": 9.5
+                  },
+                  {
+                    "code": "IST",
+                    "noteS1": 10.5,
+                    "noteS2": 10.5
+                  }
+                ],
+                "moyenne": {
+                  "S1": 8.85,
+                  "S2": 10.04,
+                  "annuel": 7.66
+                },
+                "rang": {
+                  "S1": 48,
+                  "S2": null,
+                  "annuel": null
+                },
+                "decisionDeJuin": "elimine",
+                "nbrAbs": null,
+                "noteDeStage": null,
+                "decisionFinaleDuConseil": null
+              },
+              {
+                "nom": "KIZAI",
+                "prenom": "BOUDJEMAA",
+                "matricule": "770048",
+                "metadata": {
+                  "semestre": 1,
+                  "sousGroupe": 3,
+                  "autresChamps": {}
+                },
+                "modules": [
+                  {
+                    "code": "MAT",
+                    "noteS1": 13.0,
+                    "noteS2": 5.13
+                  },
+                  {
+                    "code": "FBR",
+                    "noteS1": 11.0,
+                    "noteS2": 8.67
+                  },
+                  {
+                    "code": "PLI",
+                    "noteS1": 7.5,
+                    "noteS2": 5.93
+                  },
+                  {
+                    "code": "GES",
+                    "noteS1": 13.14,
+                    "noteS2": 13.12
+                  },
+                  {
+                    "code": "ANG",
+                    "noteS1": 11.0,
+                    "noteS2": 11.0
+                  },
+                  {
+                    "code": "STR",
+                    "noteS1": 7.5,
+                    "noteS2": 7.0
+                  },
+                  {
+                    "code": "IST",
+                    "noteS1": 10.5,
+                    "noteS2": 10.5
+                  }
+                ],
+                "moyenne": {
+                  "S1": 8.74,
+                  "S2": 8.75,
+                  "annuel": 8.75
+                },
+                "rang": {
+                  "S1": 49,
+                  "S2": null,
+                  "annuel": null
+                },
+                "decisionDeJuin": "elimine",
+                "nbrAbs": null,
+                "noteDeStage": null,
+                "decisionFinaleDuConseil": null
+              },
+              {
+                "nom": "BOUZIANI",
+                "prenom": "NASSIM",
+                "matricule": "770049",
+                "metadata": {
+                  "semestre": 1,
+                  "sousGroupe": 1,
+                  "autresChamps": {}
+                },
+                "modules": [
+                  {
+                    "code": "MAT",
+                    "noteS1": 10.0,
+                    "noteS2": 8.22
+                  },
+                  {
+                    "code": "FBR",
+                    "noteS1": 9.0,
+                    "noteS2": 9.0
+                  },
+                  {
+                    "code": "PLI",
+                    "noteS1": 7.5,
+                    "noteS2": 6.25
+                  },
+                  {
+                    "code": "GES",
+                    "noteS1": 10.0,
+                    "noteS2": 10.13
+                  },
+                  {
+                    "code": "ANG",
+                    "noteS1": 11.0,
+                    "noteS2": 11.0
+                  },
+                  {
+                    "code": "STR",
+                    "noteS1": 7.5,
+                    "noteS2": 9.0
+                  },
+                  {
+                    "code": "IST",
+                    "noteS1": 10.5,
+                    "noteS2": 10.5
+                  }
+                ],
+                "moyenne": {
+                  "S1": 8.87,
+                  "S2": 8.63,
+                  "annuel": 8.33
+                },
+                "rang": {
+                  "S1": 50,
+                  "S2": null,
+                  "annuel": null
+                },
+                "decisionDeJuin": "elimine",
+                "nbrAbs": null,
+                "noteDeStage": null,
+                "decisionFinaleDuConseil": null
+              }
+            ],
+            "error": null,
+            "summary": {
+              "semestre1_moyenne": null,
+              "semestre2_moyenne": null,
+              "general_moyenne": null,
+              "semestre1_rang": null,
+              "semestre2_rang": null,
+              "general_rang": null
+            }
+          },
+          "error": null
+        },
+        {
+          "page_number": 10,
+          "status": "ok",
+          "image_path": "C:\\Users\\Administrator\\Desktop\\Github\\Projet 2cp\\tmp\\extractions\\1-I-TRC_20260425_115600\\pages\\page_0010.png",
+          "result": {
+            "type": "multiple_students",
+            "sectionCode": null,
+            "annee": "1977/1978",
+            "anneeEtude": "1",
+            "section": "EN INFORMATIQUE",
+            "option": null,
+            "students": [
+              {
+                "nom": "ABBCUCHE",
+                "prenom": "ABDELAZIZ",
+                "matricule": "770050",
+                "metadata": {
+                  "semestre": 1,
+                  "sousGroupe": 2,
+                  "autresChamps": {}
+                },
+                "modules": [
+                  {
+                    "code": "MAT",
+                    "noteS1": 11.25,
+                    "noteS2": 12.5
+                  },
+                  {
+                    "code": "FOR",
+                    "noteS1": 9.17,
+                    "noteS2": 0.83
+                  },
+                  {
+                    "code": "PLI",
+                    "noteS1": 1.33,
+                    "noteS2": null
+                  },
+                  {
+                    "code": "GES",
+                    "noteS1": 7.5,
+                    "noteS2": 4.5
+                  },
+                  {
+                    "code": "ANG",
+                    "noteS1": 11.0,
+                    "noteS2": 9.0
+                  },
+                  {
+                    "code": "STR",
+                    "noteS1": 6.5,
+                    "noteS2": 5.0
+                  },
+                  {
+                    "code": "STH",
+                    "noteS1": 3.25,
+                    "noteS2": 7.5
+                  }
+                ],
+                "moyenne": {
+                  "S1": 9.71,
+                  "S2": 5.4,
+                  "annuel": null
+                },
+                "rang": {
+                  "S1": null,
+                  "S2": null,
+                  "annuel": 51
+                },
+                "decisionDeJuin": "elimine",
+                "nbrAbs": null,
+                "noteDeStage": null,
+                "decisionFinaleDuConseil": null
+              },
+              {
+                "nom": "BENTAHAR",
+                "prenom": "RABAH",
+                "matricule": "770050",
+                "metadata": {
+                  "semestre": 1,
+                  "sousGroupe": 1,
+                  "autresChamps": {}
+                },
+                "modules": [
+                  {
+                    "code": "MAT",
+                    "noteS1": 9.0,
+                    "noteS2": 8.25
+                  },
+                  {
+                    "code": "FOR",
+                    "noteS1": 10.0,
+                    "noteS2": 9.55
+                  },
+                  {
+                    "code": "PLI",
+                    "noteS1": null,
+                    "noteS2": null
+                  },
+                  {
+                    "code": "GES",
+                    "noteS1": 9.0,
+                    "noteS2": 9.0
+                  },
+                  {
+                    "code": "ANG",
+                    "noteS1": 10.0,
+                    "noteS2": 10.0
+                  },
+                  {
+                    "code": "STR",
+                    "noteS1": 7.0,
+                    "noteS2": 7.0
+                  },
+                  {
+                    "code": "STH",
+                    "noteS1": 7.5,
+                    "noteS2": 7.5
+                  }
+                ],
+                "moyenne": {
+                  "S1": 9.05,
+                  "S2": 7.92,
+                  "annuel": null
+                },
+                "rang": {
+                  "S1": null,
+                  "S2": null,
+                  "annuel": 52
+                },
+                "decisionDeJuin": "elimine",
+                "nbrAbs": null,
+                "noteDeStage": null,
+                "decisionFinaleDuConseil": null
+              },
+              {
+                "nom": "HADJ-KOUIDER",
+                "prenom": "ABDELKADER",
+                "matricule": "770051",
+                "metadata": {
+                  "semestre": 1,
+                  "sousGroupe": 2,
+                  "autresChamps": {}
+                },
+                "modules": [
+                  {
+                    "code": "MAT",
+                    "noteS1": 7.0,
+                    "noteS2": 7.5
+                  },
+                  {
+                    "code": "FOR",
+                    "noteS1": 11.32,
+                    "noteS2": 7.54
+                  },
+                  {
+                    "code": "PLI",
+                    "noteS1": 2.58,
+                    "noteS2": null
+                  },
+                  {
+                    "code": "GES",
+                    "noteS1": 8.0,
+                    "noteS2": 11.22
+                  },
+                  {
+                    "code": "ANG",
+                    "noteS1": 10.0,
+                    "noteS2": 10.0
+                  },
+                  {
+                    "code": "STR",
+                    "noteS1": 6.6,
+                    "noteS2": 6.6
+                  },
+                  {
+                    "code": "STH",
+                    "noteS1": 6.6,
+                    "noteS2": 6.6
+                  }
+                ],
+                "moyenne": {
+                  "S1": 9.03,
+                  "S2": 7.76,
+                  "annuel": null
+                },
+                "rang": {
+                  "S1": null,
+                  "S2": null,
+                  "annuel": 53
+                },
+                "decisionDeJuin": "elimine",
+                "nbrAbs": null,
+                "noteDeStage": null,
+                "decisionFinaleDuConseil": null
+              },
+              {
+                "nom": "BOUAKET",
+                "prenom": "FATIHA",
+                "matricule": "770052",
+                "metadata": {
+                  "semestre": 1,
+                  "sousGroupe": 3,
+                  "autresChamps": {}
+                },
+                "modules": [
+                  {
+                    "code": "MAT",
+                    "noteS1": 9.5,
+                    "noteS2": 9.5
+                  },
+                  {
+                    "code": "FOR",
+                    "noteS1": 9.27,
+                    "noteS2": 9.27
+                  },
+                  {
+                    "code": "PLI",
+                    "noteS1": 5.33,
+                    "noteS2": null
+                  },
+                  {
+                    "code": "GES",
+                    "noteS1": 11.0,
+                    "noteS2": 11.0
+                  },
+                  {
+                    "code": "ANG",
+                    "noteS1": 9.74,
+                    "noteS2": 9.74
+                  },
+                  {
+                    "code": "STR",
+                    "noteS1": 10.5,
+                    "noteS2": 10.5
+                  },
+                  {
+                    "code": "STH",
+                    "noteS1": 7.6,
+                    "noteS2": 7.6
+                  }
+                ],
+                "moyenne": {
+                  "S1": 9.16,
+                  "S2": 7.52,
+                  "annuel": null
+                },
+                "rang": {
+                  "S1": null,
+                  "S2": null,
+                  "annuel": 54
+                },
+                "decisionDeJuin": "elimine",
+                "nbrAbs": null,
+                "noteDeStage": null,
+                "decisionFinaleDuConseil": null
+              },
+              {
+                "nom": "YAHIA AMAR",
+                "prenom": "AHMED",
+                "matricule": "770053",
+                "metadata": {
+                  "semestre": 1,
+                  "sousGroupe": 3,
+                  "autresChamps": {}
+                },
+                "modules": [
+                  {
+                    "code": "MAT",
+                    "noteS1": 9.5,
+                    "noteS2": 9.5
+                  },
+                  {
+                    "code": "FOR",
+                    "noteS1": 9.5,
+                    "noteS2": 9.5
+                  },
+                  {
+                    "code": "PLI",
+                    "noteS1": 6.33,
+                    "noteS2": null
+                  },
+                  {
+                    "code": "GES",
+                    "noteS1": 10.66,
+                    "noteS2": 10.66
+                  },
+                  {
+                    "code": "ANG",
+                    "noteS1": 9.5,
+                    "noteS2": 9.5
+                  },
+                  {
+                    "code": "STR",
+                    "noteS1": 11.0,
+                    "noteS2": 11.0
+                  },
+                  {
+                    "code": "STH",
+                    "noteS1": 9.0,
+                    "noteS2": 9.0
+                  }
+                ],
+                "moyenne": {
+                  "S1": 8.32,
+                  "S2": 8.32,
+                  "annuel": null
+                },
+                "rang": {
+                  "S1": null,
+                  "S2": null,
+                  "annuel": 55
+                },
+                "decisionDeJuin": "elimine",
+                "nbrAbs": null,
+                "noteDeStage": null,
+                "decisionFinaleDuConseil": null
+              },
+              {
+                "nom": "FERHAT",
+                "prenom": "M'HAMED",
+                "matricule": "770054",
+                "metadata": {
+                  "semestre": 1,
+                  "sousGroupe": 3,
+                  "autresChamps": {}
+                },
+                "modules": [
+                  {
+                    "code": "MAT",
+                    "noteS1": 7.5,
+                    "noteS2": 7.5
+                  },
+                  {
+                    "code": "FOR",
+                    "noteS1": 9.45,
+                    "noteS2": 9.45
+                  },
+                  {
+                    "code": "PLI",
+                    "noteS1": 4.42,
+                    "noteS2": null
+                  },
+                  {
+                    "code": "GES",
+                    "noteS1": 8.87,
+                    "noteS2": 8.87
+                  },
+                  {
+                    "code": "ANG",
+                    "noteS1": 11.0,
+                    "noteS2": 11.0
+                  },
+                  {
+                    "code": "STR",
+                    "noteS1": 12.0,
+                    "noteS2": 12.0
+                  },
+                  {
+                    "code": "STH",
+                    "noteS1": 6.6,
+                    "noteS2": 6.6
+                  }
+                ],
+                "moyenne": {
+                  "S1": 8.7,
+                  "S2": 7.57,
+                  "annuel": null
+                },
+                "rang": {
+                  "S1": null,
+                  "S2": null,
+                  "annuel": 57
+                },
+                "decisionDeJuin": "elimine",
+                "nbrAbs": null,
+                "noteDeStage": null,
+                "decisionFinaleDuConseil": null
+              },
+              {
+                "nom": "BENAMEUR",
+                "prenom": "BELKALEM-TAMAZOUZT",
+                "matricule": "770055",
+                "metadata": {
+                  "semestre": 1,
+                  "sousGroupe": 3,
+                  "autresChamps": {}
+                },
+                "modules": [
+                  {
+                    "code": "MAT",
+                    "noteS1": 9.5,
+                    "noteS2": 9.5
+                  },
+                  {
+                    "code": "FOR",
+                    "noteS1": 9.23,
+                    "noteS2": 9.23
+                  },
+                  {
+                    "code": "PLI",
+                    "noteS1": 5.41,
+                    "noteS2": null
+                  },
+                  {
+                    "code": "GES",
+                    "noteS1": 9.71,
+                    "noteS2": 9.71
+                  },
+                  {
+                    "code": "ANG",
+                    "noteS1": 11.0,
+                    "noteS2": 11.0
+                  },
+                  {
+                    "code": "STR",
+                    "noteS1": 11.0,
+                    "noteS2": 11.0
+                  },
+                  {
+                    "code": "STH",
+                    "noteS1": 5.8,
+                    "noteS2": 5.8
+                  }
+                ],
+                "moyenne": {
+                  "S1": 8.43,
+                  "S2": 7.75,
+                  "annuel": null
+                },
+                "rang": {
+                  "S1": null,
+                  "S2": null,
+                  "annuel": 58
+                },
+                "decisionDeJuin": "elimine",
+                "nbrAbs": null,
+                "noteDeStage": null,
+                "decisionFinaleDuConseil": null
+              },
+              {
+                "nom": "BOUAOUNEK",
+                "prenom": "ABDELHAMID",
+                "matricule": "770056",
+                "metadata": {
+                  "semestre": 1,
+                  "sousGroupe": 2,
+                  "autresChamps": {}
+                },
+                "modules": [
+                  {
+                    "code": "MAT",
+                    "noteS1": 11.0,
+                    "noteS2": 11.0
+                  },
+                  {
+                    "code": "FOR",
+                    "noteS1": 9.18,
+                    "noteS2": 9.18
+                  },
+                  {
+                    "code": "PLI",
+                    "noteS1": 5.16,
+                    "noteS2": null
+                  },
+                  {
+                    "code": "GES",
+                    "noteS1": 8.75,
+                    "noteS2": 8.75
+                  },
+                  {
+                    "code": "ANG",
+                    "noteS1": 7.0,
+                    "noteS2": 7.0
+                  },
+                  {
+                    "code": "STR",
+                    "noteS1": 7.0,
+                    "noteS2": 7.0
+                  },
+                  {
+                    "code": "STH",
+                    "noteS1": 5.0,
+                    "noteS2": 5.0
+                  }
+                ],
+                "moyenne": {
+                  "S1": 7.97,
+                  "S2": 7.29,
+                  "annuel": null
+                },
+                "rang": {
+                  "S1": null,
+                  "S2": null,
+                  "annuel": 59
+                },
+                "decisionDeJuin": "elimine",
+                "nbrAbs": null,
+                "noteDeStage": null,
+                "decisionFinaleDuConseil": null
+              },
+              {
+                "nom": "CHIBOUT",
+                "prenom": "MOHAMED",
+                "matricule": "770057",
+                "metadata": {
+                  "semestre": 1,
+                  "sousGroupe": 2,
+                  "autresChamps": {}
+                },
+                "modules": [
+                  {
+                    "code": "MAT",
+                    "noteS1": 9.75,
+                    "noteS2": 9.75
+                  },
+                  {
+                    "code": "FOR",
+                    "noteS1": 8.49,
+                    "noteS2": 8.49
+                  },
+                  {
+                    "code": "PLI",
+                    "noteS1": 1.29,
+                    "noteS2": null
+                  },
+                  {
+                    "code": "GES",
+                    "noteS1": 8.77,
+                    "noteS2": 8.77
+                  },
+                  {
+                    "code": "ANG",
+                    "noteS1": 9.0,
+                    "noteS2": 9.0
+                  },
+                  {
+                    "code": "STR",
+                    "noteS1": 9.0,
+                    "noteS2": 9.0
+                  },
+                  {
+                    "code": "STH",
+                    "noteS1": 5.0,
+                    "noteS2": 5.0
+                  }
+                ],
+                "moyenne": {
+                  "S1": 7.83,
+                  "S2": 6.8,
+                  "annuel": null
+                },
+                "rang": {
+                  "S1": null,
+                  "S2": null,
+                  "annuel": 60
+                },
+                "decisionDeJuin": "elimine",
+                "nbrAbs": null,
+                "noteDeStage": null,
+                "decisionFinaleDuConseil": null
+              },
+              {
+                "nom": "DERGUINI",
+                "prenom": "DJAMEL",
+                "matricule": "770058",
+                "metadata": {
+                  "semestre": 1,
+                  "sousGroupe": 2,
+                  "autresChamps": {}
+                },
+                "modules": [
+                  {
+                    "code": "MAT",
+                    "noteS1": 7.5,
+                    "noteS2": 7.5
+                  },
+                  {
+                    "code": "FOR",
+                    "noteS1": 8.09,
+                    "noteS2": 8.09
+                  },
+                  {
+                    "code": "PLI",
+                    "noteS1": 4.1,
+                    "noteS2": null
+                  },
+                  {
+                    "code": "GES",
+                    "noteS1": 8.64,
+                    "noteS2": 8.64
+                  },
+                  {
+                    "code": "ANG",
+                    "noteS1": 7.0,
+                    "noteS2": 7.0
+                  },
+                  {
+                    "code": "STR",
+                    "noteS1": 7.0,
+                    "noteS2": 7.0
+                  },
+                  {
+                    "code": "STH",
+                    "noteS1": 4.29,
+                    "noteS2": 4.29
+                  }
+                ],
+                "moyenne": {
+                  "S1": 6.76,
+                  "S2": 5.69,
+                  "annuel": null
+                },
+                "rang": {
+                  "S1": null,
+                  "S2": null,
+                  "annuel": 61
+                },
+                "decisionDeJuin": "elimine",
+                "nbrAbs": null,
+                "noteDeStage": null,
+                "decisionFinaleDuConseil": null
+              }
+            ],
+            "error": null,
+            "summary": {
+              "semestre1_moyenne": null,
+              "semestre2_moyenne": null,
+              "general_moyenne": null,
+              "semestre1_rang": null,
+              "semestre2_rang": null,
+              "general_rang": null
+            }
+          },
+          "error": null
+        },
+        {
+          "page_number": 11,
+          "status": "ok",
+          "image_path": "C:\\Users\\Administrator\\Desktop\\Github\\Projet 2cp\\tmp\\extractions\\1-I-TRC_20260425_115600\\pages\\page_0011.png",
+          "result": {
+            "type": "multiple_students",
+            "sectionCode": null,
+            "annee": "1977/1978",
+            "anneeEtude": "1",
+            "section": "INFORMATIQUE",
+            "option": null,
+            "students": [
+              {
+                "nom": "MAHOUADI",
+                "prenom": "KHELIF A",
+                "matricule": "770059",
+                "metadata": {
+                  "semestre": 1,
+                  "sousGroupe": 1,
+                  "autresChamps": {}
+                },
+                "modules": [
+                  {
+                    "code": "MAT",
+                    "noteS1": 7.25,
+                    "noteS2": 7.75
+                  },
+                  {
+                    "code": "FOR",
+                    "noteS1": 9.47,
+                    "noteS2": 2.25
+                  },
+                  {
+                    "code": "PLI",
+                    "noteS1": 1.38,
+                    "noteS2": 1.88
+                  },
+                  {
+                    "code": "GES",
+                    "noteS1": 5.0,
+                    "noteS2": 6.37
+                  },
+                  {
+                    "code": "ANG",
+                    "noteS1": 10.5,
+                    "noteS2": 4.5
+                  },
+                  {
+                    "code": "STR",
+                    "noteS1": 5.75,
+                    "noteS2": 4.1
+                  }
+                ],
+                "moyenne": {
+                  "S1": 7.09,
+                  "S2": 5.57,
+                  "annuel": null
+                },
+                "rang": {
+                  "S1": 62,
+                  "S2": null,
+                  "annuel": null
+                },
+                "decisionDeJuin": "elimine",
+                "nbrAbs": null,
+                "noteDeStage": null,
+                "decisionFinaleDuConseil": null
+              },
+              {
+                "nom": "SENIA",
+                "prenom": "MAHFOUD",
+                "matricule": "770060",
+                "metadata": {
+                  "semestre": 1,
+                  "sousGroupe": 1,
+                  "autresChamps": {}
+                },
+                "modules": [
+                  {
+                    "code": "MAT",
+                    "noteS1": 7.75,
+                    "noteS2": 5.25
+                  },
+                  {
+                    "code": "FOR",
+                    "noteS1": 8.17,
+                    "noteS2": 3.54
+                  },
+                  {
+                    "code": "PLI",
+                    "noteS1": 3.54,
+                    "noteS2": 2.75
+                  },
+                  {
+                    "code": "GES",
+                    "noteS1": 10.0,
+                    "noteS2": 8.62
+                  },
+                  {
+                    "code": "ANG",
+                    "noteS1": 8.5,
+                    "noteS2": 9.0
+                  },
+                  {
+                    "code": "STR",
+                    "noteS1": 6.0,
+                    "noteS2": 4.1
+                  }
+                ],
+                "moyenne": {
+                  "S1": 8.53,
+                  "S2": 4.94,
+                  "annuel": null
+                },
+                "rang": {
+                  "S1": 63,
+                  "S2": null,
+                  "annuel": null
+                },
+                "decisionDeJuin": "elimine",
+                "nbrAbs": null,
+                "noteDeStage": null,
+                "decisionFinaleDuConseil": null
+              },
+              {
+                "nom": "KADDOUK",
+                "prenom": "AHMED",
+                "matricule": "77006A",
+                "metadata": {
+                  "semestre": 1,
+                  "sousGroupe": 1,
+                  "autresChamps": {}
+                },
+                "modules": [
+                  {
+                    "code": "MAT",
+                    "noteS1": 7.75,
+                    "noteS2": 7.0
+                  },
+                  {
+                    "code": "FOR",
+                    "noteS1": 5.42,
+                    "noteS2": 2.1
+                  },
+                  {
+                    "code": "PLI",
+                    "noteS1": 3.3,
+                    "noteS2": 3.3
+                  },
+                  {
+                    "code": "GES",
+                    "noteS1": 10.0,
+                    "noteS2": 9.87
+                  },
+                  {
+                    "code": "ANG",
+                    "noteS1": 9.5,
+                    "noteS2": 8.5
+                  },
+                  {
+                    "code": "STR",
+                    "noteS1": 2.25,
+                    "noteS2": 2.28
+                  }
+                ],
+                "moyenne": {
+                  "S1": 7.81,
+                  "S2": 5.59,
+                  "annuel": null
+                },
+                "rang": {
+                  "S1": 64,
+                  "S2": null,
+                  "annuel": null
+                },
+                "decisionDeJuin": "elimine",
+                "nbrAbs": null,
+                "noteDeStage": null,
+                "decisionFinaleDuConseil": null
+              },
+              {
+                "nom": "GOUKIMET",
+                "prenom": "RAHTANE",
+                "matricule": "770062",
+                "metadata": {
+                  "semestre": 1,
+                  "sousGroupe": 1,
+                  "autresChamps": {}
+                },
+                "modules": [
+                  {
+                    "code": "MAT",
+                    "noteS1": 7.75,
+                    "noteS2": 7.5
+                  },
+                  {
+                    "code": "FOR",
+                    "noteS1": 9.83,
+                    "noteS2": 2.92
+                  },
+                  {
+                    "code": "PLI",
+                    "noteS1": 3.04,
+                    "noteS2": 2.04
+                  },
+                  {
+                    "code": "GES",
+                    "noteS1": 6.5,
+                    "noteS2": 7.0
+                  },
+                  {
+                    "code": "ANG",
+                    "noteS1": 8.5,
+                    "noteS2": 5.5
+                  },
+                  {
+                    "code": "STR",
+                    "noteS1": 5.0,
+                    "noteS2": 5.0
+                  }
+                ],
+                "moyenne": {
+                  "S1": 8.12,
+                  "S2": 4.99,
+                  "annuel": null
+                },
+                "rang": {
+                  "S1": 65,
+                  "S2": null,
+                  "annuel": null
+                },
+                "decisionDeJuin": "elimine",
+                "nbrAbs": null,
+                "noteDeStage": null,
+                "decisionFinaleDuConseil": null
+              },
+              {
+                "nom": "RAMDANE",
+                "prenom": "KAMEL",
+                "matricule": "770063",
+                "metadata": {
+                  "semestre": 1,
+                  "sousGroupe": 1,
+                  "autresChamps": {}
+                },
+                "modules": [
+                  {
+                    "code": "MAT",
+                    "noteS1": 7.75,
+                    "noteS2": 3.0
+                  },
+                  {
+                    "code": "FOR",
+                    "noteS1": 5.74,
+                    "noteS2": 3.72
+                  },
+                  {
+                    "code": "PLI",
+                    "noteS1": 2.68,
+                    "noteS2": 3.0
+                  },
+                  {
+                    "code": "GES",
+                    "noteS1": 8.0,
+                    "noteS2": 13.0
+                  },
+                  {
+                    "code": "ANG",
+                    "noteS1": 10.5,
+                    "noteS2": 9.25
+                  },
+                  {
+                    "code": "STR",
+                    "noteS1": 3.25,
+                    "noteS2": 3.25
+                  }
+                ],
+                "moyenne": {
+                  "S1": 6.31,
+                  "S2": 5.04,
+                  "annuel": null
+                },
+                "rang": {
+                  "S1": 66,
+                  "S2": null,
+                  "annuel": null
+                },
+                "decisionDeJuin": "elimine",
+                "nbrAbs": null,
+                "noteDeStage": null,
+                "decisionFinaleDuConseil": null
+              },
+              {
+                "nom": "BENTAHAR",
+                "prenom": "HOUNIA",
+                "matricule": "770064",
+                "metadata": {
+                  "semestre": 1,
+                  "sousGroupe": 1,
+                  "autresChamps": {}
+                },
+                "modules": [
+                  {
+                    "code": "MAT",
+                    "noteS1": 10.0,
+                    "noteS2": 10.0
+                  },
+                  {
+                    "code": "FOR",
+                    "noteS1": 5.38,
+                    "noteS2": 9.6
+                  },
+                  {
+                    "code": "PLI",
+                    "noteS1": 1.0,
+                    "noteS2": 3.0
+                  },
+                  {
+                    "code": "GES",
+                    "noteS1": 7.5,
+                    "noteS2": 5.0
+                  },
+                  {
+                    "code": "ANG",
+                    "noteS1": 9.5,
+                    "noteS2": 11.0
+                  },
+                  {
+                    "code": "STR",
+                    "noteS1": 11.0,
+                    "noteS2": 9.6
+                  }
+                ],
+                "moyenne": {
+                  "S1": 8.97,
+                  "S2": 9.02,
+                  "annuel": null
+                },
+                "rang": {
+                  "S1": 56,
+                  "S2": null,
+                  "annuel": null
+                },
+                "decisionDeJuin": "elimine",
+                "nbrAbs": null,
+                "noteDeStage": null,
+                "decisionFinaleDuConseil": null
+              }
+            ],
+            "error": null,
+            "summary": {
+              "semestre1_moyenne": null,
+              "semestre2_moyenne": null,
+              "general_moyenne": null,
+              "semestre1_rang": null,
+              "semestre2_rang": null,
+              "general_rang": null
+            }
+          },
+          "error": null
+        }
+      ]
+    }
+  ]
+}

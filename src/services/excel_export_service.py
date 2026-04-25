@@ -141,8 +141,47 @@ def export_matieres_excel(
     db: Session,
     *,
     output_dir: str | Path,
+    programme_code: str | None = None,
+    academic_year: str | None = None,
+    annee_etude: str | None = None,
 ) -> dict[str, Any]:
     Workbook = _load_openpyxl()
+    expected_programme_code = str(programme_code).strip().lower() if programme_code else None
+    use_result_scoping = bool(expected_programme_code or academic_year or annee_etude)
+
+    allowed_module_ids: set[int] | None = None
+    if use_result_scoping:
+        scoped_inscriptions = (
+            db.query(Inscription)
+            .options(
+                selectinload(Inscription.formation).selectinload(Formation.programme),
+                selectinload(Inscription.formation).selectinload(Formation.annee_universitaire),
+                selectinload(Inscription.periodes)
+                .selectinload(InscriptionPeriode.resultats)
+                .selectinload(Resultat.module),
+            )
+            .all()
+        )
+
+        allowed_module_ids = set()
+        for inscription in scoped_inscriptions:
+            formation: Formation | None = inscription.formation
+            programme = formation.programme if formation else None
+            annee_univ = formation.annee_universitaire if formation else None
+
+            if expected_programme_code:
+                code = str(programme.code or "").strip().lower() if programme else ""
+                if code != expected_programme_code:
+                    continue
+            if not _matches_academic_year(annee_univ, academic_year):
+                continue
+            if not _matches_annee_etude(annee_univ, annee_etude):
+                continue
+
+            for periode in inscription.periodes or []:
+                for resultat in periode.resultats or []:
+                    if resultat.module_id is not None:
+                        allowed_module_ids.add(int(resultat.module_id))
 
     rows: list[list[Any]] = []
     matieres = (
@@ -159,14 +198,28 @@ def export_matieres_excel(
     for matiere in matieres:
         programme_pairs: set[tuple[str, str]] = set()
         for module in matiere.modules or []:
+            if allowed_module_ids is not None:
+                module_id = int(module.id) if module.id is not None else None
+                if module_id is None or module_id not in allowed_module_ids:
+                    continue
+
             periode = module.periode
             programme = periode.programme if periode else None
-            programme_code = str(programme.code).strip() if programme and programme.code else ""
+            programme_item_code = str(programme.code).strip() if programme and programme.code else ""
             diploma_label = _get_diploma_label(programme)
-            if programme_code or diploma_label:
-                programme_pairs.add((programme_code, diploma_label))
+            if programme_item_code or diploma_label:
+                programme_pairs.add((programme_item_code, diploma_label))
+
+        if expected_programme_code:
+            programme_pairs = {
+                pair
+                for pair in programme_pairs
+                if str(pair[0] or "").strip().lower() == expected_programme_code
+            }
 
         if not programme_pairs:
+            if expected_programme_code:
+                continue
             rows.append([
                 matiere.code,
                 matiere.title,
@@ -176,12 +229,12 @@ def export_matieres_excel(
             ])
             continue
 
-        for programme_code, diploma_label in sorted(programme_pairs):
+        for programme_item_code, diploma_label in sorted(programme_pairs):
             rows.append([
                 matiere.code,
                 matiere.title,
                 float(matiere.coefficient),
-                programme_code,
+                programme_item_code,
                 diploma_label,
             ])
 
@@ -205,6 +258,11 @@ def export_matieres_excel(
         "output_path": str(output_path),
         "rows_count": len(rows),
         "columns": MATIERES_EXPORT_HEADERS,
+        "filters": {
+            "programme_code": programme_code,
+            "academic_year": academic_year,
+            "annee_etude": annee_etude,
+        },
     }
 
 
@@ -212,6 +270,9 @@ def export_decision_moyenne_annuelle_excel(
     db: Session,
     *,
     output_dir: str | Path,
+    programme_code: str | None = None,
+    academic_year: str | None = None,
+    annee_etude: str | None = None,
 ) -> dict[str, Any]:
     Workbook = _load_openpyxl()
 
@@ -233,6 +294,15 @@ def export_decision_moyenne_annuelle_excel(
         formation: Formation | None = inscription.formation
         programme = formation.programme if formation else None
         annee_univ = formation.annee_universitaire if formation else None
+
+        if programme_code:
+            code = str(programme.code or "").strip().lower() if programme else ""
+            if code != str(programme_code).strip().lower():
+                continue
+        if not _matches_academic_year(annee_univ, academic_year):
+            continue
+        if not _matches_annee_etude(annee_univ, annee_etude):
+            continue
 
         moy_an = float(inscription.moy) if inscription.moy is not None else None
         rac_moy_an = moy_an if bool(inscription.rattrapage) and moy_an is not None else None
@@ -278,6 +348,11 @@ def export_decision_moyenne_annuelle_excel(
         "output_path": str(output_path),
         "rows_count": len(rows),
         "columns": DECISION_MOYENNE_ANNUEL_HEADERS,
+        "filters": {
+            "programme_code": programme_code,
+            "academic_year": academic_year,
+            "annee_etude": annee_etude,
+        },
     }
 
 
@@ -535,10 +610,49 @@ def export_etudiants_excel(
     db: Session,
     *,
     output_dir: str | Path,
+    programme_code: str | None = None,
+    academic_year: str | None = None,
+    annee_etude: str | None = None,
 ) -> dict[str, Any]:
     Workbook = _load_openpyxl()
 
-    etudiants = db.query(Etudiant).order_by(Etudiant.nom.asc(), Etudiant.prenom.asc(), Etudiant.id.asc()).all()
+    has_filters = bool(programme_code or academic_year or annee_etude)
+    if has_filters:
+        inscriptions = (
+            db.query(Inscription)
+            .options(
+                selectinload(Inscription.etudiant),
+                selectinload(Inscription.formation).selectinload(Formation.programme),
+                selectinload(Inscription.formation).selectinload(Formation.annee_universitaire),
+            )
+            .all()
+        )
+
+        etudiant_by_id: dict[int, Etudiant] = {}
+        for inscription in inscriptions:
+            etudiant: Etudiant | None = inscription.etudiant
+            formation: Formation | None = inscription.formation
+            programme = formation.programme if formation else None
+            annee_univ = formation.annee_universitaire if formation else None
+
+            if programme_code:
+                code = str(programme.code or "").strip().lower() if programme else ""
+                if code != str(programme_code).strip().lower():
+                    continue
+            if not _matches_academic_year(annee_univ, academic_year):
+                continue
+            if not _matches_annee_etude(annee_univ, annee_etude):
+                continue
+
+            if etudiant is not None and etudiant.id is not None:
+                etudiant_by_id[int(etudiant.id)] = etudiant
+
+        etudiants = sorted(
+            etudiant_by_id.values(),
+            key=lambda item: (str(item.nom or ""), str(item.prenom or ""), int(item.id or 0)),
+        )
+    else:
+        etudiants = db.query(Etudiant).order_by(Etudiant.nom.asc(), Etudiant.prenom.asc(), Etudiant.id.asc()).all()
 
     rows: list[list[Any]] = []
     for etudiant in etudiants:
@@ -598,6 +712,11 @@ def export_etudiants_excel(
         "output_path": str(output_path),
         "rows_count": len(rows),
         "columns": ETUDIANTS_EXPORT_HEADERS,
+        "filters": {
+            "programme_code": programme_code,
+            "academic_year": academic_year,
+            "annee_etude": annee_etude,
+        },
     }
 
 
@@ -605,6 +724,9 @@ def export_moyenne_semestrielle_s1_excel(
     db: Session,
     *,
     output_dir: str | Path,
+    programme_code: str | None = None,
+    academic_year: str | None = None,
+    annee_etude: str | None = None,
 ) -> dict[str, Any]:
     Workbook = _load_openpyxl()
 
@@ -625,6 +747,15 @@ def export_moyenne_semestrielle_s1_excel(
         formation: Formation | None = inscription.formation
         programme = formation.programme if formation else None
         annee_univ = formation.annee_universitaire if formation else None
+
+        if programme_code:
+            code = str(programme.code or "").strip().lower() if programme else ""
+            if code != str(programme_code).strip().lower():
+                continue
+        if not _matches_academic_year(annee_univ, academic_year):
+            continue
+        if not _matches_annee_etude(annee_univ, annee_etude):
+            continue
 
         s1_periods = [
             periode
@@ -678,6 +809,11 @@ def export_moyenne_semestrielle_s1_excel(
         "output_path": str(output_path),
         "rows_count": len(rows),
         "columns": MOYENNE_SEMESTRIELLE_S1_HEADERS,
+        "filters": {
+            "programme_code": programme_code,
+            "academic_year": academic_year,
+            "annee_etude": annee_etude,
+        },
     }
 
 
@@ -685,6 +821,9 @@ def export_moyenne_semestrielle_s2_excel(
     db: Session,
     *,
     output_dir: str | Path,
+    programme_code: str | None = None,
+    academic_year: str | None = None,
+    annee_etude: str | None = None,
 ) -> dict[str, Any]:
     Workbook = _load_openpyxl()
 
@@ -705,6 +844,15 @@ def export_moyenne_semestrielle_s2_excel(
         formation: Formation | None = inscription.formation
         programme = formation.programme if formation else None
         annee_univ = formation.annee_universitaire if formation else None
+
+        if programme_code:
+            code = str(programme.code or "").strip().lower() if programme else ""
+            if code != str(programme_code).strip().lower():
+                continue
+        if not _matches_academic_year(annee_univ, academic_year):
+            continue
+        if not _matches_annee_etude(annee_univ, annee_etude):
+            continue
 
         s2_periods = [
             periode
@@ -758,4 +906,9 @@ def export_moyenne_semestrielle_s2_excel(
         "output_path": str(output_path),
         "rows_count": len(rows),
         "columns": MOYENNE_SEMESTRIELLE_S2_HEADERS,
+        "filters": {
+            "programme_code": programme_code,
+            "academic_year": academic_year,
+            "annee_etude": annee_etude,
+        },
     }
