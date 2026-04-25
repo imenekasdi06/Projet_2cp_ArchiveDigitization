@@ -27,6 +27,7 @@ DEFAULT_MODEL = "models/gemini-2.5-flash"
 DEFAULT_DPI = 200
 DEFAULT_MAX_RETRIES_PER_PAGE = 4
 DEFAULT_KEY_COOLDOWN_SECONDS = 20
+PERMISSION_DENIED_KEYS_FILENAME = "permission_denied_keys.json"
 
 logger = logging.getLogger(__name__)
 
@@ -358,6 +359,7 @@ class _ApiKeyState:
     client: genai.Client
     cooldown_until: float = 0.0
     failures: int = 0
+    disabled: bool = False
 
 
 class ApiKeyPool:
@@ -368,6 +370,7 @@ class ApiKeyPool:
         self._states = [_ApiKeyState(key=k, client=genai.Client(api_key=k)) for k in cleaned]
         self._cooldown_seconds = cooldown_seconds
         self._cursor = 0
+        self._permission_denied: dict[str, str] = {}
 
     @classmethod
     def from_environment(cls, cooldown_seconds: int = DEFAULT_KEY_COOLDOWN_SECONDS) -> "ApiKeyPool":
@@ -379,15 +382,21 @@ class ApiKeyPool:
 
     def acquire(self) -> _ApiKeyState:
         now = time.time()
+        active_states = [state for state in self._states if not state.disabled]
+        if not active_states:
+            raise RuntimeError("No usable API keys left: all configured keys are permission denied")
+
         size = len(self._states)
 
         for _ in range(size):
             state = self._states[self._cursor]
             self._cursor = (self._cursor + 1) % size
+            if state.disabled:
+                continue
             if state.cooldown_until <= now:
                 return state
 
-        soonest = min(self._states, key=lambda s: s.cooldown_until)
+        soonest = min(active_states, key=lambda s: s.cooldown_until)
         sleep_seconds = max(0.0, soonest.cooldown_until - now)
         if sleep_seconds > 0:
             time.sleep(min(sleep_seconds, self._cooldown_seconds))
@@ -402,6 +411,26 @@ class ApiKeyPool:
         backoff = self._cooldown_seconds * (2 ** min(state.failures - 1, 3))
         jitter = random.uniform(0.0, 1.5)
         state.cooldown_until = time.time() + backoff + jitter
+
+    def mark_permission_denied(self, state: _ApiKeyState, reason: str) -> None:
+        state.disabled = True
+        state.cooldown_until = float("inf")
+        self._permission_denied[state.key] = reason
+
+    def permission_denied_report(self) -> list[dict[str, str]]:
+        rows: list[dict[str, str]] = []
+        for key, reason in self._permission_denied.items():
+            rows.append(
+                {
+                    "key": key,
+                    "api_key_suffix": key[-4:] if len(key) >= 4 else "***",
+                    "reason": reason,
+                }
+            )
+        return rows
+
+    def active_key_count(self) -> int:
+        return sum(0 if state.disabled else 1 for state in self._states)
 
 
 def _clean_json(text: str) -> dict[str, Any] | None:
@@ -485,6 +514,37 @@ def _is_transient_error(exc: Exception) -> bool:
     return any(marker in text for marker in transient_markers)
 
 
+def _is_permission_denied_error(exc: Exception) -> bool:
+    text = str(exc).lower()
+    permission_markers = [
+        "permission denied",
+        "permission_denied",
+        "does not have permission",
+        "insufficient permissions",
+        "403",
+        "forbidden",
+        "unauthorized",
+        "invalid api key",
+        "api key not valid",
+    ]
+    return any(marker in text for marker in permission_markers)
+
+
+def _write_permission_denied_keys_report(run_dir: Path, key_pool: ApiKeyPool) -> str | None:
+    rows = key_pool.permission_denied_report()
+    if not rows:
+        return None
+
+    path = run_dir / PERMISSION_DENIED_KEYS_FILENAME
+    payload = {
+        "generated_at": datetime.now().isoformat(timespec="seconds"),
+        "count": len(rows),
+        "keys": rows,
+    }
+    path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+    return str(path)
+
+
 def _render_pdf_pages(pdf_path: Path, output_dir: Path, dpi: int = DEFAULT_DPI) -> list[Path]:
     logger.info("Rendering PDF pages for %s at %s DPI", pdf_path, dpi)
     images = convert_from_path(str(pdf_path), dpi=dpi)
@@ -508,45 +568,54 @@ def _extract_one_page(
     last_error = "unknown error"
 
     for attempt in range(1, max_retries + 1):
-        state = key_pool.acquire()
+        keys_to_try = max(1, key_pool.active_key_count())
+        for _ in range(keys_to_try):
+            try:
+                state = key_pool.acquire()
+            except Exception as exc:
+                last_error = str(exc)
+                break
 
-        try:
-            image_bytes = image_path.read_bytes()
-            response = state.client.models.generate_content(
-                model=model,
-                contents=[
-                    PROMPT,
-                    types.Part.from_bytes(data=image_bytes, mime_type="image/png"),
-                ],
-            )
+            try:
+                image_bytes = image_path.read_bytes()
+                response = state.client.models.generate_content(
+                    model=model,
+                    contents=[
+                        PROMPT,
+                        types.Part.from_bytes(data=image_bytes, mime_type="image/png"),
+                    ],
+                )
 
-            parsed = _postprocess(_clean_json(response.text))
-            if _validate(parsed):
-                key_pool.mark_success(state)
-                return {
-                    "status": "ok",
-                    "attempt": attempt,
-                    "api_key_suffix": state.key[-4:] if len(state.key) >= 4 else "***",
-                    "result": parsed,
-                    "error": None,
-                }
+                parsed = _postprocess(_clean_json(response.text))
+                if _validate(parsed):
+                    key_pool.mark_success(state)
+                    return {
+                        "status": "ok",
+                        "attempt": attempt,
+                        "api_key_suffix": state.key[-4:] if len(state.key) >= 4 else "***",
+                        "result": parsed,
+                        "error": None,
+                    }
 
-            last_error = "model output was invalid JSON or failed validation"
-            key_pool.mark_transient_failure(state)
-
-        except Exception as exc:
-            last_error = str(exc)
-            if _is_transient_error(exc):
+                last_error = "model output was invalid JSON or failed validation"
                 key_pool.mark_transient_failure(state)
-                time.sleep(min(2 ** (attempt - 1), 8))
                 continue
-            return {
-                "status": "failed",
-                "attempt": attempt,
-                "api_key_suffix": state.key[-4:] if len(state.key) >= 4 else "***",
-                "result": None,
-                "error": last_error,
-            }
+
+            except Exception as exc:
+                last_error = str(exc)
+
+                if _is_permission_denied_error(exc):
+                    key_pool.mark_permission_denied(state, reason=last_error)
+                    logger.warning(
+                        "API key ending with %s disabled due to permission error",
+                        state.key[-4:] if len(state.key) >= 4 else "***",
+                    )
+                    continue
+
+                key_pool.mark_transient_failure(state)
+                continue
+
+        time.sleep(min(2 ** (attempt - 1), 8))
 
     return {
         "status": "failed",
@@ -577,6 +646,8 @@ def extract_pdf_with_page_mapping(
     run_dir = Path(output_root) / f"{pdf_path.stem}_{timestamp}"
     pages_dir = run_dir / "pages"
     run_dir.mkdir(parents=True, exist_ok=True)
+
+    key_pool: ApiKeyPool | None = None
 
     try:
         page_images = _render_pdf_pages(pdf_path, pages_dir, dpi=dpi)
@@ -658,6 +729,10 @@ def extract_pdf_with_page_mapping(
             "pages": page_results,
         }
 
+        denied_keys_file = _write_permission_denied_keys_report(run_dir, key_pool)
+        if denied_keys_file:
+            payload["permission_denied_keys_file"] = denied_keys_file
+
         (run_dir / "extraction_result.json").write_text(
             json.dumps(payload, ensure_ascii=False, indent=2),
             encoding="utf-8",
@@ -696,12 +771,18 @@ def extract_pdf_with_page_mapping(
         logger.info("Extraction cancelled for %s", pdf_path)
         raise
     except Exception as exc:
+        denied_keys_file: str | None = None
+        if key_pool is not None:
+            denied_keys_file = _write_permission_denied_keys_report(run_dir, key_pool)
+
         error_payload = {
             "file_path": str(pdf_path),
             "run_dir": str(run_dir),
             "pages_dir": str(pages_dir),
             "error": str(exc),
         }
+        if denied_keys_file:
+            error_payload["permission_denied_keys_file"] = denied_keys_file
         (run_dir / "extraction_error.json").write_text(
             json.dumps(error_payload, ensure_ascii=False, indent=2),
             encoding="utf-8",

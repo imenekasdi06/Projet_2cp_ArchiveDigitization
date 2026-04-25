@@ -157,6 +157,39 @@
     });
   };
 
+  ApiClient.prototype.getMatriculeConflicts = async function (status) {
+    var query = new URLSearchParams();
+    if (status) {
+      query.set('status', status);
+    }
+    var suffix = query.toString() ? ('?' + query.toString()) : '';
+    return this._request('/matricules/conflicts' + suffix);
+  };
+
+  ApiClient.prototype.getMatriculeConflictDetail = async function (conflictId) {
+    return this._request('/matricules/conflicts/' + encodeURIComponent(conflictId));
+  };
+
+  ApiClient.prototype.resolveMatriculeConflictChoose = async function (conflictId, payload) {
+    return this._request('/matricules/conflicts/' + encodeURIComponent(conflictId) + '/choose-matricule', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload || {}),
+    });
+  };
+
+  ApiClient.prototype.resolveMatriculeConflictMerge = async function (conflictId, payload) {
+    return this._request('/matricules/conflicts/' + encodeURIComponent(conflictId) + '/merge', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload || {}),
+    });
+  };
+
   ApiClient.prototype.getStudents = async function (params) {
     var p = params || {};
     var query = new URLSearchParams();

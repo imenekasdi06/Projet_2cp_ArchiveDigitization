@@ -21,7 +21,11 @@ from src.Database.models import (
     Resultat,
 )
 from src.services.fuzzy_name_service import apply_student_search_keys
-from src.services.matricule_service import resolve_student_matricule
+from src.services.matricule_service import (
+    apply_matricule_lifecycle_rules,
+    find_student_by_identity,
+    resolve_student_matricule,
+)
 
 
 def _clean_text(value: Any) -> str:
@@ -87,6 +91,34 @@ def _parse_academic_year_bounds(academic_year: str) -> tuple[date, date]:
         end_year = start_year + 1
 
     return date(start_year, 1, 1), date(end_year, 12, 31)
+
+
+def _parse_level_number(level: Any) -> int | None:
+    text = _clean_text(level)
+    if not text:
+        return None
+    match = re.search(r"\d+", text)
+    if not match:
+        return None
+    try:
+        parsed = int(match.group(0))
+    except ValueError:
+        return None
+    return parsed if parsed > 0 else None
+
+
+def _parse_academic_year_int_bounds(academic_year: str) -> tuple[int | None, int | None]:
+    text = _clean_text(academic_year)
+    years = [int(item) for item in re.findall(r"\d{4}", text)]
+    if len(years) >= 2:
+        start_year, end_year = years[0], years[1]
+    elif len(years) == 1:
+        start_year, end_year = years[0], years[0] + 1
+    else:
+        return None, None
+    if end_year <= start_year:
+        end_year = start_year + 1
+    return start_year, end_year
 
 
 def _find_or_create_programme(db: Session, *, code: str, titre: str) -> Programme:
@@ -263,6 +295,9 @@ def _find_or_create_inscription(
     etudiant_id: int,
     formation_id: int,
     groupe_id: int,
+    level: int | None,
+    academic_year_start: int | None,
+    academic_year_end: int | None,
     moy: float | None,
     rang: int | None,
     decision_jury: str | None,
@@ -281,6 +316,20 @@ def _find_or_create_inscription(
 
     if inscription:
         inscription.groupe_id = groupe_id
+        if level is not None:
+            inscription.niveau = level
+        if academic_year_start is not None:
+            if inscription.academic_year_start is None:
+                inscription.academic_year_start = academic_year_start
+            elif level == 1:
+                inscription.academic_year_start = min(int(inscription.academic_year_start), int(academic_year_start))
+            else:
+                inscription.academic_year_start = max(int(inscription.academic_year_start), int(academic_year_start))
+        if academic_year_end is not None:
+            if inscription.academic_year_end is None:
+                inscription.academic_year_end = academic_year_end
+            else:
+                inscription.academic_year_end = max(int(inscription.academic_year_end), int(academic_year_end))
         inscription.moy = moy
         inscription.rachat = 1 if rattrapage else 0
         inscription.rattrapage = 1 if rattrapage else 0
@@ -294,6 +343,9 @@ def _find_or_create_inscription(
         etudiant_id=etudiant_id,
         formation_id=formation_id,
         groupe_id=groupe_id,
+        niveau=level,
+        academic_year_start=academic_year_start,
+        academic_year_end=academic_year_end,
         moy=moy,
         rachat=1 if rattrapage else 0,
         rattrapage=1 if rattrapage else 0,
@@ -438,11 +490,31 @@ def _upsert_etudiant_from_payload(
         source={"student": student_payload},
     )
 
-    matricule = matricule_info["matricule"]
-    existing = db.query(Etudiant).filter(Etudiant.matricule == matricule).first()
+    matricule = str(matricule_info.get("matricule") or "").strip()
+    matched_id = matricule_info.get("matched_student_id")
+
+    existing: Etudiant | None = None
+    if matched_id is not None:
+        existing = db.query(Etudiant).filter(Etudiant.id == int(matched_id)).first()
+
+    if existing is None:
+        existing = find_student_by_identity(
+            db,
+            nom=nom,
+            prenom=prenom,
+            date_naissance=student_payload.get("date_naissance"),
+        )
+
+    if existing is None and matricule:
+        existing = db.query(Etudiant).filter(Etudiant.matricule == matricule).first()
+
     if existing:
         existing.nom = nom
         existing.prenom = prenom
+        if matricule and existing.matricule != matricule:
+            owner = db.query(Etudiant).filter(Etudiant.matricule == matricule).first()
+            if owner is None or int(owner.id) == int(existing.id):
+                existing.matricule = matricule
         if student_payload.get("sexe") is not None:
             existing.sexe = student_payload.get("sexe")
         if student_payload.get("lieu_naissance") is not None:
@@ -451,10 +523,11 @@ def _upsert_etudiant_from_payload(
         db.flush()
         return existing, {
             "action": "updated",
-            "matricule": matricule,
+            "matricule": existing.matricule,
             "matricule_source": matricule_info.get("source"),
             "needs_matricule_review": bool(matricule_info.get("needs_review", False)),
             "pending_case": matricule_info.get("pending_case"),
+            "conflict": matricule_info.get("conflict"),
         }
 
     created = Etudiant(
@@ -473,6 +546,7 @@ def _upsert_etudiant_from_payload(
         "matricule_source": matricule_info.get("source"),
         "needs_matricule_review": bool(matricule_info.get("needs_review", False)),
         "pending_case": matricule_info.get("pending_case"),
+        "conflict": matricule_info.get("conflict"),
     }
 
 
@@ -589,6 +663,8 @@ def persist_validation_record(db: Session, payload: dict[str, Any]) -> dict[str,
     title = _clean_text(shared_meta.get("title")) or specialization
     level = _clean_text(shared_meta.get("level")) or "UNKNOWN"
     academic_year = _clean_text(shared_meta.get("year"))
+    level_number = _parse_level_number(level)
+    academic_year_start, academic_year_end = _parse_academic_year_int_bounds(academic_year)
 
     existing_programme = db.query(Programme).filter(Programme.code == (specialization or "UNKNOWN")).first()
     programme = _find_or_create_programme(db, code=specialization, titre=title)
@@ -730,7 +806,11 @@ def persist_validation_record(db: Session, payload: dict[str, Any]) -> dict[str,
             "prenom": item.prenom,
             "matricule": item.matricule,
         }
-        etudiant, etudiant_report = _upsert_etudiant_from_payload(db, student_payload=etudiant_payload, annee_univ=level)
+        etudiant, etudiant_report = _upsert_etudiant_from_payload(
+            db,
+            student_payload=etudiant_payload,
+            annee_univ=academic_year,
+        )
 
         inscription_existing = (
             db.query(Inscription)
@@ -743,10 +823,25 @@ def persist_validation_record(db: Session, payload: dict[str, Any]) -> dict[str,
             etudiant_id=etudiant.id,
             formation_id=formation.id,
             groupe_id=group.id,
+            level=level_number,
+            academic_year_start=academic_year_start,
+            academic_year_end=academic_year_end,
             moy=item.annual_moy,
             rang=item.annual_rank,
             decision_jury=item.decision_jury,
             observation=item.observation if item.page_type == "single_student" else None,
+        )
+
+        matricule_lifecycle = apply_matricule_lifecycle_rules(
+            db,
+            student_id=etudiant.id,
+            provided_matricule=item.matricule,
+            context={
+                "nom": item.nom,
+                "prenom": item.prenom,
+                "level": level,
+                "academic_year": academic_year,
+            },
         )
 
         s1_existing = (
@@ -931,7 +1026,7 @@ def persist_validation_record(db: Session, payload: dict[str, Any]) -> dict[str,
             {
                 "nom": item.nom,
                 "prenom": item.prenom,
-                "matricule": etudiant_report.get("matricule"),
+                "matricule": etudiant.matricule,
                 "page_type": item.page_type,
                 "group": {
                     "id": group.id,
@@ -944,6 +1039,8 @@ def persist_validation_record(db: Session, payload: dict[str, Any]) -> dict[str,
                     "matricule_source": etudiant_report.get("matricule_source"),
                     "needs_matricule_review": etudiant_report.get("needs_matricule_review", False),
                     "pending_case": etudiant_report.get("pending_case"),
+                    "conflict": etudiant_report.get("conflict"),
+                    "matricule_lifecycle": matricule_lifecycle,
                 },
                 "inscription": {
                     "id": inscription.id,

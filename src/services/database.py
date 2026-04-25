@@ -35,6 +35,7 @@ SessionLocal = create_session_factory(engine)
 def init_database() -> None:
     Base.metadata.create_all(bind=engine)
     _migrate_matiere_unique_constraint()
+    _migrate_inscription_tracking_columns()
 
 
 def _migrate_matiere_unique_constraint() -> None:
@@ -88,6 +89,20 @@ def _migrate_matiere_unique_constraint() -> None:
         )
 
         conn.execute(text("PRAGMA foreign_keys=ON"))
+
+
+def _migrate_inscription_tracking_columns() -> None:
+    """Ensure inscription table has level and academic year tracking columns."""
+    with engine.begin() as conn:
+        columns = conn.execute(text("PRAGMA table_info('inscription')")).mappings().all()
+        names = {str(row.get("name") or "") for row in columns}
+
+        if "niveau" not in names:
+            conn.execute(text("ALTER TABLE inscription ADD COLUMN niveau INTEGER"))
+        if "academic_year_start" not in names:
+            conn.execute(text("ALTER TABLE inscription ADD COLUMN academic_year_start INTEGER"))
+        if "academic_year_end" not in names:
+            conn.execute(text("ALTER TABLE inscription ADD COLUMN academic_year_end INTEGER"))
 
 
 @contextmanager

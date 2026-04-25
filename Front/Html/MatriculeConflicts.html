@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Archive Management - Matricule Conflicts</title>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="../Css/MatriculeConflicts.css" />
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="sidebar-logo">ESI NEXUS</div>
+    <nav class="sidebar-nav">
+      <a class="nav-item" href="Dashboard.html">Dashboard</a>
+      <a class="nav-item" href="Students.html">Students</a>
+      <a class="nav-item" href="Digitization.html">Digitization</a>
+      <a class="nav-item" href="Validation.html">Validation</a>
+      <a class="nav-item" href="Statistics.html">Statistics</a>
+      <a class="nav-item" href="Database.html">Database</a>
+      <a class="nav-item active" href="MatriculeConflicts.html">Matricule Conflicts</a>
+    </nav>
+  </aside>
+
+  <main class="main">
+    <header class="header-card">
+      <div>
+        <div class="header-kicker">Conflict Management</div>
+        <h1>Matricule Conflict Resolution</h1>
+        <p>Inspect both profiles, then merge records or choose the final matricule.</p>
+      </div>
+      <div class="header-actions">
+        <select id="statusFilter" class="field small">
+          <option value="open">Open</option>
+          <option value="resolved">Resolved</option>
+          <option value="all">All</option>
+        </select>
+        <button id="refreshBtn" class="btn secondary">Refresh</button>
+      </div>
+    </header>
+
+    <section class="workspace">
+      <aside class="conflict-list-panel">
+        <div class="panel-title-row">
+          <h2>Conflicts</h2>
+          <span id="conflictCount" class="badge">0</span>
+        </div>
+        <div id="conflictList" class="conflict-list"></div>
+      </aside>
+
+      <section class="detail-panel">
+        <div id="detailEmpty" class="empty-state">
+          Select a conflict to inspect candidate and owner profiles.
+        </div>
+
+        <div id="detailContent" class="hidden">
+          <div class="conflict-meta" id="conflictMeta"></div>
+
+          <div class="profiles-grid">
+            <article class="profile-card">
+              <div class="card-head">
+                <h3>Candidate Student</h3>
+                <span id="candidateStudentId" class="chip">-</span>
+              </div>
+              <div class="profile-lines" id="candidateProfile"></div>
+            </article>
+
+            <article class="profile-card">
+              <div class="card-head">
+                <h3>Owner Student</h3>
+                <span id="ownerStudentId" class="chip">-</span>
+              </div>
+              <div class="profile-lines" id="ownerProfile"></div>
+            </article>
+          </div>
+
+          <article class="action-card">
+            <h3>Resolution Actions</h3>
+
+            <div class="action-grid">
+              <div class="action-block">
+                <h4>Choose Matricule</h4>
+                <label class="label" for="targetStudentSelect">Target Student</label>
+                <select id="targetStudentSelect" class="field"></select>
+
+                <label class="label" for="selectedMatriculeInput">Selected Matricule</label>
+                <input id="selectedMatriculeInput" class="field" type="text" placeholder="e.g. 0079/0004" />
+
+                <button id="chooseMatriculeBtn" class="btn primary">Apply Matricule</button>
+              </div>
+
+              <div class="action-block">
+                <h4>Merge Students</h4>
+                <label class="label" for="sourceStudentSelect">Source Student (will be merged)</label>
+                <select id="sourceStudentSelect" class="field"></select>
+
+                <label class="label" for="targetMergeStudentSelect">Target Student (will remain)</label>
+                <select id="targetMergeStudentSelect" class="field"></select>
+
+                <label class="label" for="mergeMatriculeInput">Matricule After Merge (optional)</label>
+                <input id="mergeMatriculeInput" class="field" type="text" placeholder="Leave empty to keep target" />
+
+                <button id="mergeStudentsBtn" class="btn danger">Merge Students</button>
+              </div>
+            </div>
+          </article>
+        </div>
+      </section>
+    </section>
+  </main>
+</div>
+
+<script src="../Js/apiClient.js"></script>
+<script src="../Js/MatriculeConflicts.js"></script>
+</body>
+</html>

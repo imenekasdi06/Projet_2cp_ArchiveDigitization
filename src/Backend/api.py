@@ -41,8 +41,14 @@ from src.services.fuzzy_name_service import (
     suggest_student_candidates,
 )
 from src.services.matricule_service import (
+    apply_matricule_lifecycle_rules,
     apply_pending_matricule_reconciliation,
     check_pending_cases_against_database,
+    choose_student_matricule,
+    get_matricule_conflict_by_id,
+    list_matricule_conflicts,
+    merge_students,
+    resolve_matricule_conflict_case,
     resolve_student_matricule,
 )
 from src.services.validation_db_integration import persist_validation_record
@@ -66,7 +72,6 @@ def _resolve_frontend_root() -> Path | None:
 
 
 FRONTEND_ROOT = _resolve_frontend_root()
-EXTRACTION_REQUEST_TIMEOUT_SECONDS = int(os.getenv("EXTRACTION_REQUEST_TIMEOUT_SECONDS", "420"))
 EXTRACTION_STALE_SECONDS = int(os.getenv("EXTRACTION_STALE_SECONDS", "43200"))
 
 logger = logging.getLogger(__name__)
@@ -842,14 +847,11 @@ async def _process_uploaded_pdf(file: UploadFile, batch_dir: Path, operation_id:
     logger.info("Starting extraction for file '%s' (%s bytes)", file.filename, len(file_bytes))
 
     try:
-        extraction = await asyncio.wait_for(
-            extract_pdf_with_page_mapping_async(
-                saved_pdf,
-                output_root=EXTRACTION_ROOT,
-                progress_callback=_make_progress_callback(operation_id) if operation_id else None,
-                cancel_check=(lambda: _cancel_requested(operation_id)) if operation_id else None,
-            ),
-            timeout=EXTRACTION_REQUEST_TIMEOUT_SECONDS,
+        extraction = await extract_pdf_with_page_mapping_async(
+            saved_pdf,
+            output_root=EXTRACTION_ROOT,
+            progress_callback=_make_progress_callback(operation_id) if operation_id else None,
+            cancel_check=(lambda: _cancel_requested(operation_id)) if operation_id else None,
         )
         logger.info(
             "Extraction finished for '%s': total=%s ok=%s failed=%s",
@@ -858,39 +860,6 @@ async def _process_uploaded_pdf(file: UploadFile, batch_dir: Path, operation_id:
             extraction.get("ok_pages", 0),
             extraction.get("failed_pages", 0),
         )
-    except TimeoutError:
-        logger.error(
-            "Extraction timeout for '%s' after %s seconds",
-            file.filename,
-            EXTRACTION_REQUEST_TIMEOUT_SECONDS,
-        )
-        if operation_id:
-            _upsert_operation_progress(
-                operation_id,
-                {
-                    "status": "processing",
-                    "stage": "timeout_waiting",
-                    "error": (
-                        "Request timed out after "
-                        f"{EXTRACTION_REQUEST_TIMEOUT_SECONDS} seconds, "
-                        "but extraction is still running in background."
-                    ),
-                },
-            )
-        return {
-            "upload": {
-                "original_filename": file.filename,
-                "saved_path": str(saved_pdf),
-                "bytes": len(file_bytes),
-            },
-            "status": "processing",
-            "extraction": None,
-            "processing_progress": _build_processing_progress(None),
-            "error": (
-                "Request timed out, extraction continues in background. "
-                "Keep polling operation progress."
-            ),
-        }
     except ExtractionCancelledError as exc:
         logger.info("Extraction cancelled for '%s': %s", file.filename, exc)
         if operation_id:
@@ -985,42 +954,12 @@ async def _reprocess_saved_pdf(saved_pdf: Path, operation_id: str) -> dict:
     _get_cancel_event(operation_id).clear()
 
     try:
-        extraction = await asyncio.wait_for(
-            extract_pdf_with_page_mapping_async(
-                saved_pdf,
-                output_root=EXTRACTION_ROOT,
-                progress_callback=_make_progress_callback(operation_id),
-                cancel_check=lambda: _cancel_requested(operation_id),
-            ),
-            timeout=EXTRACTION_REQUEST_TIMEOUT_SECONDS,
+        extraction = await extract_pdf_with_page_mapping_async(
+            saved_pdf,
+            output_root=EXTRACTION_ROOT,
+            progress_callback=_make_progress_callback(operation_id),
+            cancel_check=lambda: _cancel_requested(operation_id),
         )
-    except TimeoutError:
-        _upsert_operation_progress(
-            operation_id,
-            {
-                "status": "processing",
-                "stage": "timeout_waiting",
-                "error": (
-                    "Request timed out after "
-                    f"{EXTRACTION_REQUEST_TIMEOUT_SECONDS} seconds, "
-                    "but extraction is still running in background."
-                ),
-            },
-        )
-        return {
-            "upload": {
-                "original_filename": saved_pdf.name,
-                "saved_path": str(saved_pdf),
-                "bytes": int(saved_pdf.stat().st_size),
-            },
-            "status": "processing",
-            "extraction": None,
-            "processing_progress": _build_processing_progress(None),
-            "error": (
-                "Request timed out, extraction continues in background. "
-                "Keep polling operation progress."
-            ),
-        }
     except ExtractionCancelledError as exc:
         _upsert_operation_progress(
             operation_id,
@@ -1531,12 +1470,21 @@ async def save_verified_students(payload: dict = Body(...)) -> dict:
                     source={"payload": item, "annee_univ": annee_univ},
                 )
 
-                matricule = matricule_info["matricule"]
-                existing = db.query(Etudiant).filter(Etudiant.matricule == matricule).first()
+                matricule = str(matricule_info.get("matricule") or "").strip()
+                matched_id = matricule_info.get("matched_student_id")
+                existing = None
+                if matched_id is not None:
+                    existing = db.query(Etudiant).filter(Etudiant.id == int(matched_id)).first()
+                if existing is None and matricule:
+                    existing = db.query(Etudiant).filter(Etudiant.matricule == matricule).first()
 
                 if existing:
                     existing.nom = nom
                     existing.prenom = prenom
+                    if matricule and existing.matricule != matricule:
+                        owner = db.query(Etudiant).filter(Etudiant.matricule == matricule).first()
+                        if owner is None or int(owner.id) == int(existing.id):
+                            existing.matricule = matricule
                     apply_student_search_keys(existing)
                     if item.get("sexe") is not None:
                         existing.sexe = item.get("sexe")
@@ -1564,6 +1512,16 @@ async def save_verified_students(payload: dict = Body(...)) -> dict:
                     student_id = created.id
                     action = "created"
 
+                lifecycle = apply_matricule_lifecycle_rules(
+                    db,
+                    student_id=student_id,
+                    provided_matricule=item.get("matricule"),
+                    context={"source": "verify_students_save", "annee_univ": annee_univ},
+                )
+
+                final_student = db.query(Etudiant).filter(Etudiant.id == student_id).first()
+                final_matricule = final_student.matricule if final_student else matricule
+
             saved_items.append(
                 {
                     "index": index,
@@ -1572,10 +1530,12 @@ async def save_verified_students(payload: dict = Body(...)) -> dict:
                     "student_id": student_id,
                     "nom": nom,
                     "prenom": prenom,
-                    "matricule": matricule,
+                    "matricule": final_matricule,
                     "matricule_source": matricule_info.get("source"),
                     "needs_matricule_review": matricule_info.get("needs_review", False),
                     "pending_case": matricule_info.get("pending_case"),
+                    "conflict": matricule_info.get("conflict"),
+                    "matricule_lifecycle": lifecycle,
                 }
             )
         except Exception as exc:
@@ -1645,6 +1605,209 @@ async def get_pending_matricule_conflicts() -> dict:
         "total_pending": report.get("total_pending", 0),
         "conflicts_count": report.get("conflicts_count", 0),
         "conflicts": report.get("conflicts", []),
+    }
+
+
+@app.get("/matricules/conflicts")
+async def get_matricule_conflicts(status: str = Query(default="open")) -> dict:
+    status_value = str(status or "").strip().lower()
+    filtered_status = None if status_value in {"", "all"} else status_value
+
+    with get_session() as db:
+        rows = list_matricule_conflicts(status=filtered_status)
+
+        enriched: list[dict[str, Any]] = []
+        for row in rows:
+            candidate_id = row.get("candidate_student_id")
+            owner_id = row.get("owner_student_id")
+
+            candidate_student = db.query(Etudiant).filter(Etudiant.id == candidate_id).first() if candidate_id else None
+            owner_student = db.query(Etudiant).filter(Etudiant.id == owner_id).first() if owner_id else None
+
+            enriched.append(
+                {
+                    **row,
+                    "candidate_student": _build_students_main_row(candidate_student) if candidate_student else row.get("candidate_student"),
+                    "owner_student": _build_students_main_row(owner_student) if owner_student else row.get("owner_student"),
+                }
+            )
+
+    return {
+        "count": len(enriched),
+        "conflicts": enriched,
+    }
+
+
+@app.get("/matricules/conflicts/{conflict_id}")
+async def get_matricule_conflict_detail(conflict_id: str) -> dict:
+    conflict = get_matricule_conflict_by_id(conflict_id)
+    if not conflict:
+        raise HTTPException(status_code=404, detail="Matricule conflict not found")
+
+    with get_session() as db:
+        candidate_id = conflict.get("candidate_student_id")
+        owner_id = conflict.get("owner_student_id")
+
+        candidate_student = (
+            db.query(Etudiant)
+            .options(
+                selectinload(Etudiant.inscriptions)
+                .selectinload(Inscription.formation)
+                .selectinload(Formation.programme),
+                selectinload(Etudiant.inscriptions)
+                .selectinload(Inscription.formation)
+                .selectinload(Formation.annee_universitaire),
+                selectinload(Etudiant.inscriptions).selectinload(Inscription.groupe),
+                selectinload(Etudiant.inscriptions)
+                .selectinload(Inscription.periodes)
+                .selectinload(InscriptionPeriode.periode_programme),
+                selectinload(Etudiant.inscriptions)
+                .selectinload(Inscription.periodes)
+                .selectinload(InscriptionPeriode.resultats)
+                .selectinload(Resultat.module)
+                .selectinload(Module.matiere),
+            )
+            .filter(Etudiant.id == candidate_id)
+            .first()
+            if candidate_id
+            else None
+        )
+
+        owner_student = (
+            db.query(Etudiant)
+            .options(
+                selectinload(Etudiant.inscriptions)
+                .selectinload(Inscription.formation)
+                .selectinload(Formation.programme),
+                selectinload(Etudiant.inscriptions)
+                .selectinload(Inscription.formation)
+                .selectinload(Formation.annee_universitaire),
+                selectinload(Etudiant.inscriptions).selectinload(Inscription.groupe),
+                selectinload(Etudiant.inscriptions)
+                .selectinload(Inscription.periodes)
+                .selectinload(InscriptionPeriode.periode_programme),
+                selectinload(Etudiant.inscriptions)
+                .selectinload(Inscription.periodes)
+                .selectinload(InscriptionPeriode.resultats)
+                .selectinload(Resultat.module)
+                .selectinload(Module.matiere),
+            )
+            .filter(Etudiant.id == owner_id)
+            .first()
+            if owner_id
+            else None
+        )
+
+    return {
+        "conflict": conflict,
+        "candidate_profile": _build_student_profile(candidate_student) if candidate_student else None,
+        "owner_profile": _build_student_profile(owner_student) if owner_student else None,
+    }
+
+
+@app.post("/matricules/conflicts/{conflict_id}/choose-matricule")
+async def resolve_matricule_conflict_choose(conflict_id: str, payload: dict = Body(...)) -> dict:
+    if not _db_writes_enabled():
+        raise HTTPException(
+            status_code=403,
+            detail="Database writes are disabled for testing. Set ALLOW_DB_WRITES=true to enable this endpoint.",
+        )
+
+    conflict = get_matricule_conflict_by_id(conflict_id)
+    if not conflict:
+        raise HTTPException(status_code=404, detail="Matricule conflict not found")
+    if str(conflict.get("status") or "").lower() != "open":
+        raise HTTPException(status_code=409, detail="Matricule conflict is already resolved")
+
+    target_student_id = int(payload.get("target_student_id") or 0)
+    selected_matricule = str(payload.get("selected_matricule") or "").strip()
+    if not target_student_id:
+        raise HTTPException(status_code=400, detail="target_student_id is required")
+    if not selected_matricule:
+        raise HTTPException(status_code=400, detail="selected_matricule is required")
+
+    with get_session() as db:
+        result = choose_student_matricule(
+            db,
+            student_id=target_student_id,
+            selected_matricule=selected_matricule,
+        )
+
+    resolved = resolve_matricule_conflict_case(
+        conflict_id,
+        resolution={
+            "type": "choose_matricule",
+            "target_student_id": target_student_id,
+            "selected_matricule": selected_matricule,
+            "result": result,
+        },
+    )
+
+    return {
+        "status": "ok",
+        "result": result,
+        "resolved_conflict": resolved,
+    }
+
+
+@app.post("/matricules/conflicts/{conflict_id}/merge")
+async def resolve_matricule_conflict_merge(conflict_id: str, payload: dict = Body(...)) -> dict:
+    if not _db_writes_enabled():
+        raise HTTPException(
+            status_code=403,
+            detail="Database writes are disabled for testing. Set ALLOW_DB_WRITES=true to enable this endpoint.",
+        )
+
+    conflict = get_matricule_conflict_by_id(conflict_id)
+    if not conflict:
+        raise HTTPException(status_code=404, detail="Matricule conflict not found")
+    if str(conflict.get("status") or "").lower() != "open":
+        raise HTTPException(status_code=409, detail="Matricule conflict is already resolved")
+
+    default_source_id = int(conflict.get("candidate_student_id") or 0)
+    default_target_id = int(conflict.get("owner_student_id") or 0)
+
+    source_student_id = int(payload.get("source_student_id") or default_source_id)
+    target_student_id = int(payload.get("target_student_id") or default_target_id)
+    selected_matricule = str(payload.get("selected_matricule") or "").strip() or None
+
+    if not source_student_id or not target_student_id:
+        raise HTTPException(status_code=400, detail="source_student_id and target_student_id are required")
+    if source_student_id == target_student_id:
+        raise HTTPException(status_code=400, detail="source_student_id and target_student_id must be different")
+
+    with get_session() as db:
+        merge_result = merge_students(
+            db,
+            source_student_id=source_student_id,
+            target_student_id=target_student_id,
+        )
+
+        choose_result = None
+        if selected_matricule:
+            choose_result = choose_student_matricule(
+                db,
+                student_id=target_student_id,
+                selected_matricule=selected_matricule,
+            )
+
+    resolved = resolve_matricule_conflict_case(
+        conflict_id,
+        resolution={
+            "type": "merge",
+            "source_student_id": source_student_id,
+            "target_student_id": target_student_id,
+            "selected_matricule": selected_matricule,
+            "merge_result": merge_result,
+            "choose_result": choose_result,
+        },
+    )
+
+    return {
+        "status": "ok",
+        "merge_result": merge_result,
+        "choose_result": choose_result,
+        "resolved_conflict": resolved,
     }
 
 
