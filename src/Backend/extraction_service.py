@@ -23,11 +23,18 @@ ENV_FILE = PROJECT_ROOT / "env.env"
 load_dotenv(ENV_FILE)
 
 
-DEFAULT_MODEL = "models/gemini-2.5-flash"
+# ── Model & extraction defaults ──────────────────────────────────────────────
+DEFAULT_MODEL = "gemini-3-flash-preview"
 DEFAULT_DPI = 200
 DEFAULT_MAX_RETRIES_PER_PAGE = 4
 DEFAULT_KEY_COOLDOWN_SECONDS = 20
+
+# ── Security: permission-denied report lives OUTSIDE the /tmp static route ───
+# The FastAPI app mounts PROJECT_ROOT/tmp as /tmp (public).
+# Writing sensitive reports there would make them fetchable via HTTP.
+# _LOGS_DIR is never mounted, so its contents are never served.
 PERMISSION_DENIED_KEYS_FILENAME = "permission_denied_keys.json"
+_LOGS_DIR = PROJECT_ROOT / "logs"
 
 logger = logging.getLogger(__name__)
 
@@ -366,7 +373,7 @@ class ApiKeyPool:
     def __init__(self, api_keys: list[str], cooldown_seconds: int = DEFAULT_KEY_COOLDOWN_SECONDS):
         cleaned = [k.strip() for k in api_keys if k and k.strip()]
         if not cleaned:
-            raise ValueError("No API keys provided. Set GEMINI_API_KEY or GEMINI_API_KEYS")
+            raise ValueError("No API keys provided. Set PREMIUM_KEY in env.env")
         self._states = [_ApiKeyState(key=k, client=genai.Client(api_key=k)) for k in cleaned]
         self._cooldown_seconds = cooldown_seconds
         self._cursor = 0
@@ -374,11 +381,22 @@ class ApiKeyPool:
 
     @classmethod
     def from_environment(cls, cooldown_seconds: int = DEFAULT_KEY_COOLDOWN_SECONDS) -> "ApiKeyPool":
-        many_keys = os.getenv("GEMINI_API_KEYS", "").strip()
-        if many_keys:
-            return cls(many_keys.split(","), cooldown_seconds=cooldown_seconds)
-        one_key = os.getenv("GEMINI_API_KEY", "").strip()
-        return cls([one_key], cooldown_seconds=cooldown_seconds)
+        """Load the single premium API key from PREMIUM_KEY in env.env.
+
+        The key is read once at call time and never stored anywhere except
+        inside genai.Client objects held in memory.  It is never logged,
+        never included in API responses, and never written to any file
+        (only the last-4-character suffix is written to the permission-denied
+        report, which lives in PROJECT_ROOT/logs/ — outside the /tmp static
+        route).
+        """
+        key = os.getenv("PREMIUM_KEY", "").strip()
+        if not key:
+            raise ValueError(
+                "PREMIUM_KEY is not set or empty in env.env. "
+                "Add the line:  PREMIUM_KEY=your_key_here"
+            )
+        return cls([key], cooldown_seconds=cooldown_seconds)
 
     def acquire(self) -> _ApiKeyState:
         now = time.time()
@@ -415,18 +433,15 @@ class ApiKeyPool:
     def mark_permission_denied(self, state: _ApiKeyState, reason: str) -> None:
         state.disabled = True
         state.cooldown_until = float("inf")
-        self._permission_denied[state.key] = reason
+        # Store only the last-4-char suffix — never the full key
+        suffix = state.key[-4:] if len(state.key) >= 4 else "***"
+        self._permission_denied[suffix] = reason
 
     def permission_denied_report(self) -> list[dict[str, str]]:
+        """Returns only the last-4-char suffix of each disabled key, never the full value."""
         rows: list[dict[str, str]] = []
-        for key, reason in self._permission_denied.items():
-            rows.append(
-                {
-                    "key": key,
-                    "api_key_suffix": key[-4:] if len(key) >= 4 else "***",
-                    "reason": reason,
-                }
-            )
+        for suffix, reason in self._permission_denied.items():
+            rows.append({"api_key_suffix": suffix, "reason": reason})
         return rows
 
     def active_key_count(self) -> int:
@@ -531,14 +546,26 @@ def _is_permission_denied_error(exc: Exception) -> bool:
 
 
 def _write_permission_denied_keys_report(run_dir: Path, key_pool: ApiKeyPool) -> str | None:
+    """Write permission-denied key suffixes to PROJECT_ROOT/logs/ — NOT to tmp/.
+
+    The /tmp directory is mounted as a public static route by FastAPI, so any
+    file written there is potentially fetchable over HTTP.  This report only
+    contains 4-char key suffixes (never full keys), but we still keep it out
+    of the public tree as a defence-in-depth measure.
+    """
     rows = key_pool.permission_denied_report()
     if not rows:
         return None
 
-    path = run_dir / PERMISSION_DENIED_KEYS_FILENAME
+    # Use _LOGS_DIR (PROJECT_ROOT/logs/) instead of the extraction run_dir
+    log_subdir = _LOGS_DIR / run_dir.name
+    log_subdir.mkdir(parents=True, exist_ok=True)
+    path = log_subdir / PERMISSION_DENIED_KEYS_FILENAME
+
     payload = {
         "generated_at": datetime.now().isoformat(timespec="seconds"),
         "count": len(rows),
+        # Rows contain only api_key_suffix (last 4 chars), never the full key
         "keys": rows,
     }
     path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -589,6 +616,7 @@ def _extract_one_page(
                 parsed = _postprocess(_clean_json(response.text))
                 if _validate(parsed):
                     key_pool.mark_success(state)
+                    # Only the last-4-char suffix is returned — never the full key
                     return {
                         "status": "ok",
                         "attempt": attempt,
@@ -607,7 +635,7 @@ def _extract_one_page(
                 if _is_permission_denied_error(exc):
                     key_pool.mark_permission_denied(state, reason=last_error)
                     logger.warning(
-                        "API key ending with %s disabled due to permission error",
+                        "API key ending …%s disabled due to permission error",
                         state.key[-4:] if len(state.key) >= 4 else "***",
                     )
                     continue
