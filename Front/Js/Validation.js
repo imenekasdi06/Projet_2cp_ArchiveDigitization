@@ -24,6 +24,9 @@
   var addModuleBtn = document.getElementById('addModuleBtn');
   var addMatiereBtn = document.getElementById('addMatiereBtn');
   var previewCard = document.querySelector('.pdf-placeholder');
+  var previewModal = document.getElementById('previewModal');
+  var previewModalImage = document.getElementById('previewModalImage');
+  var previewModalClose = document.getElementById('previewModalClose');
   var warningBox = document.querySelector('.warning-box');
   var pageExtractionInfo = document.getElementById('pageExtractionInfo');
   var zoomValueEl = document.getElementById('zoomValue');
@@ -42,6 +45,10 @@
   var previewDragging = false;
   var previewDragStartX = 0;
   var previewDragStartY = 0;
+  var previewSuppressClick = false;
+  var previewRotationByPageKey = {};
+  var previewImageUrl = null;
+  var previewModalOpen = false;
   var currentPageType = 'unknown';
   var moduleValidationHighlightCount = 0;
   var moduleValidationIssuesByPageKey = {};
@@ -640,7 +647,56 @@
         previewCard.style.backgroundPosition = 'center';
         previewCard.style.cursor = 'default';
       }
+      previewCard.style.transform = 'rotate(' + getCurrentPreviewRotation() + 'deg)';
     }
+
+    if (previewModalImage && previewModalOpen) {
+      previewModalImage.style.transform = 'rotate(' + getCurrentPreviewRotation() + 'deg)';
+    }
+  }
+
+  function getCurrentPreviewKey() {
+    var record = getSelectedRecord();
+    var page = getCurrentPage();
+    if (!record || !page) {
+      return null;
+    }
+    var recordId = String(record.id || record.file_name || 'record');
+    var pageNum = String(Number(page.page_number || (currentPageIndex + 1)));
+    return recordId + '::' + pageNum;
+  }
+
+  function getCurrentPreviewRotation() {
+    var key = getCurrentPreviewKey();
+    if (!key) {
+      return 0;
+    }
+    return Number(previewRotationByPageKey[key] || 0);
+  }
+
+  function rotatePreview(delta) {
+    var key = getCurrentPreviewKey();
+    if (!key || !previewHasImage) {
+      return;
+    }
+    var current = Number(previewRotationByPageKey[key] || 0);
+    var next = current + Number(delta || 0);
+    if (!Number.isFinite(next)) {
+      next = current;
+    }
+    while (next >= 360) next -= 360;
+    while (next < 0) next += 360;
+    previewRotationByPageKey[key] = next;
+    updatePreviewZoomDisplay();
+  }
+
+  function resetPreviewRotation() {
+    var key = getCurrentPreviewKey();
+    if (!key) {
+      return;
+    }
+    previewRotationByPageKey[key] = 0;
+    updatePreviewZoomDisplay();
   }
 
   function adjustPreviewZoom(delta) {
@@ -675,6 +731,7 @@
 
     if (previewCard) {
       var imageUrl = page ? toTmpUrl(page.image_path) : null;
+      previewImageUrl = imageUrl;
       previewHasImage = Boolean(imageUrl);
       previewCard.style.backgroundPosition = 'center';
       previewCard.style.backgroundRepeat = 'no-repeat';
@@ -685,7 +742,41 @@
         previewOffsetY = 0;
       }
       updatePreviewZoomDisplay();
+      syncPreviewModalImage();
     }
+  }
+
+  function syncPreviewModalImage() {
+    if (!previewModalImage) {
+      return;
+    }
+    if (!previewImageUrl) {
+      previewModalImage.removeAttribute('src');
+      return;
+    }
+    previewModalImage.src = previewImageUrl;
+    previewModalImage.style.transform = 'rotate(' + getCurrentPreviewRotation() + 'deg)';
+  }
+
+  function openPreviewModal() {
+    if (!previewModal || !previewHasImage) {
+      return;
+    }
+    syncPreviewModalImage();
+    previewModal.classList.add('open');
+    previewModal.setAttribute('aria-hidden', 'false');
+    document.body.classList.add('validation-modal-open');
+    previewModalOpen = true;
+  }
+
+  function closePreviewModal() {
+    if (!previewModal) {
+      return;
+    }
+    previewModal.classList.remove('open');
+    previewModal.setAttribute('aria-hidden', 'true');
+    document.body.classList.remove('validation-modal-open');
+    previewModalOpen = false;
   }
 
   function panPreview(deltaX, deltaY) {
@@ -1133,6 +1224,7 @@
     applyEditMode(true);
     syncTableActionsWidth();
     refreshModuleValidationState();
+    requestAutosave('add-matiere', false);
   }
 
   function addModuleColumn() {
@@ -1181,6 +1273,8 @@
     applyEditMode(true);
     syncTableActionsWidth();
     refreshModuleValidationState();
+    recomputeStudentAveragesInTable();
+    requestAutosave('add-module', false);
   }
 
   function getTableColumnCount(moduleCount) {
@@ -1212,6 +1306,55 @@
     }
     var total = values.reduce(function (acc, value) { return acc + value; }, 0);
     return total / values.length;
+  }
+
+  function recomputeStudentAveragesInTable() {
+    if (!tableBody || currentPageType === 'table_de_matieres') {
+      return;
+    }
+
+    var studentRows = tableBody.querySelectorAll('tr[data-student-index][data-sem="S1"]');
+    studentRows.forEach(function (rowS1) {
+      var studentIndex = String(rowS1.dataset.studentIndex || '');
+      var rowS2 = tableBody.querySelector('tr[data-student-index="' + studentIndex + '"][data-sem="S2"]');
+      if (!rowS2) {
+        return;
+      }
+
+      var modules = [];
+      rowS1.querySelectorAll('td[data-field^="module_"][data-field$="_s1"]').forEach(function (cellS1) {
+        var field = String(cellS1.dataset.field || '');
+        var match = field.match(/^module_(\d+)_s1$/);
+        if (!match) {
+          return;
+        }
+        var idx = Number(match[1]);
+        var s2Cell = rowS2.querySelector('td[data-field="module_' + idx + '_s2"]');
+        modules.push({
+          s1: toAcademicNumberOrNull(cellS1.textContent.trim()),
+          s2: s2Cell ? toAcademicNumberOrNull(s2Cell.textContent.trim()) : null,
+        });
+      });
+
+      var avgS1 = computeAverageFromModules(modules, 's1');
+      var avgS2 = computeAverageFromModules(modules, 's2');
+      var annual = null;
+      if (avgS1 != null && avgS2 != null) {
+        annual = (avgS1 + avgS2) / 2;
+      } else if (avgS1 != null) {
+        annual = avgS1;
+      } else if (avgS2 != null) {
+        annual = avgS2;
+      }
+
+      var avgS1Cell = rowS1.querySelector('td[data-field="avg_s1"]');
+      var avgS2Cell = rowS2.querySelector('td[data-field="avg_s2"]');
+      var annualCell = rowS1.querySelector('td[data-field="annual_avg"]');
+
+      if (avgS1Cell) avgS1Cell.textContent = formatAcademicValue(avgS1, 2);
+      if (avgS2Cell) avgS2Cell.textContent = formatAcademicValue(avgS2, 2);
+      if (annualCell) annualCell.textContent = formatAcademicValue(annual, 2);
+    });
   }
 
   function formatAcademicValue(value, decimals) {
@@ -1657,6 +1800,7 @@
     }
     renderStudentsTable();
     refreshModuleValidationState();
+    recomputeStudentAveragesInTable();
     syncTableActionsWidth();
     if (editMode) {
       applyEditMode(true);
@@ -1853,14 +1997,26 @@
           noteS2: entry.S2 != null ? entry.S2 : null,
         };
       });
+      var modulesForS1 = modules.map(function (module) { return { s1: module.noteS1 }; });
+      var modulesForS2 = modules.map(function (module) { return { s2: module.noteS2 }; });
+      var computedAvgS1 = computeAverageFromModules(modulesForS1, 's1');
+      var computedAvgS2 = computeAverageFromModules(modulesForS2, 's2');
+      var computedAnnual = null;
+      if (computedAvgS1 != null && computedAvgS2 != null) {
+        computedAnnual = (computedAvgS1 + computedAvgS2) / 2;
+      } else if (computedAvgS1 != null) {
+        computedAnnual = computedAvgS1;
+      } else if (computedAvgS2 != null) {
+        computedAnnual = computedAvgS2;
+      }
       return {
         nom: student.nom,
         prenom: student.prenom,
         matricule: student.matricule,
         is_first_year: false,
-        avg_s1: student.avg_s1,
-        avg_s2: student.avg_s2,
-        annual_avg: student.annual_avg,
+        avg_s1: computedAvgS1,
+        avg_s2: computedAvgS2,
+        annual_avg: computedAnnual,
         rank_s1: student.rank_s1,
         rank_s2: student.rank_s2,
         annual_rank: student.annual_rank,
@@ -2613,6 +2769,7 @@
     window.addEventListener('resize', syncTableActionsWidth);
 
     function onValidationEditableInput() {
+      recomputeStudentAveragesInTable();
       refreshModuleValidationState();
       requestAutosave('field-input', false);
     }
@@ -2685,9 +2842,18 @@
           return;
         }
         previewDragging = true;
+        previewSuppressClick = false;
         previewDragStartX = evt.clientX;
         previewDragStartY = evt.clientY;
         updatePreviewZoomDisplay();
+      });
+
+      previewCard.addEventListener('click', function () {
+        if (previewSuppressClick) {
+          previewSuppressClick = false;
+          return;
+        }
+        openPreviewModal();
       });
 
       document.addEventListener('mousemove', function (evt) {
@@ -2696,6 +2862,9 @@
         }
         var dx = evt.clientX - previewDragStartX;
         var dy = evt.clientY - previewDragStartY;
+        if (Math.abs(dx) > 1 || Math.abs(dy) > 1) {
+          previewSuppressClick = true;
+        }
         previewDragStartX = evt.clientX;
         previewDragStartY = evt.clientY;
         panPreview(dx, dy);
@@ -2709,6 +2878,26 @@
         updatePreviewZoomDisplay();
       });
     }
+
+    if (previewModal) {
+      previewModal.addEventListener('click', function (evt) {
+        if (evt.target === previewModal) {
+          closePreviewModal();
+        }
+      });
+    }
+
+    if (previewModalClose) {
+      previewModalClose.addEventListener('click', function () {
+        closePreviewModal();
+      });
+    }
+
+    document.addEventListener('keydown', function (evt) {
+      if (evt.key === 'Escape' && previewModalOpen) {
+        closePreviewModal();
+      }
+    });
     setDate();
     setupSidebar();
     setupActions();
@@ -2723,6 +2912,8 @@
   window.setActive = setActive;
   window.adjustPreviewZoom = adjustPreviewZoom;
   window.resetPreviewZoom = resetPreviewZoom;
+  window.rotatePreview = rotatePreview;
+  window.resetPreviewRotation = resetPreviewRotation;
 
   init();
 })();
