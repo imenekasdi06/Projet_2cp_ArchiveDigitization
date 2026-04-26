@@ -22,6 +22,7 @@
   var editBanner = document.getElementById('editBanner');
   var tableActions = document.getElementById('tableActions');
   var addModuleBtn = document.getElementById('addModuleBtn');
+  var removeModuleBtn = document.getElementById('removeModuleBtn');
   var addMatiereBtn = document.getElementById('addMatiereBtn');
   var previewCard = document.querySelector('.pdf-placeholder');
   var previewModal = document.getElementById('previewModal');
@@ -912,25 +913,52 @@
     if (type === 'single_student') {
       var student = result.student || {};
       var split = splitName(student.name);
+      var avgS1Value = pickFirstNonEmpty([student.avg_s1, student.semestre1_moyenne, result.semestre1_moyenne]);
+      var avgS2Value = pickFirstNonEmpty([student.avg_s2, student.semestre2_moyenne, result.semestre2_moyenne]);
+      var annualAvgValue = pickFirstNonEmpty([student.annual_avg, student.general_moyenne, result.general_moyenne]);
+      var rankS1Value = pickFirstNonEmpty([student.rank_s1, student.semestre1_rang, result.semestre1_rang]);
+      var rankS2Value = pickFirstNonEmpty([student.rank_s2, student.semestre2_rang, result.semestre2_rang]);
+      var annualRankValue = pickFirstNonEmpty([student.annual_rank, student.general_rang, result.general_rang]);
+      var avgS1Source = toFiniteNumberOrNull(avgS1Value) != null ? 'extracted' : 'missing';
+      var avgS2Source = toFiniteNumberOrNull(avgS2Value) != null ? 'extracted' : 'missing';
+      var annualAvgSource = toFiniteNumberOrNull(annualAvgValue) != null ? 'extracted' : 'missing';
+      var rankS1Source = toFiniteNumberOrNull(rankS1Value) != null ? 'extracted' : 'missing';
+      var rankS2Source = toFiniteNumberOrNull(rankS2Value) != null ? 'extracted' : 'missing';
+      var annualRankSource = toFiniteNumberOrNull(annualRankValue) != null ? 'extracted' : 'missing';
       return [{
         nom: split.nom,
         prenom: split.prenom,
         matricule: student.matricule || null,
         modules: Array.isArray(result.modules) ? result.modules : [],
         decision: pickFirstNonEmpty([
+          student.final_decision,
           student.decisionFinaleDuConseil,
+          student.decision_june,
           student.decisionDeJuin,
+          student.decision,
           (result.summary && result.summary.observation),
         ]),
-        avg_s1: toFiniteNumberOrNull(pickFirstNonEmpty([student.semestre1_moyenne, result.semestre1_moyenne])),
-        avg_s2: toFiniteNumberOrNull(pickFirstNonEmpty([student.semestre2_moyenne, result.semestre2_moyenne])),
-        annual_avg: toFiniteNumberOrNull(pickFirstNonEmpty([student.general_moyenne, result.general_moyenne])),
-        rank_s1: toFiniteNumberOrNull(pickFirstNonEmpty([student.semestre1_rang, result.semestre1_rang])),
-        rank_s2: toFiniteNumberOrNull(pickFirstNonEmpty([student.semestre2_rang, result.semestre2_rang])),
-        annual_rank: toFiniteNumberOrNull(pickFirstNonEmpty([student.general_rang, result.general_rang])),
-        decision_june: pickFirstNonEmpty([student.decisionDeJuin, (result.summary && result.summary.observation)]),
-        final_decision: pickFirstNonEmpty([student.decisionFinaleDuConseil, (result.summary && result.summary.observation)]),
-        stage: pickFirstNonEmpty([student.noteDeStage, student.stage, student.stageEligible, student.stage_eligible]),
+        avg_s1: toFiniteNumberOrNull(avgS1Value),
+        avg_s2: toFiniteNumberOrNull(avgS2Value),
+        annual_avg: toFiniteNumberOrNull(annualAvgValue),
+        rank_s1: toFiniteNumberOrNull(rankS1Value),
+        rank_s2: toFiniteNumberOrNull(rankS2Value),
+        annual_rank: toFiniteNumberOrNull(annualRankValue),
+        avg_s1_source: avgS1Source,
+        avg_s2_source: avgS2Source,
+        annual_avg_source: annualAvgSource,
+        rank_s1_source: rankS1Source,
+        rank_s2_source: rankS2Source,
+        annual_rank_source: annualRankSource,
+        avg_s1_explicit_empty: student.avg_s1_explicit_empty === true || result.avg_s1_explicit_empty === true,
+        avg_s2_explicit_empty: student.avg_s2_explicit_empty === true || result.avg_s2_explicit_empty === true,
+        annual_avg_explicit_empty: student.annual_avg_explicit_empty === true || result.annual_avg_explicit_empty === true,
+        rank_s1_explicit_empty: student.rank_s1_explicit_empty === true || result.rank_s1_explicit_empty === true,
+        rank_s2_explicit_empty: student.rank_s2_explicit_empty === true || result.rank_s2_explicit_empty === true,
+        annual_rank_explicit_empty: student.annual_rank_explicit_empty === true || result.annual_rank_explicit_empty === true,
+        decision_june: pickFirstNonEmpty([student.decision_june, student.decisionDeJuin, student.decision, (result.summary && result.summary.observation)]),
+        final_decision: pickFirstNonEmpty([student.final_decision, student.decisionFinaleDuConseil, student.decision, (result.summary && result.summary.observation)]),
+        stage: pickFirstNonEmpty([student.stage, student.noteDeStage, student.stageEligible, student.stage_eligible]),
         diploma: pickFirstNonEmpty([student.diploma, student.diplome]),
       }];
     }
@@ -939,21 +967,45 @@
       return (Array.isArray(result.students) ? result.students : []).map(function (student) {
         var moyenne = student.moyenne || {};
         var rang = student.rang || {};
+        var avgS1Value = pickFirstNonEmpty([student.avg_s1, moyenne.S1, moyenne.s1, moyenne.semestre1, student.semestre1_moyenne]);
+        var avgS2Value = pickFirstNonEmpty([student.avg_s2, moyenne.S2, moyenne.s2, moyenne.semestre2, student.semestre2_moyenne]);
+        var annualAvgValue = pickFirstNonEmpty([student.annual_avg, moyenne.annuel, moyenne.general, student.general_moyenne]);
+        var rankS1Value = pickFirstNonEmpty([student.rank_s1, rang.S1, rang.s1, rang.semestre1, student.semestre1_rang]);
+        var rankS2Value = pickFirstNonEmpty([student.rank_s2, rang.S2, rang.s2, rang.semestre2, student.semestre2_rang]);
+        var annualRankValue = pickFirstNonEmpty([student.annual_rank, rang.annuel, rang.general, student.general_rang]);
+        var avgS1Source = toFiniteNumberOrNull(avgS1Value) != null ? 'extracted' : 'missing';
+        var avgS2Source = toFiniteNumberOrNull(avgS2Value) != null ? 'extracted' : 'missing';
+        var annualAvgSource = toFiniteNumberOrNull(annualAvgValue) != null ? 'extracted' : 'missing';
+        var rankS1Source = toFiniteNumberOrNull(rankS1Value) != null ? 'extracted' : 'missing';
+        var rankS2Source = toFiniteNumberOrNull(rankS2Value) != null ? 'extracted' : 'missing';
+        var annualRankSource = toFiniteNumberOrNull(annualRankValue) != null ? 'extracted' : 'missing';
         return {
           nom: student.nom || '',
           prenom: student.prenom || '',
           matricule: student.matricule || null,
           modules: Array.isArray(student.modules) ? student.modules : [],
-          decision: pickFirstNonEmpty([student.decisionFinaleDuConseil, student.decisionDeJuin, student.decision]),
-          avg_s1: toFiniteNumberOrNull(pickFirstNonEmpty([moyenne.S1, moyenne.s1, moyenne.semestre1, student.semestre1_moyenne])),
-          avg_s2: toFiniteNumberOrNull(pickFirstNonEmpty([moyenne.S2, moyenne.s2, moyenne.semestre2, student.semestre2_moyenne])),
-          annual_avg: toFiniteNumberOrNull(pickFirstNonEmpty([moyenne.annuel, moyenne.general, student.general_moyenne])),
-          rank_s1: toFiniteNumberOrNull(pickFirstNonEmpty([rang.S1, rang.s1, rang.semestre1, student.semestre1_rang])),
-          rank_s2: toFiniteNumberOrNull(pickFirstNonEmpty([rang.S2, rang.s2, rang.semestre2, student.semestre2_rang])),
-          annual_rank: toFiniteNumberOrNull(pickFirstNonEmpty([rang.annuel, rang.general, student.general_rang])),
-          decision_june: pickFirstNonEmpty([student.decisionDeJuin, student.decision]),
-          final_decision: pickFirstNonEmpty([student.decisionFinaleDuConseil, student.decision]),
-          stage: pickFirstNonEmpty([student.noteDeStage, student.stage, student.stageEligible, student.stage_eligible]),
+          decision: pickFirstNonEmpty([student.final_decision, student.decisionFinaleDuConseil, student.decision_june, student.decisionDeJuin, student.decision]),
+          avg_s1: toFiniteNumberOrNull(avgS1Value),
+          avg_s2: toFiniteNumberOrNull(avgS2Value),
+          annual_avg: toFiniteNumberOrNull(annualAvgValue),
+          rank_s1: toFiniteNumberOrNull(rankS1Value),
+          rank_s2: toFiniteNumberOrNull(rankS2Value),
+          annual_rank: toFiniteNumberOrNull(annualRankValue),
+          avg_s1_source: avgS1Source,
+          avg_s2_source: avgS2Source,
+          annual_avg_source: annualAvgSource,
+          rank_s1_source: rankS1Source,
+          rank_s2_source: rankS2Source,
+          annual_rank_source: annualRankSource,
+          avg_s1_explicit_empty: student.avg_s1_explicit_empty === true || result.avg_s1_explicit_empty === true,
+          avg_s2_explicit_empty: student.avg_s2_explicit_empty === true || result.avg_s2_explicit_empty === true,
+          annual_avg_explicit_empty: student.annual_avg_explicit_empty === true || result.annual_avg_explicit_empty === true,
+          rank_s1_explicit_empty: student.rank_s1_explicit_empty === true || result.rank_s1_explicit_empty === true,
+          rank_s2_explicit_empty: student.rank_s2_explicit_empty === true || result.rank_s2_explicit_empty === true,
+          annual_rank_explicit_empty: student.annual_rank_explicit_empty === true || result.annual_rank_explicit_empty === true,
+          decision_june: pickFirstNonEmpty([student.decision_june, student.decisionDeJuin, student.decision]),
+          final_decision: pickFirstNonEmpty([student.final_decision, student.decisionFinaleDuConseil, student.decision]),
+          stage: pickFirstNonEmpty([student.stage, student.noteDeStage, student.stageEligible, student.stage_eligible]),
           diploma: pickFirstNonEmpty([student.diploma, student.diplome]),
         };
       });
@@ -1129,12 +1181,16 @@
   }
 
   function updateEditControlsForPage(pageType) {
-    if (!addModuleBtn || !addMatiereBtn) {
-      return;
-    }
     var isMatieres = pageType === 'table_de_matieres';
-    addModuleBtn.style.display = editMode && !isMatieres ? 'inline-flex' : 'none';
-    addMatiereBtn.style.display = editMode && isMatieres ? 'inline-flex' : 'none';
+    if (addModuleBtn) {
+      addModuleBtn.style.display = editMode && !isMatieres ? 'inline-flex' : 'none';
+    }
+    if (removeModuleBtn) {
+      removeModuleBtn.style.display = editMode && !isMatieres ? 'inline-flex' : 'none';
+    }
+    if (addMatiereBtn) {
+      addMatiereBtn.style.display = editMode && isMatieres ? 'inline-flex' : 'none';
+    }
     if (tableActions) {
       tableActions.classList.toggle('visible', editMode);
     }
@@ -1353,8 +1409,57 @@
     applyEditMode(true);
     syncTableActionsWidth();
     refreshModuleValidationState();
-    recomputeStudentAveragesInTable();
     requestAutosave('add-module', false);
+  }
+
+  function removeModuleColumn() {
+    if (!editMode) {
+      return;
+    }
+    var page = getCurrentPage();
+    if (!page || !page.result || String(page.result.type || '') === 'table_de_matieres') {
+      return;
+    }
+
+    var moduleDefs = collectModuleDefinitionsFromHeader();
+    if (!moduleDefs.length) {
+      return;
+    }
+
+    var removeIndex = moduleDefs.length - 1;
+    moduleDefs.pop();
+    page.result.modules = toResultModules(moduleDefs);
+
+    var topRow = tableHead.querySelector('tr');
+    var subRow = tableHead.querySelector('tr:nth-child(2)');
+    if (!topRow || !subRow) {
+      renderSelectedPage();
+      return;
+    }
+
+    if (topRow.children.length > 2 + removeIndex) {
+      topRow.removeChild(topRow.children[2 + removeIndex]);
+    }
+    if (subRow.children.length > 4 + removeIndex) {
+      subRow.removeChild(subRow.children[4 + removeIndex]);
+    }
+
+    tableBody.querySelectorAll('tr[data-student-index]').forEach(function (row) {
+      var sem = String(row.dataset.sem || '').toLowerCase();
+      if (!sem) {
+        return;
+      }
+      var field = 'module_' + removeIndex + '_' + sem;
+      var cell = row.querySelector('td[data-field="' + field + '"]');
+      if (cell && cell.parentNode === row) {
+        row.removeChild(cell);
+      }
+    });
+
+    applyEditMode(true);
+    syncTableActionsWidth();
+    refreshModuleValidationState();
+    requestAutosave('remove-module', false);
   }
 
   function getTableColumnCount(moduleCount) {
@@ -1375,67 +1480,9 @@
         s2: module.noteS2 != null ? module.noteS2 : module.note_s2,
         s1ExplicitEmpty: module.noteS1ExplicitEmpty === true || module.note_s1_explicit_empty === true,
         s2ExplicitEmpty: module.noteS2ExplicitEmpty === true || module.note_s2_explicit_empty === true,
+        s1Source: module.noteS1Source || module.note_s1_source || null,
+        s2Source: module.noteS2Source || module.note_s2_source || null,
       };
-    });
-  }
-
-  function computeAverageFromModules(modules, semKey) {
-    var values = (Array.isArray(modules) ? modules : [])
-      .map(function (module) { return toFiniteNumberOrNull(module[semKey]); })
-      .filter(function (num) { return num != null; });
-    if (!values.length) {
-      return null;
-    }
-    var total = values.reduce(function (acc, value) { return acc + value; }, 0);
-    return total / values.length;
-  }
-
-  function recomputeStudentAveragesInTable() {
-    if (!tableBody || currentPageType === 'table_de_matieres') {
-      return;
-    }
-
-    var studentRows = tableBody.querySelectorAll('tr[data-student-index][data-sem="S1"]');
-    studentRows.forEach(function (rowS1) {
-      var studentIndex = String(rowS1.dataset.studentIndex || '');
-      var rowS2 = tableBody.querySelector('tr[data-student-index="' + studentIndex + '"][data-sem="S2"]');
-      if (!rowS2) {
-        return;
-      }
-
-      var modules = [];
-      rowS1.querySelectorAll('td[data-field^="module_"][data-field$="_s1"]').forEach(function (cellS1) {
-        var field = String(cellS1.dataset.field || '');
-        var match = field.match(/^module_(\d+)_s1$/);
-        if (!match) {
-          return;
-        }
-        var idx = Number(match[1]);
-        var s2Cell = rowS2.querySelector('td[data-field="module_' + idx + '_s2"]');
-        modules.push({
-          s1: toAcademicNumberOrNull(cellS1.textContent.trim()),
-          s2: s2Cell ? toAcademicNumberOrNull(s2Cell.textContent.trim()) : null,
-        });
-      });
-
-      var avgS1 = computeAverageFromModules(modules, 's1');
-      var avgS2 = computeAverageFromModules(modules, 's2');
-      var annual = null;
-      if (avgS1 != null && avgS2 != null) {
-        annual = (avgS1 + avgS2) / 2;
-      } else if (avgS1 != null) {
-        annual = avgS1;
-      } else if (avgS2 != null) {
-        annual = avgS2;
-      }
-
-      var avgS1Cell = rowS1.querySelector('td[data-field="avg_s1"]');
-      var avgS2Cell = rowS2.querySelector('td[data-field="avg_s2"]');
-      var annualCell = rowS1.querySelector('td[data-field="annual_avg"]');
-
-      if (avgS1Cell) avgS1Cell.textContent = formatAcademicValue(avgS1, 2);
-      if (avgS2Cell) avgS2Cell.textContent = formatAcademicValue(avgS2, 2);
-      if (annualCell) annualCell.textContent = formatAcademicValue(annual, 2);
     });
   }
 
@@ -1450,6 +1497,33 @@
     return String(num);
   }
 
+  function formatOptionalAcademicValue(value, explicitEmpty, decimals) {
+    var text = String(value == null ? '' : value).trim();
+    if (explicitEmpty === true && !text) {
+      return '/';
+    }
+    return formatAcademicValue(value, decimals);
+  }
+
+  function formatOptionalRawValue(value, explicitEmpty) {
+    var text = String(value == null ? '' : value).trim();
+    if (explicitEmpty === true && !text) {
+      return '/';
+    }
+    return value == null ? '' : String(value);
+  }
+
+  function computeAverageFromModules(modules, semKey) {
+    var values = (Array.isArray(modules) ? modules : [])
+      .map(function (module) { return toFiniteNumberOrNull(module[semKey]); })
+      .filter(function (num) { return num != null; });
+    if (!values.length) {
+      return null;
+    }
+    var total = values.reduce(function (acc, value) { return acc + value; }, 0);
+    return total / values.length;
+  }
+
   function getStudentAcademicData(student, modules) {
     var avgS1 = toFiniteNumberOrNull(student.avg_s1);
     var avgS2 = toFiniteNumberOrNull(student.avg_s2);
@@ -1457,20 +1531,18 @@
     var rankS1 = toFiniteNumberOrNull(student.rank_s1);
     var rankS2 = toFiniteNumberOrNull(student.rank_s2);
     var annualRank = toFiniteNumberOrNull(student.annual_rank);
-
-    if (avgS1 == null) {
-      avgS1 = computeAverageFromModules(modules, 's1');
-    }
-    if (avgS2 == null) {
-      avgS2 = computeAverageFromModules(modules, 's2');
-    }
-    if (annualAvg == null && (avgS1 != null || avgS2 != null)) {
-      if (avgS1 != null && avgS2 != null) {
-        annualAvg = (avgS1 + avgS2) / 2;
-      } else {
-        annualAvg = avgS1 != null ? avgS1 : avgS2;
-      }
-    }
+    var avgS1Source = String(student.avg_s1_source || '').toLowerCase();
+    var avgS2Source = String(student.avg_s2_source || '').toLowerCase();
+    var annualAvgSource = String(student.annual_avg_source || '').toLowerCase();
+    var rankS1Source = String(student.rank_s1_source || '').toLowerCase();
+    var rankS2Source = String(student.rank_s2_source || '').toLowerCase();
+    var annualRankSource = String(student.annual_rank_source || '').toLowerCase();
+    var avgS1ExplicitEmpty = student.avg_s1_explicit_empty === true || student.avgS1ExplicitEmpty === true;
+    var avgS2ExplicitEmpty = student.avg_s2_explicit_empty === true || student.avgS2ExplicitEmpty === true;
+    var annualAvgExplicitEmpty = student.annual_avg_explicit_empty === true || student.annualAvgExplicitEmpty === true;
+    var rankS1ExplicitEmpty = student.rank_s1_explicit_empty === true || student.rankS1ExplicitEmpty === true;
+    var rankS2ExplicitEmpty = student.rank_s2_explicit_empty === true || student.rankS2ExplicitEmpty === true;
+    var annualRankExplicitEmpty = student.annual_rank_explicit_empty === true || student.annualRankExplicitEmpty === true;
 
     return {
       avgS1: avgS1,
@@ -1479,6 +1551,18 @@
       rankS1: rankS1,
       rankS2: rankS2,
       annualRank: annualRank,
+      avgS1Source: avgS1Source || 'missing',
+      avgS2Source: avgS2Source || 'missing',
+      annualAvgSource: annualAvgSource || 'missing',
+      rankS1Source: rankS1Source || 'missing',
+      rankS2Source: rankS2Source || 'missing',
+      annualRankSource: annualRankSource || 'missing',
+      avgS1ExplicitEmpty: avgS1ExplicitEmpty,
+      avgS2ExplicitEmpty: avgS2ExplicitEmpty,
+      annualAvgExplicitEmpty: annualAvgExplicitEmpty,
+      rankS1ExplicitEmpty: rankS1ExplicitEmpty,
+      rankS2ExplicitEmpty: rankS2ExplicitEmpty,
+      annualRankExplicitEmpty: annualRankExplicitEmpty,
       decisionJune: pickFirstNonEmpty([student.decision_june, student.decision]) || '',
       stage: student.stage || '',
       finalDecision: pickFirstNonEmpty([student.final_decision, student.decision]) || '',
@@ -1822,19 +1906,27 @@
       rowS1.appendChild(createEditableCell('S1', 'period', 'cell-sem'));
 
       modules.forEach(function (module, moduleIndex) {
-        rowS1.appendChild(createEditableCell(module.s1 == null ? '' : module.s1, 'module_' + moduleIndex + '_s1'));
+        var moduleS1Cell = createEditableCell(formatOptionalRawValue(module.s1, module.s1ExplicitEmpty), 'module_' + moduleIndex + '_s1');
+        moduleS1Cell.dataset.valueSource = module.s1Source || 'missing';
+        rowS1.appendChild(moduleS1Cell);
       });
 
-      rowS1.appendChild(createEditableCell(formatAcademicValue(academic.avgS1, 2), 'avg_s1', 'cell-avg'));
-      rowS1.appendChild(createEditableCell(formatAcademicValue(academic.rankS1), 'rank_s1', 'cell-rank'));
+      var avgS1Cell = createEditableCell(formatOptionalAcademicValue(academic.avgS1, academic.avgS1ExplicitEmpty, 2), 'avg_s1', 'cell-avg');
+      avgS1Cell.dataset.valueSource = academic.avgS1Source || 'missing';
+      rowS1.appendChild(avgS1Cell);
+      var rankS1Cell = createEditableCell(formatOptionalAcademicValue(academic.rankS1, academic.rankS1ExplicitEmpty), 'rank_s1', 'cell-rank');
+      rankS1Cell.dataset.valueSource = academic.rankS1Source || 'missing';
+      rowS1.appendChild(rankS1Cell);
 
-      var annualAvg = createEditableCell(formatAcademicValue(academic.annualAvg, 2), 'annual_avg', 'cell-annual-avg');
+      var annualAvg = createEditableCell(formatOptionalAcademicValue(academic.annualAvg, academic.annualAvgExplicitEmpty, 2), 'annual_avg', 'cell-annual-avg');
+      annualAvg.dataset.valueSource = academic.annualAvgSource || 'missing';
       annualAvg.rowSpan = 2;
-      var annualRank = createEditableCell(formatAcademicValue(academic.annualRank), 'annual_rank', 'cell-annual-rank');
+      var annualRank = createEditableCell(formatOptionalAcademicValue(academic.annualRank, academic.annualRankExplicitEmpty), 'annual_rank', 'cell-annual-rank');
+      annualRank.dataset.valueSource = academic.annualRankSource || 'missing';
       annualRank.rowSpan = 2;
       var juneDecision = createEditableCell(academic.decisionJune, 'decision_june');
       juneDecision.rowSpan = 2;
-      var stage = createEditableCell(formatAcademicValue(academic.stage, 2), 'stage');
+      var stage = createEditableCell(academic.stage, 'stage');
       stage.rowSpan = 2;
       var finalDecision = createEditableCell(academic.finalDecision, 'decision_finale');
       finalDecision.rowSpan = 2;
@@ -1853,10 +1945,16 @@
       rowS2.dataset.sem = 'S2';
       rowS2.appendChild(createEditableCell('S2', 'period', 'cell-sem'));
       modules.forEach(function (module, moduleIndex) {
-        rowS2.appendChild(createEditableCell(module.s2 == null ? '' : module.s2, 'module_' + moduleIndex + '_s2'));
+        var moduleS2Cell = createEditableCell(formatOptionalRawValue(module.s2, module.s2ExplicitEmpty), 'module_' + moduleIndex + '_s2');
+        moduleS2Cell.dataset.valueSource = module.s2Source || 'missing';
+        rowS2.appendChild(moduleS2Cell);
       });
-      rowS2.appendChild(createEditableCell(formatAcademicValue(academic.avgS2, 2), 'avg_s2', 'cell-avg'));
-      rowS2.appendChild(createEditableCell(formatAcademicValue(academic.rankS2), 'rank_s2', 'cell-rank'));
+      var avgS2Cell = createEditableCell(formatOptionalAcademicValue(academic.avgS2, academic.avgS2ExplicitEmpty, 2), 'avg_s2', 'cell-avg');
+      avgS2Cell.dataset.valueSource = academic.avgS2Source || 'missing';
+      rowS2.appendChild(avgS2Cell);
+      var rankS2Cell = createEditableCell(formatOptionalAcademicValue(academic.rankS2, academic.rankS2ExplicitEmpty), 'rank_s2', 'cell-rank');
+      rankS2Cell.dataset.valueSource = academic.rankS2Source || 'missing';
+      rowS2.appendChild(rankS2Cell);
 
       tableBody.appendChild(rowS1);
       tableBody.appendChild(rowS2);
@@ -1882,7 +1980,6 @@
     }
     renderStudentsTable();
     refreshModuleValidationState();
-    recomputeStudentAveragesInTable();
     syncTableActionsWidth();
     if (editMode) {
       applyEditMode(true);
@@ -2077,6 +2174,13 @@
     var rows = tableBody.querySelectorAll('tr[data-student-index]');
     var moduleDefs = collectModuleDefinitionsFromHeader();
 
+    function getCellValueSource(cell, fallback) {
+      if (cell && cell.dataset && cell.dataset.valueSource) {
+        return String(cell.dataset.valueSource);
+      }
+      return fallback || 'manual';
+    }
+
     rows.forEach(function (row) {
       var studentIndex = row.dataset.studentIndex;
       if (!studentsByIndex[studentIndex]) {
@@ -2109,12 +2213,42 @@
         if (field === 'nom') student.nom = value;
         if (field === 'prenom') student.prenom = value;
         if (field === 'matricule') student.matricule = value || null;
-        if (field === 'avg_s1') student.avg_s1 = toFiniteNumberOrNull(value);
-        if (field === 'avg_s2') student.avg_s2 = toFiniteNumberOrNull(value);
-        if (field === 'annual_avg') student.annual_avg = toFiniteNumberOrNull(value);
-        if (field === 'rank_s1') student.rank_s1 = toFiniteNumberOrNull(value);
-        if (field === 'rank_s2') student.rank_s2 = toFiniteNumberOrNull(value);
-        if (field === 'annual_rank') student.annual_rank = toFiniteNumberOrNull(value);
+        if (field === 'avg_s1') {
+          var parsedAvgS1 = parseOptionalAcademicCell(value);
+          student.avg_s1 = parsedAvgS1.value;
+          student.avg_s1_explicit_empty = parsedAvgS1.explicitEmpty;
+          student.avg_s1_source = getCellValueSource(cell, parsedAvgS1.explicitEmpty ? 'manual' : 'manual');
+        }
+        if (field === 'avg_s2') {
+          var parsedAvgS2 = parseOptionalAcademicCell(value);
+          student.avg_s2 = parsedAvgS2.value;
+          student.avg_s2_explicit_empty = parsedAvgS2.explicitEmpty;
+          student.avg_s2_source = getCellValueSource(cell, parsedAvgS2.explicitEmpty ? 'manual' : 'manual');
+        }
+        if (field === 'annual_avg') {
+          var parsedAnnualAvg = parseOptionalAcademicCell(value);
+          student.annual_avg = parsedAnnualAvg.value;
+          student.annual_avg_explicit_empty = parsedAnnualAvg.explicitEmpty;
+          student.annual_avg_source = getCellValueSource(cell, parsedAnnualAvg.explicitEmpty ? 'manual' : 'manual');
+        }
+        if (field === 'rank_s1') {
+          var parsedRankS1 = parseOptionalAcademicCell(value);
+          student.rank_s1 = parsedRankS1.value;
+          student.rank_s1_explicit_empty = parsedRankS1.explicitEmpty;
+          student.rank_s1_source = getCellValueSource(cell, parsedRankS1.explicitEmpty ? 'manual' : 'manual');
+        }
+        if (field === 'rank_s2') {
+          var parsedRankS2 = parseOptionalAcademicCell(value);
+          student.rank_s2 = parsedRankS2.value;
+          student.rank_s2_explicit_empty = parsedRankS2.explicitEmpty;
+          student.rank_s2_source = getCellValueSource(cell, parsedRankS2.explicitEmpty ? 'manual' : 'manual');
+        }
+        if (field === 'annual_rank') {
+          var parsedAnnualRank = parseOptionalAcademicCell(value);
+          student.annual_rank = parsedAnnualRank.value;
+          student.annual_rank_explicit_empty = parsedAnnualRank.explicitEmpty;
+          student.annual_rank_source = getCellValueSource(cell, parsedAnnualRank.explicitEmpty ? 'manual' : 'manual');
+        }
         if (field === 'decision_june') student.decision_june = value;
         if (field === 'stage') student.stage = value;
         if (field === 'decision_finale') student.final_decision = value;
@@ -2131,15 +2265,19 @@
               S2: null,
               S1ExplicitEmpty: false,
               S2ExplicitEmpty: false,
+              S1Source: 'manual',
+              S2Source: 'manual',
             };
           }
           if (targetSem === 'S1' && sem === 'S1') {
             studentsByIndex[studentIndex].modules[index].S1 = parsed.value;
             studentsByIndex[studentIndex].modules[index].S1ExplicitEmpty = parsed.explicitEmpty;
+            studentsByIndex[studentIndex].modules[index].S1Source = getCellValueSource(cell, 'manual');
           }
           if (targetSem === 'S2' && sem === 'S2') {
             studentsByIndex[studentIndex].modules[index].S2 = parsed.value;
             studentsByIndex[studentIndex].modules[index].S2ExplicitEmpty = parsed.explicitEmpty;
+            studentsByIndex[studentIndex].modules[index].S2Source = getCellValueSource(cell, 'manual');
           }
         }
       });
@@ -2156,6 +2294,8 @@
           noteS2: entry.S2 != null ? entry.S2 : null,
           noteS1ExplicitEmpty: entry.S1ExplicitEmpty === true,
           noteS2ExplicitEmpty: entry.S2ExplicitEmpty === true,
+          noteS1Source: entry.S1Source || null,
+          noteS2Source: entry.S2Source || null,
         };
       });
       return {
@@ -2169,6 +2309,18 @@
         rank_s1: student.rank_s1,
         rank_s2: student.rank_s2,
         annual_rank: student.annual_rank,
+        avg_s1_source: student.avg_s1_source || null,
+        avg_s2_source: student.avg_s2_source || null,
+        annual_avg_source: student.annual_avg_source || null,
+        rank_s1_source: student.rank_s1_source || null,
+        rank_s2_source: student.rank_s2_source || null,
+        annual_rank_source: student.annual_rank_source || null,
+        avg_s1_explicit_empty: student.avg_s1_explicit_empty === true,
+        avg_s2_explicit_empty: student.avg_s2_explicit_empty === true,
+        annual_avg_explicit_empty: student.annual_avg_explicit_empty === true,
+        rank_s1_explicit_empty: student.rank_s1_explicit_empty === true,
+        rank_s2_explicit_empty: student.rank_s2_explicit_empty === true,
+        annual_rank_explicit_empty: student.annual_rank_explicit_empty === true,
         decision_june: student.decision_june || null,
         stage: student.stage || null,
         final_decision: student.final_decision || null,
@@ -2907,10 +3059,15 @@
       return;
     }
 
-    persistCurrentPageEditsLocally();
-    await requestAutosave('page-navigation', true);
-    currentPageIndex = Math.max(0, Math.min(pages.length - 1, currentPageIndex + dir));
-    renderSelectedPage();
+    try {
+      persistCurrentPageEditsLocally();
+      await requestAutosave('page-navigation', true);
+    } catch (err) {
+      console.warn('Page navigation autosave failed:', err);
+    } finally {
+      currentPageIndex = Math.max(0, Math.min(pages.length - 1, currentPageIndex + dir));
+      renderSelectedPage();
+    }
   }
 
   async function toggleEditMode() {
@@ -2936,14 +3093,33 @@
       editMode = false;
       applyEditMode(false);
       refreshModuleValidationState();
+    } catch (err) {
+      console.error('Save changes failed:', err);
+      alert('Save Changes a echoue. La page va rester editable pour que tu ne perdes rien.');
     } finally {
       isEditModeSaving = false;
     }
   }
 
   function setupActions() {
+    var prevPageBtn = document.getElementById('prevPageBtn');
+    var nextPageBtn = document.getElementById('nextPageBtn');
     var validateBtn = document.querySelector('.btn-validate');
     var rejectBtn = document.querySelector('.btn-reject');
+
+    if (prevPageBtn) {
+      prevPageBtn.addEventListener('click', function (evt) {
+        evt.preventDefault();
+        changePage(-1);
+      });
+    }
+
+    if (nextPageBtn) {
+      nextPageBtn.addEventListener('click', function (evt) {
+        evt.preventDefault();
+        changePage(1);
+      });
+    }
 
     if (validateBtn) {
       validateBtn.addEventListener('click', function () {
@@ -2964,6 +3140,13 @@
       });
     }
 
+    if (removeModuleBtn) {
+      removeModuleBtn.addEventListener('click', function (evt) {
+        evt.preventDefault();
+        removeModuleColumn();
+      });
+    }
+
     if (addMatiereBtn) {
       addMatiereBtn.addEventListener('click', function (evt) {
         evt.preventDefault();
@@ -2971,25 +3154,47 @@
       });
     }
 
+    if (editBtn) {
+      editBtn.addEventListener('click', function (evt) {
+        evt.preventDefault();
+        toggleEditMode();
+      });
+    }
+
     window.addEventListener('resize', syncTableActionsWidth);
 
-    function onValidationEditableInput(evt) {
+  function onValidationEditableInput(evt) {
       var target = evt && evt.target ? evt.target : null;
       var field = target && target.dataset ? String(target.dataset.field || '') : '';
-      var isModuleField = /^module_\d+_(s1|s2)$/.test(field);
-
-      if (isModuleField) {
-        recomputeStudentAveragesInTable();
+      if (target && target.dataset && target.dataset.editable === '1') {
+        target.dataset.valueSource = 'manual';
       }
+      persistCurrentPageEditsLocally();
       refreshModuleValidationState();
-      requestAutosave('field-input', false);
+      requestAutosave('field-input', true);
+    }
+
+    function onValidationEditableFocusOut(evt) {
+      var target = evt && evt.target ? evt.target : null;
+      if (!target || !target.dataset || target.dataset.editable !== '1') {
+        return;
+      }
+      var field = String(target.dataset.field || '');
+      if (!field) {
+        return;
+      }
+      persistCurrentPageEditsLocally();
+      refreshModuleValidationState();
+      requestAutosave('field-blur', true);
     }
 
     if (tableBody) {
       tableBody.addEventListener('input', onValidationEditableInput);
+      tableBody.addEventListener('focusout', onValidationEditableFocusOut);
     }
     if (tableHead) {
       tableHead.addEventListener('input', onValidationEditableInput);
+      tableHead.addEventListener('focusout', onValidationEditableFocusOut);
     }
 
     [metaYear, metaLevel, metaSpec, metaTitle].forEach(function (el) {
