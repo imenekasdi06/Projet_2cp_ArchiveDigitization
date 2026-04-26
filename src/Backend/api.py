@@ -1143,6 +1143,51 @@ def _delete_completed_record(record_id: str) -> bool:
     return False
 
 
+def _upsert_completed_record_snapshot(record_id: str, updated_record: dict) -> bool:
+    if not COMPLETED_EXTRACTIONS_ROOT.exists():
+        return False
+    if not record_id or not isinstance(updated_record, dict):
+        return False
+
+    try:
+        sanitized_record = json.loads(json.dumps(updated_record, ensure_ascii=False))
+    except Exception:
+        sanitized_record = dict(updated_record)
+
+    for file in COMPLETED_EXTRACTIONS_ROOT.glob("*.json"):
+        try:
+            payload = json.loads(file.read_text(encoding="utf-8"))
+            batch_records = payload.get("records") or []
+            changed = False
+
+            for idx, item in enumerate(batch_records):
+                if str(item.get("id")) != str(record_id):
+                    continue
+
+                merged = dict(item)
+                merged.update(sanitized_record)
+                merged["id"] = item.get("id") or record_id
+                if item.get("batch_id") and not merged.get("batch_id"):
+                    merged["batch_id"] = item.get("batch_id")
+                if item.get("file_name") and not merged.get("file_name"):
+                    merged["file_name"] = item.get("file_name")
+                batch_records[idx] = merged
+                changed = True
+                break
+
+            if not changed:
+                continue
+
+            payload["records"] = batch_records
+            payload["count"] = len(batch_records)
+            file.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+            return True
+        except Exception:
+            continue
+
+    return False
+
+
 @app.post("/extract/pdf")
 async def extract_pdf(file: UploadFile = File(...), operation_id: str | None = Form(default=None)) -> dict:
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
@@ -1570,18 +1615,38 @@ async def save_verified_students(payload: dict = Body(...)) -> dict:
 
 @app.post("/verify/validation-record/save")
 async def save_validation_record(payload: dict = Body(...)) -> dict:
-    if not _db_writes_enabled():
-        raise HTTPException(
-            status_code=403,
-            detail="Database writes are disabled for testing. Set ALLOW_DB_WRITES=true to enable this endpoint.",
-        )
-
     record = payload.get("record")
     if not isinstance(record, dict) or not record:
         raise HTTPException(status_code=400, detail="Payload must contain a non-empty record object")
 
-    with get_session() as db:
-        result = persist_validation_record(db, payload)
+    record_id = str(payload.get("record_id") or record.get("id") or "").strip()
+    snapshot_updated = _upsert_completed_record_snapshot(record_id, record) if record_id else False
+
+    result: dict[str, Any] = {
+        "saved_students": 0,
+        "saved_resultats": 0,
+        "created_or_updated": {},
+        "student_report": [],
+    }
+    db_sync_error: str | None = None
+
+    if _db_writes_enabled():
+        try:
+            with get_session() as db:
+                result = persist_validation_record(db, payload)
+        except Exception as exc:
+            logger.exception("Validation DB sync failed for record_id=%s: %s", record_id or "unknown", exc)
+            db_sync_error = str(exc)
+    else:
+        db_sync_error = "Database writes are disabled (ALLOW_DB_WRITES=false); record snapshot still updated."
+
+    result["record_id"] = record_id or None
+    result["snapshot_updated"] = snapshot_updated
+    if db_sync_error:
+        result["db_sync_error"] = db_sync_error
+        result["db_sync_status"] = "failed_or_disabled"
+    else:
+        result["db_sync_status"] = "ok"
 
     return result
 

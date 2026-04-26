@@ -58,6 +58,7 @@
   var autosavePendingReason = null;
   var autosaveDrainPromise = Promise.resolve();
   var autosaveLastSignature = '';
+  var isEditModeSaving = false;
 
   function normalizeText(value) {
     return String(value || '')
@@ -280,6 +281,64 @@
     }
   }
 
+  function getRecordIdentityKey(record) {
+    if (!record || typeof record !== 'object') {
+      return '';
+    }
+    var id = String(record.id || '').trim();
+    if (id) {
+      return 'id::' + id;
+    }
+    var batchId = String(record.batch_id || '').trim();
+    var fileName = String(record.file_name || '').trim().toLowerCase();
+    if (batchId && fileName) {
+      return 'batch_file::' + batchId + '::' + fileName;
+    }
+    if (fileName) {
+      return 'file::' + fileName;
+    }
+    return '';
+  }
+
+  function mergeRecordsPreferLocal(backendRecords, localRecords) {
+    var backend = Array.isArray(backendRecords) ? backendRecords : [];
+    var local = Array.isArray(localRecords) ? localRecords : [];
+    if (!backend.length) {
+      return local.slice();
+    }
+    if (!local.length) {
+      return backend.slice();
+    }
+
+    var localByKey = {};
+    local.forEach(function (record) {
+      var key = getRecordIdentityKey(record);
+      if (key) {
+        localByKey[key] = record;
+      }
+    });
+
+    var usedKeys = {};
+    var merged = backend.map(function (record) {
+      var key = getRecordIdentityKey(record);
+      if (key && localByKey[key]) {
+        usedKeys[key] = true;
+        return localByKey[key];
+      }
+      return record;
+    });
+
+    local.forEach(function (record) {
+      var key = getRecordIdentityKey(record);
+      if (!key || usedKeys[key]) {
+        return;
+      }
+      merged.push(record);
+    });
+
+    return merged;
+  }
+
   function readValidationSelection() {
     try {
       var raw = window.sessionStorage.getItem(VALIDATION_SELECTION_STORAGE_KEY);
@@ -377,18 +436,20 @@
   }
 
   async function loadRecords() {
+    var localRecords = readLocalRecords();
+
     try {
       var response = await api.getCompletedExtractions(100);
       var backendRecords = Array.isArray(response.records) ? response.records : [];
       if (backendRecords.length) {
-        records = backendRecords;
+        records = mergeRecordsPreferLocal(backendRecords, localRecords);
         writeLocalRecords(records);
         return;
       }
     } catch (_err) {
       // fallback below
     }
-    records = readLocalRecords();
+    records = localRecords;
   }
 
   function getSelectedRecord() {
@@ -2495,6 +2556,10 @@
   }
 
   function saveCurrentRecordLocally() {
+    var record = getSelectedRecord();
+    if (record && typeof record === 'object') {
+      record._validation_saved_at = new Date().toISOString();
+    }
     writeLocalRecords(records);
   }
 
@@ -2596,13 +2661,26 @@
     return Promise.resolve();
   }
 
-  async function saveCurrentPageChanges(syncToDatabase) {
-    var shouldSyncToDatabase = syncToDatabase !== false;
+  function normalizeSaveOptions(syncToDatabaseOrOptions) {
+    if (typeof syncToDatabaseOrOptions === 'object' && syncToDatabaseOrOptions !== null) {
+      return syncToDatabaseOrOptions;
+    }
+    return {
+      syncToDatabase: syncToDatabaseOrOptions,
+    };
+  }
+
+  async function saveCurrentPageChanges(syncToDatabaseOrOptions) {
+    var options = normalizeSaveOptions(syncToDatabaseOrOptions);
+    var shouldSyncToDatabase = options.syncToDatabase !== false;
+    var enforceModuleValidation = options.enforceModuleValidation === true;
+    var requireNameCheck = options.requireNameCheck === true;
+    var source = String(options.source || (enforceModuleValidation ? 'validation_submit' : 'validation_edit'));
 
     if (shouldSyncToDatabase) {
       setSyncReportStatus('pending', 'Syncing...');
-      var nameCheck = await validateStudentNameRows();
-      if (nameCheck.invalidRows > 0) {
+      var nameCheck = requireNameCheck ? await validateStudentNameRows() : { invalidRows: 0 };
+      if (requireNameCheck && nameCheck.invalidRows > 0) {
         var proceed = confirm(
           nameCheck.invalidRows + ' etudiant(s) ont un nom/prenom introuvable en BDD.\n' +
           'Voulez-vous enregistrer les changements quand meme ?'
@@ -2631,7 +2709,9 @@
 
     if (String(result.type || '') === 'table_de_matieres') {
       result.matieres = collectMatieresFromTable();
-         if (shouldSyncToDatabase) {
+      saveCurrentRecordLocally();
+      if (shouldSyncToDatabase) {
+        if (enforceModuleValidation) {
         var tableValidation = validateRecordModulesBeforeDatabaseSave(record, page, {
           applyHighlights: true,
           suppressNoTableError: false,
@@ -2646,19 +2726,18 @@
           }
           return;
         }
+        }
 
         try {
           var tableSync = await api.saveValidationRecord({
             record_id: record.id || null,
             record: record,
-            source: 'validation_edit',
+            source: source,
           });
           renderSyncReport(tableSync, false);
         } catch (err) {
           renderSyncReport(err && err.message ? err.message : err, true);
         }
-      } else {
-        alert('Changes saved locally for table_de_matieres page. Click Validate and Save to sync to database.');
       }
       return;
     }
@@ -2676,38 +2755,43 @@
 
     saveCurrentRecordLocally();
     if (shouldSyncToDatabase) {
-      var moduleValidation = validateRecordModulesBeforeDatabaseSave(record, page, {
-        applyHighlights: true,
-        suppressNoTableError: false,
-      });
-      if (!moduleValidation.ok) {
-        setSyncReportStatus('error', 'Blocked');
-        if (syncReportMeta) {
-          syncReportMeta.textContent = 'Validation failed before database sync';
+      if (enforceModuleValidation) {
+        var moduleValidation = validateRecordModulesBeforeDatabaseSave(record, page, {
+          applyHighlights: true,
+          suppressNoTableError: false,
+        });
+        if (!moduleValidation.ok) {
+          setSyncReportStatus('error', 'Blocked');
+          if (syncReportMeta) {
+            syncReportMeta.textContent = 'Validation failed before database sync';
+          }
+          if (syncReportBody) {
+            syncReportBody.textContent = moduleValidation.message;
+          }
+          return;
         }
-        if (syncReportBody) {
-          syncReportBody.textContent = moduleValidation.message;
-        }
-        return;
       }
 
       try {
         var syncReport = await api.saveValidationRecord({
           record_id: record.id || null,
           record: record,
-          source: 'validation_edit',
+          source: source,
         });
         renderSyncReport(syncReport, false);
       } catch (err) {
         renderSyncReport(err && err.message ? err.message : err, true);
       }
-    } else {
-      alert('Changes saved locally. Click Validate and Save to sync to database.');
     }
   }
 
   async function saveValidatedStudents() {
-    return saveCurrentPageChanges(true);
+    return saveCurrentPageChanges({
+      syncToDatabase: true,
+      enforceModuleValidation: true,
+      requireNameCheck: true,
+      source: 'validation_submit',
+    });
   }
 
   async function changePage(dir) {
@@ -2726,13 +2810,31 @@
     renderSelectedPage();
   }
 
-  function toggleEditMode() {
-    editMode = !editMode;
-    applyEditMode(editMode);
-    refreshModuleValidationState();
+  async function toggleEditMode() {
+    if (isEditModeSaving) {
+      return;
+    }
 
     if (!editMode) {
-      saveCurrentPageChanges(false);
+      editMode = true;
+      applyEditMode(true);
+      refreshModuleValidationState();
+      return;
+    }
+
+    isEditModeSaving = true;
+    try {
+      await saveCurrentPageChanges({
+        syncToDatabase: true,
+        enforceModuleValidation: false,
+        requireNameCheck: false,
+        source: 'validation_save_changes',
+      });
+      editMode = false;
+      applyEditMode(false);
+      refreshModuleValidationState();
+    } finally {
+      isEditModeSaving = false;
     }
   }
 
@@ -2807,6 +2909,33 @@
       evt.stopPropagation();
       queueScroll.scrollTop += evt.deltaY;
     }, { passive: false });
+  }
+
+  function setupRouteLeaveAutosave() {
+    var links = Array.prototype.slice.call(document.querySelectorAll('a[href]'));
+    links.forEach(function (link) {
+      link.addEventListener('click', async function (evt) {
+        if (evt.defaultPrevented) {
+          return;
+        }
+        if (evt.button !== 0 || evt.metaKey || evt.ctrlKey || evt.shiftKey || evt.altKey) {
+          return;
+        }
+        var href = link.getAttribute('href');
+        if (!href || href[0] === '#' || /^javascript:/i.test(href)) {
+          return;
+        }
+        evt.preventDefault();
+        try {
+          syncCurrentPageDataToRecord({ allowEmptyStudents: true });
+          saveCurrentRecordLocally();
+          await requestAutosave('route-leave', true);
+        } catch (_err) {
+          // Keep navigation working even if save fails.
+        }
+        window.location.href = href;
+      });
+    });
   }
 
   async function init() {
@@ -2902,6 +3031,7 @@
     setupSidebar();
     setupActions();
     setupQueueScroll();
+    setupRouteLeaveAutosave();
     await loadRecords();
     applyRecordSelectionFromQuery();
     renderQueue();
