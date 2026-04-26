@@ -45,6 +45,12 @@
   var currentPageType = 'unknown';
   var moduleValidationHighlightCount = 0;
   var moduleValidationIssuesByPageKey = {};
+  var autosaveDebounceMs = 350;
+  var autosaveTimer = null;
+  var autosaveRunning = false;
+  var autosavePendingReason = null;
+  var autosaveDrainPromise = Promise.resolve();
+  var autosaveLastSignature = '';
 
   function normalizeText(value) {
     return String(value || '')
@@ -1718,11 +1724,11 @@
         item.appendChild(deleteBtn);
       }
 
-      item.addEventListener('click', function () {
+      item.addEventListener('click', async function () {
+        await requestAutosave('record-switch', true);
         selectedRecordIndex = index;
         currentPageIndex = 0;
         renderQueue();
-        renderSelectedPage();
       });
 
       queueList.appendChild(item);
@@ -2336,6 +2342,104 @@
     writeLocalRecords(records);
   }
 
+  function syncCurrentPageDataToRecord(options) {
+    var opts = options || {};
+    var page = getCurrentPage();
+    var record = getSelectedRecord();
+    if (!page || !page.result || !record) {
+      return null;
+    }
+
+    var result = page.result;
+    var sharedMeta = collectSharedMetaFromUI();
+    applySharedMetaToRecord(record, sharedMeta);
+
+    if (String(result.type || '') === 'table_de_matieres') {
+      result.matieres = collectMatieresFromTable();
+      return { page: page, record: record };
+    }
+
+    result.modules = toResultModules(collectModuleDefinitionsFromHeader());
+    var students = collectStudentsFromTable();
+    if (students.length || opts.allowEmptyStudents === true) {
+      result.students = students;
+    }
+
+    return { page: page, record: record };
+  }
+
+  async function performAutosave(reason) {
+    try {
+      var synced = syncCurrentPageDataToRecord({ allowEmptyStudents: true });
+      if (!synced || !synced.record || !synced.page) {
+        return;
+      }
+
+      saveCurrentRecordLocally();
+
+      var signature = JSON.stringify({
+        recordId: synced.record.id || null,
+        pageNumber: synced.page.page_number || null,
+        sharedMeta: synced.record.shared_meta || null,
+        result: synced.page.result || null,
+      });
+
+      if (signature === autosaveLastSignature) {
+        return;
+      }
+      autosaveLastSignature = signature;
+
+      await api.saveValidationRecord({
+        record_id: synced.record.id || null,
+        record: synced.record,
+        source: 'validation_autosave',
+      });
+    } catch (_err) {
+      // Keep local persistence as fallback; backend autosave is best-effort.
+    }
+  }
+
+  function drainAutosaveQueue() {
+    if (autosaveRunning) {
+      return autosaveDrainPromise;
+    }
+
+    autosaveRunning = true;
+    autosaveDrainPromise = (async function () {
+      try {
+        while (autosavePendingReason) {
+          var reason = autosavePendingReason;
+          autosavePendingReason = null;
+          await performAutosave(reason);
+        }
+      } finally {
+        autosaveRunning = false;
+      }
+    })();
+
+    return autosaveDrainPromise;
+  }
+  function requestAutosave(reason, immediate) {
+    autosavePendingReason = reason || 'unspecified';
+
+    if (immediate) {
+      if (autosaveTimer) {
+        clearTimeout(autosaveTimer);
+        autosaveTimer = null;
+      }
+      return drainAutosaveQueue();
+    }
+
+    if (autosaveTimer) {
+      clearTimeout(autosaveTimer);
+    }
+    autosaveTimer = setTimeout(function () {
+      autosaveTimer = null;
+      drainAutosaveQueue();
+    }, autosaveDebounceMs);
+    return Promise.resolve();
+  }
+
   async function saveCurrentPageChanges(syncToDatabase) {
     var shouldSyncToDatabase = syncToDatabase !== false;
 
@@ -2371,8 +2475,7 @@
 
     if (String(result.type || '') === 'table_de_matieres') {
       result.matieres = collectMatieresFromTable();
-      saveCurrentRecordLocally();
-      if (shouldSyncToDatabase) {
+         if (shouldSyncToDatabase) {
         var tableValidation = validateRecordModulesBeforeDatabaseSave(record, page, {
           applyHighlights: true,
           suppressNoTableError: false,
@@ -2451,7 +2554,7 @@
     return saveCurrentPageChanges(true);
   }
 
-  function changePage(dir) {
+  async function changePage(dir) {
     var record = getSelectedRecord();
     if (!record) {
       return;
@@ -2462,6 +2565,7 @@
       return;
     }
 
+    await requestAutosave('page-navigation', true);
     currentPageIndex = Math.max(0, Math.min(pages.length - 1, currentPageIndex + dir));
     renderSelectedPage();
   }
@@ -2510,6 +2614,7 @@
 
     function onValidationEditableInput() {
       refreshModuleValidationState();
+      requestAutosave('field-input', false);
     }
 
     if (tableBody) {
@@ -2523,7 +2628,10 @@
       if (!el) {
         return;
       }
-      el.addEventListener('input', syncSharedMetaFromInputsToRecord);
+      el.addEventListener('input', function () {
+        syncSharedMetaFromInputsToRecord();
+        requestAutosave('meta-input', false);
+      });
     });
   }
 
@@ -2545,6 +2653,19 @@
   }
 
   async function init() {
+    window.addEventListener('beforeunload', function () {
+      syncCurrentPageDataToRecord({ allowEmptyStudents: true });
+      saveCurrentRecordLocally();
+    });
+
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'hidden') {
+        syncCurrentPageDataToRecord({ allowEmptyStudents: true });
+        saveCurrentRecordLocally();
+        requestAutosave('visibility-hidden', true);
+      }
+    });
+
     document.addEventListener('click', closeActiveSuggestionDropdown);
     if (previewCard) {
       previewCard.addEventListener('wheel', function (evt) {

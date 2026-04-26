@@ -1035,6 +1035,16 @@ def _build_completed_record(batch_id: str, item: dict, *, processed_at: str) -> 
     upload = item.get("upload") or {}
     file_name = upload.get("original_filename") or Path(extraction.get("file_path", "unknown.pdf")).name
     pages = extraction.get("pages") or []
+    explicit_error = str(item.get("error") or "").strip()
+    page_error = next(
+        (
+            str(page.get("error") or "").strip()
+            for page in pages
+            if str(page.get("status") or "").strip().lower() == "failed" and str(page.get("error") or "").strip()
+        ),
+        "",
+    )
+    error_text = explicit_error or page_error or None
 
     return {
         "id": f"{batch_id}::{file_name}",
@@ -1042,7 +1052,7 @@ def _build_completed_record(batch_id: str, item: dict, *, processed_at: str) -> 
         "file_name": file_name,
         "processed_at": processed_at,
         "status": item.get("status"),
-        "error": item.get("error"),
+        "error": error_text,
         "total_pages": int(extraction.get("total_pages", 0) or 0),
         "ok_pages": int(extraction.get("ok_pages", 0) or 0),
         "failed_pages": int(extraction.get("failed_pages", 0) or 0),
