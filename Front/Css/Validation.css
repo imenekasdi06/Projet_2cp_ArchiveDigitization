@@ -390,6 +390,7 @@ margin:5px;
 .preview-panel .pdf-placeholder { flex:1 1 auto; }
 .preview-body { padding:12px 18px 10px; }
 .pdf-placeholder {
+  position: relative;
   width:100%;
   height:min(58vh, 520px);
   min-height:300px;
@@ -398,9 +399,33 @@ margin:5px;
   display:flex; align-items:center; justify-content:center;
   flex-direction:column; gap:8px; margin-bottom:13px;
   overflow: hidden;
+  clip-path: inset(0 round 12px);
   user-select: none;
+  isolation: isolate;
   transform-origin: center center;
   margin-bottom: 0;
+}
+.pdf-placeholder-surface {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: contain;
+  transform-origin: center center;
+  will-change: transform, background-position, background-size;
+  pointer-events: none;
+}
+.pdf-placeholder > svg,
+.pdf-placeholder-label {
+  position: relative;
+  z-index: 1;
+}
+.pdf-placeholder.has-image > svg {
+  display: none;
+}
+.pdf-placeholder.has-image .pdf-placeholder-label {
+  display: none;
 }
 .pdf-placeholder-label { display:none; }
 .zoom-controls {

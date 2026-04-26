@@ -167,6 +167,7 @@
             <div class="panel-header">Scanned Document Preview</div>
             <div class="preview-body">
               <div class="pdf-placeholder">
+                <div class="pdf-placeholder-surface" id="previewSurface"></div>
                 <svg width="115" height="115" viewBox="0 0 115 115" fill="none" xmlns="http://www.w3.org/2000/svg">
 <g opacity="0.4">
 <path d="M71.4708 9.52734H28.5889C26.0616 9.52734 23.6377 10.5313 21.8506 12.3184C20.0635 14.1055 19.0596 16.5293 19.0596 19.0567V95.2912C19.0596 97.8186 20.0635 100.242 21.8506 102.029C23.6377 103.817 26.0616 104.821 28.5889 104.821H85.7648C88.2922 104.821 90.716 103.817 92.5031 102.029C94.2902 100.242 95.2942 97.8186 95.2942 95.2912V33.3507L71.4708 9.52734Z" stroke="#5576B6" stroke-width="9.52932" stroke-linecap="round" stroke-linejoin="round"/>
@@ -194,8 +195,8 @@
                 <button class="btn-page" onclick="resetPreviewRotation()">Reset Rot</button>
               </div>
               <div class="action-row">
-                <button class="btn-validate">&#10003; Validate &amp; Save</button>
-                <button class="btn-reject">&#10005; Reject</button>
+                <button class="btn-validate" type="button">&#10003; Validate &amp; Save</button>
+                <button class="btn-reject" type="button">&#10005; Reject</button>
               </div>
             </div>
           </div>

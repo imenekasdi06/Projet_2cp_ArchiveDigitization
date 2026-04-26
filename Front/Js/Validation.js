@@ -25,6 +25,7 @@
   var removeModuleBtn = document.getElementById('removeModuleBtn');
   var addMatiereBtn = document.getElementById('addMatiereBtn');
   var previewCard = document.querySelector('.pdf-placeholder');
+  var previewSurface = document.getElementById('previewSurface');
   var previewModal = document.getElementById('previewModal');
   var previewModalImage = document.getElementById('previewModalImage');
   var previewModalClose = document.getElementById('previewModalClose');
@@ -702,16 +703,19 @@
     }
 
     if (previewCard) {
+      previewCard.classList.toggle('has-image', previewHasImage);
+      previewCard.style.cursor = previewHasImage && previewZoom > 1 ? (previewDragging ? 'grabbing' : 'grab') : 'default';
+    }
+
+    if (previewSurface) {
       if (previewHasImage) {
-        previewCard.style.backgroundSize = (previewZoom * 100) + '%';
-        previewCard.style.backgroundPosition = 'calc(50% + ' + previewOffsetX + 'px) calc(50% + ' + previewOffsetY + 'px)';
-        previewCard.style.cursor = previewZoom > 1 ? (previewDragging ? 'grabbing' : 'grab') : 'default';
+        previewSurface.style.backgroundSize = (previewZoom * 100) + '%';
+        previewSurface.style.backgroundPosition = 'calc(50% + ' + previewOffsetX + 'px) calc(50% + ' + previewOffsetY + 'px)';
       } else {
-        previewCard.style.backgroundSize = 'contain';
-        previewCard.style.backgroundPosition = 'center';
-        previewCard.style.cursor = 'default';
+        previewSurface.style.backgroundSize = 'contain';
+        previewSurface.style.backgroundPosition = 'center';
       }
-      previewCard.style.transform = 'rotate(' + getCurrentPreviewRotation() + 'deg)';
+      previewSurface.style.transform = 'rotate(' + getCurrentPreviewRotation() + 'deg)';
     }
 
     if (previewModalImage && previewModalOpen) {
@@ -797,9 +801,11 @@
       var imageUrl = page ? toTmpUrl(page.image_path) : null;
       previewImageUrl = imageUrl;
       previewHasImage = Boolean(imageUrl);
-      previewCard.style.backgroundPosition = 'center';
-      previewCard.style.backgroundRepeat = 'no-repeat';
-      previewCard.style.backgroundImage = imageUrl ? ('url("' + imageUrl + '")') : 'none';
+      if (previewSurface) {
+        previewSurface.style.backgroundPosition = 'center';
+        previewSurface.style.backgroundRepeat = 'no-repeat';
+        previewSurface.style.backgroundImage = imageUrl ? ('url("' + imageUrl + '")') : 'none';
+      }
       if (!imageUrl) {
         previewZoom = 1;
         previewOffsetX = 0;
@@ -3180,7 +3186,8 @@
     }
 
     if (rejectBtn) {
-      rejectBtn.addEventListener('click', async function () {
+      rejectBtn.addEventListener('click', async function (evt) {
+        evt.preventDefault();
         await rejectCurrentRecord();
       });
     }
