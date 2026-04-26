@@ -2296,13 +2296,13 @@
             };
           }
           if (targetSem === 'S1' && sem === 'S1') {
-            studentsByIndex[studentIndex].modules[index].S1 = parsed.value;
+            studentsByIndex[studentIndex].modules[index].S1 = parsed.explicitEmpty ? '/' : parsed.value;
             studentsByIndex[studentIndex].modules[index].S1ExplicitEmpty = parsed.explicitEmpty;
             studentsByIndex[studentIndex].modules[index].S1Text = value;
             studentsByIndex[studentIndex].modules[index].S1Source = getCellValueSource(cell, 'manual');
           }
           if (targetSem === 'S2' && sem === 'S2') {
-            studentsByIndex[studentIndex].modules[index].S2 = parsed.value;
+            studentsByIndex[studentIndex].modules[index].S2 = parsed.explicitEmpty ? '/' : parsed.value;
             studentsByIndex[studentIndex].modules[index].S2ExplicitEmpty = parsed.explicitEmpty;
             studentsByIndex[studentIndex].modules[index].S2Text = value;
             studentsByIndex[studentIndex].modules[index].S2Source = getCellValueSource(cell, 'manual');
