@@ -15,7 +15,7 @@ from uuid import uuid4
 
 from fastapi import Body, FastAPI, File, Form, HTTPException, Query, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import RedirectResponse
+from fastapi.responses import RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy import func, inspect, text
@@ -359,6 +359,11 @@ def _build_student_profile(student: Etudiant, academic_year: str | None = None) 
         "graduation_status": graduation_status,
         "graduation_year": graduation_year,
     }
+
+
+@app.get("/favicon.ico", include_in_schema=False)
+async def favicon() -> Response:
+    return Response(status_code=204)
 
 
 def _parse_date(value: str | None) -> date | None:

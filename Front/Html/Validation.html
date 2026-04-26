@@ -180,9 +180,9 @@
                 <div class="pdf-placeholder-label" id="pageLabel">PDF Preview - Page 1</div>
               </div>
               <div class="pagination-row">
-                <button class="btn-page" onclick="changePage(-1)">Previous</button>
+                <button class="btn-page" id="prevPageBtn" type="button">Previous</button>
                 <span id="pageInfo">Page 1 / 45</span>
-                <button class="btn-page" onclick="changePage(1)">Next</button>
+                <button class="btn-page" id="nextPageBtn" type="button">Next</button>
               </div>
               <div class="zoom-controls">
                 <button class="btn-page" onclick="adjustPreviewZoom(-0.1)">-</button>
@@ -205,7 +205,7 @@
         <div class="right-col">
         <div class="extracted-header">
           <div class="extracted-title">Extracted Data</div>
-          <button class="btn-edit" id="editBtn" onclick="toggleEditMode()">
+          <button class="btn-edit" id="editBtn" type="button">
             <svg id="editBtnIcon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/>
               <path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/>
@@ -255,6 +255,7 @@
           </table>
           <div class="table-actions" id="tableActions">
             <button class="edit-action-btn" id="addModuleBtn" type="button">+ Module</button>
+            <button class="edit-action-btn" id="removeModuleBtn" type="button">- Module</button>
             <button class="edit-action-btn" id="addMatiereBtn" type="button">+ Mati&egrave;re</button>
           </div>
         </div>
