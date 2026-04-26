@@ -5,6 +5,7 @@ import json
 import logging
 import os
 import re
+import shutil
 import threading
 from datetime import datetime
 from datetime import date
@@ -1119,15 +1120,26 @@ def _load_completed_records(limit: int = 50) -> list[dict]:
 
 
 def _delete_completed_record(record_id: str) -> bool:
+    return _delete_completed_record_with_payload(record_id) is not None
+
+
+def _delete_completed_record_with_payload(record_id: str) -> dict | None:
     if not COMPLETED_EXTRACTIONS_ROOT.exists():
-        return False
+        return None
 
     for file in COMPLETED_EXTRACTIONS_ROOT.glob("*.json"):
         try:
             payload = json.loads(file.read_text(encoding="utf-8"))
             batch_records = payload.get("records") or []
-            kept_records = [item for item in batch_records if str(item.get("id")) != record_id]
-            if len(kept_records) == len(batch_records):
+            deleted_record: dict | None = None
+            kept_records: list[dict] = []
+            for item in batch_records:
+                if deleted_record is None and str(item.get("id")) == str(record_id):
+                    deleted_record = item
+                    continue
+                kept_records.append(item)
+
+            if deleted_record is None:
                 continue
 
             if kept_records:
@@ -1136,11 +1148,77 @@ def _delete_completed_record(record_id: str) -> bool:
                 file.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
             else:
                 file.unlink(missing_ok=True)
-            return True
+            return deleted_record
         except Exception:
             continue
 
-    return False
+    return None
+
+
+def _is_path_within_root(path: Path, root: Path) -> bool:
+    try:
+        path.resolve().relative_to(root.resolve())
+        return True
+    except Exception:
+        return False
+
+
+def _prune_empty_parent_dirs(start_dir: Path, root_dir: Path) -> None:
+    current = start_dir
+    while True:
+        if not _is_path_within_root(current, root_dir):
+            return
+        if current.resolve() == root_dir.resolve():
+            return
+        try:
+            current.rmdir()
+        except OSError:
+            return
+        current = current.parent
+
+
+def _cleanup_storage_for_completed_record(record: dict | None) -> dict[str, Any]:
+    if not isinstance(record, dict):
+        return {"deleted_paths": [], "errors": []}
+
+    deleted_paths: list[str] = []
+    errors: list[str] = []
+
+    saved_pdf = _find_saved_pdf_for_completed_record(record)
+    if saved_pdf:
+        try:
+            if saved_pdf.exists() and _is_path_within_root(saved_pdf, PROJECT_ROOT / "tmp"):
+                saved_pdf.unlink(missing_ok=True)
+                deleted_paths.append(str(saved_pdf))
+                _prune_empty_parent_dirs(saved_pdf.parent, UPLOAD_ROOT)
+        except Exception as exc:
+            errors.append(f"upload cleanup failed for {saved_pdf}: {exc}")
+
+    extraction_dirs: set[Path] = set()
+    for page in record.get("pages") or []:
+        image_path = page.get("image_path")
+        if not image_path:
+            continue
+        try:
+            candidate = Path(str(image_path)).resolve()
+        except Exception:
+            continue
+        if _is_path_within_root(candidate, EXTRACTION_ROOT):
+            extraction_dirs.add(candidate.parent)
+
+    for extraction_dir in sorted(extraction_dirs, key=lambda p: len(str(p)), reverse=True):
+        try:
+            if extraction_dir.exists() and _is_path_within_root(extraction_dir, EXTRACTION_ROOT):
+                shutil.rmtree(extraction_dir)
+                deleted_paths.append(str(extraction_dir))
+                _prune_empty_parent_dirs(extraction_dir.parent, EXTRACTION_ROOT)
+        except Exception as exc:
+            errors.append(f"extraction cleanup failed for {extraction_dir}: {exc}")
+
+    return {
+        "deleted_paths": deleted_paths,
+        "errors": errors,
+    }
 
 
 def _upsert_completed_record_snapshot(record_id: str, updated_record: dict) -> bool:
@@ -1351,10 +1429,17 @@ async def get_completed_extractions(limit: int = Query(default=50, ge=1, le=500)
 
 @app.delete("/extract/completed/{record_id}")
 async def delete_completed_extraction(record_id: str) -> dict:
-    deleted = _delete_completed_record(record_id)
-    if not deleted:
+    deleted_record = _delete_completed_record_with_payload(record_id)
+    if not deleted_record:
         raise HTTPException(status_code=404, detail="Completed extraction record not found")
-    return {"status": "ok", "deleted_id": record_id}
+
+    cleanup_report = _cleanup_storage_for_completed_record(deleted_record)
+    return {
+        "status": "ok",
+        "deleted_id": record_id,
+        "deleted_file_name": deleted_record.get("file_name"),
+        "storage_cleanup": cleanup_report,
+    }
 
 
 @app.get("/students")

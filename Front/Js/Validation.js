@@ -59,6 +59,7 @@
   var autosaveDrainPromise = Promise.resolve();
   var autosaveLastSignature = '';
   var isEditModeSaving = false;
+  var isRejectingFile = false;
 
   function normalizeText(value) {
     return String(value || '')
@@ -1901,30 +1902,10 @@
         deleteBtn.title = 'Supprimer ce fichier failed';
         deleteBtn.addEventListener('click', async function (evt) {
           evt.stopPropagation();
-          var okDelete = confirm('Supprimer ce fichier failed de la queue ?');
-          if (!okDelete) {
-            return;
-          }
-          try {
-            if (record.id) {
-              await api.deleteCompletedExtraction(record.id);
-            }
-          } catch (_err) {
-            // fallback local removal below
-          }
-
-          records.splice(index, 1);
-          if (selectedRecordIndex >= records.length) {
-            selectedRecordIndex = Math.max(0, records.length - 1);
-          }
-
-          try {
-            localStorage.setItem('completedExtractions', JSON.stringify(records));
-          } catch (_err2) {
-            // ignore
-          }
-
-          renderQueue();
+          await rejectRecordAtIndex(index, {
+            confirmMessage: 'Supprimer ce fichier failed de la queue ?',
+            hardFailOnApiError: true,
+          });
         });
         item.appendChild(deleteBtn);
       }
@@ -1940,6 +1921,96 @@
     });
 
     renderSelectedPage();
+  }
+
+  function setRejectButtonBusy(busy) {
+    var rejectBtn = document.querySelector('.btn-reject');
+    if (!rejectBtn) {
+      return;
+    }
+    if (busy) {
+      if (!rejectBtn.dataset.originalLabel) {
+        rejectBtn.dataset.originalLabel = rejectBtn.innerHTML;
+      }
+      rejectBtn.disabled = true;
+      rejectBtn.style.opacity = '0.7';
+      rejectBtn.style.cursor = 'not-allowed';
+      rejectBtn.textContent = 'Deleting...';
+      return;
+    }
+
+    rejectBtn.disabled = false;
+    rejectBtn.style.opacity = '';
+    rejectBtn.style.cursor = '';
+    if (rejectBtn.dataset.originalLabel) {
+      rejectBtn.innerHTML = rejectBtn.dataset.originalLabel;
+    }
+  }
+
+  async function rejectRecordAtIndex(index, options) {
+    var opts = options || {};
+    var recordIndex = Number(index);
+    if (!Number.isInteger(recordIndex) || recordIndex < 0 || recordIndex >= records.length) {
+      alert('No file selected to reject.');
+      return false;
+    }
+    if (isRejectingFile) {
+      return false;
+    }
+
+    var record = records[recordIndex];
+    var fileName = record && record.file_name ? String(record.file_name) : ('Document #' + (recordIndex + 1));
+    var confirmMessage = opts.confirmMessage || ('Reject and permanently delete this file?\n\n' + fileName);
+    var shouldDelete = confirm(confirmMessage);
+    if (!shouldDelete) {
+      return false;
+    }
+
+    isRejectingFile = true;
+    var touchesCurrentSelection = recordIndex === selectedRecordIndex;
+    if (touchesCurrentSelection) {
+      setRejectButtonBusy(true);
+    }
+
+    try {
+      if (record && record.id) {
+        await api.deleteCompletedExtraction(record.id);
+      } else if (opts.hardFailOnApiError) {
+        throw new Error('Missing record id for backend deletion.');
+      }
+
+      records.splice(recordIndex, 1);
+      if (selectedRecordIndex >= records.length) {
+        selectedRecordIndex = Math.max(0, records.length - 1);
+      } else if (recordIndex < selectedRecordIndex) {
+        selectedRecordIndex -= 1;
+      }
+      currentPageIndex = 0;
+      writeLocalRecords(records);
+      closePreviewModal();
+      renderQueue();
+      return true;
+    } catch (err) {
+      var message = err && err.message ? err.message : 'Unknown delete error';
+      alert('Failed to delete file "' + fileName + '".\n' + message);
+      return false;
+    } finally {
+      if (touchesCurrentSelection) {
+        setRejectButtonBusy(false);
+      }
+      isRejectingFile = false;
+    }
+  }
+
+  async function rejectCurrentRecord() {
+    if (!records.length) {
+      alert('No file selected to reject.');
+      return;
+    }
+    await rejectRecordAtIndex(selectedRecordIndex, {
+      confirmMessage: 'Reject this file and permanently delete it from storage?',
+      hardFailOnApiError: true,
+    });
   }
 
   function applyEditMode(enabled) {
@@ -2849,8 +2920,8 @@
     }
 
     if (rejectBtn) {
-      rejectBtn.addEventListener('click', function () {
-        alert('Document rejected. Upload a corrected scan from Digitization.');
+      rejectBtn.addEventListener('click', async function () {
+        await rejectCurrentRecord();
       });
     }
 
