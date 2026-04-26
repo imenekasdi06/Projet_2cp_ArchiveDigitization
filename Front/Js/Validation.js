@@ -1502,6 +1502,8 @@
         s2: module.noteS2 != null ? module.noteS2 : module.note_s2,
         s1ExplicitEmpty: module.noteS1ExplicitEmpty === true || module.note_s1_explicit_empty === true,
         s2ExplicitEmpty: module.noteS2ExplicitEmpty === true || module.note_s2_explicit_empty === true,
+        s1Text: module.noteS1Text || module.note_s1_text || '',
+        s2Text: module.noteS2Text || module.note_s2_text || '',
         s1Source: module.noteS1Source || module.note_s1_source || null,
         s2Source: module.noteS2Source || module.note_s2_source || null,
       };
@@ -2287,6 +2289,8 @@
               S2: null,
               S1ExplicitEmpty: false,
               S2ExplicitEmpty: false,
+              S1Text: '',
+              S2Text: '',
               S1Source: 'manual',
               S2Source: 'manual',
             };
@@ -2294,11 +2298,13 @@
           if (targetSem === 'S1' && sem === 'S1') {
             studentsByIndex[studentIndex].modules[index].S1 = parsed.value;
             studentsByIndex[studentIndex].modules[index].S1ExplicitEmpty = parsed.explicitEmpty;
+            studentsByIndex[studentIndex].modules[index].S1Text = value;
             studentsByIndex[studentIndex].modules[index].S1Source = getCellValueSource(cell, 'manual');
           }
           if (targetSem === 'S2' && sem === 'S2') {
             studentsByIndex[studentIndex].modules[index].S2 = parsed.value;
             studentsByIndex[studentIndex].modules[index].S2ExplicitEmpty = parsed.explicitEmpty;
+            studentsByIndex[studentIndex].modules[index].S2Text = value;
             studentsByIndex[studentIndex].modules[index].S2Source = getCellValueSource(cell, 'manual');
           }
         }
@@ -2316,6 +2322,8 @@
           noteS2: entry.S2 != null ? entry.S2 : null,
           noteS1ExplicitEmpty: entry.S1ExplicitEmpty === true,
           noteS2ExplicitEmpty: entry.S2ExplicitEmpty === true,
+          noteS1Text: entry.S1Text || '',
+          noteS2Text: entry.S2Text || '',
           noteS1Source: entry.S1Source || null,
           noteS2Source: entry.S2Source || null,
         };
@@ -2632,7 +2640,7 @@
       students.forEach(function (student, studentIndex) {
         var modules = [];
 
-        if (isCurrentPage) {
+      if (isCurrentPage) {
           modules = (Array.isArray(student.modules) ? student.modules : []).map(function (module, moduleIndex) {
             return {
               index: moduleIndex,
@@ -2641,6 +2649,8 @@
               noteS2: module ? toAcademicNumberOrNull(module.noteS2) : null,
               noteS1ExplicitEmpty: module && module.noteS1ExplicitEmpty === true,
               noteS2ExplicitEmpty: module && module.noteS2ExplicitEmpty === true,
+              noteS1Text: module && module.noteS1Text ? String(module.noteS1Text) : '',
+              noteS2Text: module && module.noteS2Text ? String(module.noteS2Text) : '',
             };
           });
         } else {
@@ -2652,6 +2662,10 @@
               abrevRaw: module && module.code ? module.code : (def.label || ''),
               noteS1: toAcademicNumberOrNull(module.s1),
               noteS2: toAcademicNumberOrNull(module.s2),
+              noteS1ExplicitEmpty: module && module.s1ExplicitEmpty === true,
+              noteS2ExplicitEmpty: module && module.s2ExplicitEmpty === true,
+              noteS1Text: module && module.s1Text ? String(module.s1Text) : '',
+              noteS2Text: module && module.s2Text ? String(module.s2Text) : '',
             };
           });
         }
@@ -2668,6 +2682,22 @@
     });
 
     return snapshots;
+  }
+
+  function isExplicitEmptyModuleNote(moduleEntry, semKey) {
+    if (!moduleEntry) {
+      return false;
+    }
+    var explicitFlag = semKey === 'S1'
+      ? moduleEntry.noteS1ExplicitEmpty === true
+      : moduleEntry.noteS2ExplicitEmpty === true;
+    if (explicitFlag) {
+      return true;
+    }
+    var rawText = semKey === 'S1'
+      ? String(moduleEntry.noteS1Text || '').trim()
+      : String(moduleEntry.noteS2Text || '').trim();
+    return rawText === '/' || rawText === '／';
   }
 
   function validateRecordModulesBeforeDatabaseSave(record, currentPage, options) {
@@ -2726,8 +2756,8 @@
         var abrevKey = normalizeModuleAbrev(moduleEntry.abrevRaw);
         var hasS1 = moduleEntry.noteS1 != null;
         var hasS2 = moduleEntry.noteS2 != null;
-        var explicitEmptyS1 = moduleEntry.noteS1ExplicitEmpty === true;
-        var explicitEmptyS2 = moduleEntry.noteS2ExplicitEmpty === true;
+        var explicitEmptyS1 = isExplicitEmptyModuleNote(moduleEntry, 'S1');
+        var explicitEmptyS2 = isExplicitEmptyModuleNote(moduleEntry, 'S2');
         var tableModuleByName = abrevKey ? tableMap[abrevKey] : null;
         var tableModuleByIndex = tableOrdered[moduleEntry.index] || null;
         var tableModule = tableModuleByName || tableModuleByIndex;
