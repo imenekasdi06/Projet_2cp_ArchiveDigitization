@@ -622,7 +622,8 @@
     if (idx === -1) {
       return null;
     }
-    return normalized.slice(idx);
+    // Encode spaces and other special characters so FastAPI static files can serve the image.
+    return encodeURI(normalized.slice(idx));
   }
 
   function updatePreviewZoomDisplay() {
@@ -732,6 +733,22 @@
     }
     var num = Number(value);
     return Number.isFinite(num) ? num : null;
+  }
+
+  function parseOptionalAcademicCell(value) {
+    var text = String(value == null ? '' : value).trim();
+    if (!text) {
+      return { value: null, explicitEmpty: false };
+    }
+    if (text === '/' || text === '／') {
+      return { value: null, explicitEmpty: true };
+    }
+    var normalized = text.replace(',', '.');
+    var num = Number(normalized);
+    return {
+      value: Number.isFinite(num) ? num : null,
+      explicitEmpty: false,
+    };
   }
 
   function parseStudentsFromResult(resultObj) {
@@ -1199,6 +1216,8 @@
         code: module.code || module.name || '',
         s1: module.noteS1 != null ? module.noteS1 : module.note_s1,
         s2: module.noteS2 != null ? module.noteS2 : module.note_s2,
+        s1ExplicitEmpty: module.noteS1ExplicitEmpty === true || module.note_s1_explicit_empty === true,
+        s2ExplicitEmpty: module.noteS2ExplicitEmpty === true || module.note_s2_explicit_empty === true,
       };
     });
   }
@@ -1828,15 +1847,22 @@
         if (moduleMatch) {
           var index = moduleMatch[1];
           var targetSem = moduleMatch[2].toUpperCase();
-          var num = value === '' ? null : Number(value);
+          var parsed = parseOptionalAcademicCell(value);
           if (!studentsByIndex[studentIndex].modules[index]) {
-            studentsByIndex[studentIndex].modules[index] = { S1: null, S2: null };
+            studentsByIndex[studentIndex].modules[index] = {
+              S1: null,
+              S2: null,
+              S1ExplicitEmpty: false,
+              S2ExplicitEmpty: false,
+            };
           }
           if (targetSem === 'S1' && sem === 'S1') {
-            studentsByIndex[studentIndex].modules[index].S1 = Number.isFinite(num) ? num : null;
+            studentsByIndex[studentIndex].modules[index].S1 = parsed.value;
+            studentsByIndex[studentIndex].modules[index].S1ExplicitEmpty = parsed.explicitEmpty;
           }
           if (targetSem === 'S2' && sem === 'S2') {
-            studentsByIndex[studentIndex].modules[index].S2 = Number.isFinite(num) ? num : null;
+            studentsByIndex[studentIndex].modules[index].S2 = parsed.value;
+            studentsByIndex[studentIndex].modules[index].S2ExplicitEmpty = parsed.explicitEmpty;
           }
         }
       });
@@ -1851,6 +1877,8 @@
           coef: def.coefficient != null ? def.coefficient : null,
           noteS1: entry.S1 != null ? entry.S1 : null,
           noteS2: entry.S2 != null ? entry.S2 : null,
+          noteS1ExplicitEmpty: entry.S1ExplicitEmpty === true,
+          noteS2ExplicitEmpty: entry.S2ExplicitEmpty === true,
         };
       });
       return {
@@ -2160,6 +2188,8 @@
               abrevRaw: module && module.name != null ? module.name : '',
               noteS1: module ? toAcademicNumberOrNull(module.noteS1) : null,
               noteS2: module ? toAcademicNumberOrNull(module.noteS2) : null,
+              noteS1ExplicitEmpty: module && module.noteS1ExplicitEmpty === true,
+              noteS2ExplicitEmpty: module && module.noteS2ExplicitEmpty === true,
             };
           });
         } else {
@@ -2245,6 +2275,8 @@
         var abrevKey = normalizeModuleAbrev(moduleEntry.abrevRaw);
         var hasS1 = moduleEntry.noteS1 != null;
         var hasS2 = moduleEntry.noteS2 != null;
+        var explicitEmptyS1 = moduleEntry.noteS1ExplicitEmpty === true;
+        var explicitEmptyS2 = moduleEntry.noteS2ExplicitEmpty === true;
         var tableModuleByName = abrevKey ? tableMap[abrevKey] : null;
         var tableModuleByIndex = tableOrdered[moduleEntry.index] || null;
         var tableModule = tableModuleByName || tableModuleByIndex;
@@ -2276,7 +2308,7 @@
           });
         }
 
-        if (!hasS1 && tableModule.coefS1 != null) {
+        if (!hasS1 && tableModule.coefS1 != null && !explicitEmptyS1) {
           errors.push('Page ' + snapshot.pageNumber + ' - ' + snapshot.studentName + ': note S1 manquante pour "' + tableModule.abrev + '" alors que coef S1 est renseigne dans table_de_matieres.');
           pushIssueForPage(snapshot.page, {
             kind: 'missing-note-required',
@@ -2298,7 +2330,7 @@
           });
         }
 
-        if (!hasS2 && tableModule.coefS2 != null) {
+        if (!hasS2 && tableModule.coefS2 != null && !explicitEmptyS2) {
           errors.push('Page ' + snapshot.pageNumber + ' - ' + snapshot.studentName + ': note S2 manquante pour "' + tableModule.abrev + '" alors que coef S2 est renseigne dans table_de_matieres.');
           pushIssueForPage(snapshot.page, {
             kind: 'missing-note-required',
@@ -2366,6 +2398,16 @@
     }
 
     return { page: page, record: record };
+  }
+
+  function persistCurrentPageEditsLocally() {
+    var synced = syncCurrentPageDataToRecord({ allowEmptyStudents: true });
+    if (!synced || !synced.record || !synced.page) {
+      return false;
+    }
+
+    saveCurrentRecordLocally();
+    return true;
   }
 
   async function performAutosave(reason) {
@@ -2565,6 +2607,7 @@
       return;
     }
 
+    persistCurrentPageEditsLocally();
     await requestAutosave('page-navigation', true);
     currentPageIndex = Math.max(0, Math.min(pages.length - 1, currentPageIndex + dir));
     renderSelectedPage();
