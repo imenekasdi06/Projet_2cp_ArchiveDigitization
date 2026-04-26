@@ -929,7 +929,18 @@
         nom: split.nom,
         prenom: split.prenom,
         matricule: student.matricule || null,
-        modules: Array.isArray(result.modules) ? result.modules : [],
+        modules: (Array.isArray(result.modules) ? result.modules : []).map(function (module) {
+          return {
+            code: module.code || module.name || module.module || '',
+            name: module.name || module.code || module.module || '',
+            noteS1: module.noteS1 != null ? module.noteS1 : module.note_s1,
+            noteS2: module.noteS2 != null ? module.noteS2 : module.note_s2,
+            noteS1ExplicitEmpty: module.noteS1ExplicitEmpty === true || module.note_s1_explicit_empty === true,
+            noteS2ExplicitEmpty: module.noteS2ExplicitEmpty === true || module.note_s2_explicit_empty === true,
+            noteS1Source: module.noteS1Source || module.note_s1_source || null,
+            noteS2Source: module.noteS2Source || module.note_s2_source || null,
+          };
+        }),
         decision: pickFirstNonEmpty([
           student.final_decision,
           student.decisionFinaleDuConseil,
@@ -983,7 +994,18 @@
           nom: student.nom || '',
           prenom: student.prenom || '',
           matricule: student.matricule || null,
-          modules: Array.isArray(student.modules) ? student.modules : [],
+          modules: (Array.isArray(student.modules) ? student.modules : []).map(function (module) {
+            return {
+              code: module.code || module.name || module.module || '',
+              name: module.name || module.code || module.module || '',
+              noteS1: module.noteS1 != null ? module.noteS1 : module.note_s1,
+              noteS2: module.noteS2 != null ? module.noteS2 : module.note_s2,
+              noteS1ExplicitEmpty: module.noteS1ExplicitEmpty === true || module.note_s1_explicit_empty === true,
+              noteS2ExplicitEmpty: module.noteS2ExplicitEmpty === true || module.note_s2_explicit_empty === true,
+              noteS1Source: module.noteS1Source || module.note_s1_source || null,
+              noteS2Source: module.noteS2Source || module.note_s2_source || null,
+            };
+          }),
           decision: pickFirstNonEmpty([student.final_decision, student.decisionFinaleDuConseil, student.decision_june, student.decisionDeJuin, student.decision]),
           avg_s1: toFiniteNumberOrNull(avgS1Value),
           avg_s2: toFiniteNumberOrNull(avgS2Value),
