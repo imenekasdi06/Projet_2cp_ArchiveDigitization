@@ -189,6 +189,9 @@
                 <span id="zoomValue">100%</span>
                 <button class="btn-page" onclick="adjustPreviewZoom(0.1)">+</button>
                 <button class="btn-page" onclick="resetPreviewZoom()">Reset</button>
+                <button class="btn-page" onclick="rotatePreview(-90)">⟲</button>
+                <button class="btn-page" onclick="rotatePreview(90)">⟳</button>
+                <button class="btn-page" onclick="resetPreviewRotation()">Reset Rot</button>
               </div>
               <div class="action-row">
                 <button class="btn-validate">&#10003; Validate &amp; Save</button>
@@ -271,6 +274,13 @@
     </div><!-- end content-area -->
   </div><!-- end main -->
 </div><!-- end app -->
+
+<div class="preview-modal" id="previewModal" aria-hidden="true">
+  <div class="preview-modal-content" role="dialog" aria-modal="true" aria-label="Document preview">
+    <button class="preview-modal-close" id="previewModalClose" type="button" aria-label="Close preview">&times;</button>
+    <img class="preview-modal-image" id="previewModalImage" alt="Document preview enlarged">
+  </div>
+</div>
 
 <script src="../Js/apiClient.js"></script>
 <script src="../Js/Validation.js"></script>

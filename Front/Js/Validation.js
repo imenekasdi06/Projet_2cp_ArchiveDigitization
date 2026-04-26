@@ -24,6 +24,9 @@
   var addModuleBtn = document.getElementById('addModuleBtn');
   var addMatiereBtn = document.getElementById('addMatiereBtn');
   var previewCard = document.querySelector('.pdf-placeholder');
+  var previewModal = document.getElementById('previewModal');
+  var previewModalImage = document.getElementById('previewModalImage');
+  var previewModalClose = document.getElementById('previewModalClose');
   var warningBox = document.querySelector('.warning-box');
   var pageExtractionInfo = document.getElementById('pageExtractionInfo');
   var zoomValueEl = document.getElementById('zoomValue');
@@ -42,6 +45,10 @@
   var previewDragging = false;
   var previewDragStartX = 0;
   var previewDragStartY = 0;
+  var previewSuppressClick = false;
+  var previewRotationByPageKey = {};
+  var previewImageUrl = null;
+  var previewModalOpen = false;
   var currentPageType = 'unknown';
   var moduleValidationHighlightCount = 0;
   var moduleValidationIssuesByPageKey = {};
@@ -51,6 +58,8 @@
   var autosavePendingReason = null;
   var autosaveDrainPromise = Promise.resolve();
   var autosaveLastSignature = '';
+  var isEditModeSaving = false;
+  var isRejectingFile = false;
 
   function normalizeText(value) {
     return String(value || '')
@@ -273,6 +282,64 @@
     }
   }
 
+  function getRecordIdentityKey(record) {
+    if (!record || typeof record !== 'object') {
+      return '';
+    }
+    var id = String(record.id || '').trim();
+    if (id) {
+      return 'id::' + id;
+    }
+    var batchId = String(record.batch_id || '').trim();
+    var fileName = String(record.file_name || '').trim().toLowerCase();
+    if (batchId && fileName) {
+      return 'batch_file::' + batchId + '::' + fileName;
+    }
+    if (fileName) {
+      return 'file::' + fileName;
+    }
+    return '';
+  }
+
+  function mergeRecordsPreferLocal(backendRecords, localRecords) {
+    var backend = Array.isArray(backendRecords) ? backendRecords : [];
+    var local = Array.isArray(localRecords) ? localRecords : [];
+    if (!backend.length) {
+      return local.slice();
+    }
+    if (!local.length) {
+      return backend.slice();
+    }
+
+    var localByKey = {};
+    local.forEach(function (record) {
+      var key = getRecordIdentityKey(record);
+      if (key) {
+        localByKey[key] = record;
+      }
+    });
+
+    var usedKeys = {};
+    var merged = backend.map(function (record) {
+      var key = getRecordIdentityKey(record);
+      if (key && localByKey[key]) {
+        usedKeys[key] = true;
+        return localByKey[key];
+      }
+      return record;
+    });
+
+    local.forEach(function (record) {
+      var key = getRecordIdentityKey(record);
+      if (!key || usedKeys[key]) {
+        return;
+      }
+      merged.push(record);
+    });
+
+    return merged;
+  }
+
   function readValidationSelection() {
     try {
       var raw = window.sessionStorage.getItem(VALIDATION_SELECTION_STORAGE_KEY);
@@ -370,18 +437,20 @@
   }
 
   async function loadRecords() {
+    var localRecords = readLocalRecords();
+
     try {
       var response = await api.getCompletedExtractions(100);
       var backendRecords = Array.isArray(response.records) ? response.records : [];
       if (backendRecords.length) {
-        records = backendRecords;
+        records = mergeRecordsPreferLocal(backendRecords, localRecords);
         writeLocalRecords(records);
         return;
       }
     } catch (_err) {
       // fallback below
     }
-    records = readLocalRecords();
+    records = localRecords;
   }
 
   function getSelectedRecord() {
@@ -641,7 +710,56 @@
         previewCard.style.backgroundPosition = 'center';
         previewCard.style.cursor = 'default';
       }
+      previewCard.style.transform = 'rotate(' + getCurrentPreviewRotation() + 'deg)';
     }
+
+    if (previewModalImage && previewModalOpen) {
+      previewModalImage.style.transform = 'rotate(' + getCurrentPreviewRotation() + 'deg)';
+    }
+  }
+
+  function getCurrentPreviewKey() {
+    var record = getSelectedRecord();
+    var page = getCurrentPage();
+    if (!record || !page) {
+      return null;
+    }
+    var recordId = String(record.id || record.file_name || 'record');
+    var pageNum = String(Number(page.page_number || (currentPageIndex + 1)));
+    return recordId + '::' + pageNum;
+  }
+
+  function getCurrentPreviewRotation() {
+    var key = getCurrentPreviewKey();
+    if (!key) {
+      return 0;
+    }
+    return Number(previewRotationByPageKey[key] || 0);
+  }
+
+  function rotatePreview(delta) {
+    var key = getCurrentPreviewKey();
+    if (!key || !previewHasImage) {
+      return;
+    }
+    var current = Number(previewRotationByPageKey[key] || 0);
+    var next = current + Number(delta || 0);
+    if (!Number.isFinite(next)) {
+      next = current;
+    }
+    while (next >= 360) next -= 360;
+    while (next < 0) next += 360;
+    previewRotationByPageKey[key] = next;
+    updatePreviewZoomDisplay();
+  }
+
+  function resetPreviewRotation() {
+    var key = getCurrentPreviewKey();
+    if (!key) {
+      return;
+    }
+    previewRotationByPageKey[key] = 0;
+    updatePreviewZoomDisplay();
   }
 
   function adjustPreviewZoom(delta) {
@@ -676,6 +794,7 @@
 
     if (previewCard) {
       var imageUrl = page ? toTmpUrl(page.image_path) : null;
+      previewImageUrl = imageUrl;
       previewHasImage = Boolean(imageUrl);
       previewCard.style.backgroundPosition = 'center';
       previewCard.style.backgroundRepeat = 'no-repeat';
@@ -686,7 +805,41 @@
         previewOffsetY = 0;
       }
       updatePreviewZoomDisplay();
+      syncPreviewModalImage();
     }
+  }
+
+  function syncPreviewModalImage() {
+    if (!previewModalImage) {
+      return;
+    }
+    if (!previewImageUrl) {
+      previewModalImage.removeAttribute('src');
+      return;
+    }
+    previewModalImage.src = previewImageUrl;
+    previewModalImage.style.transform = 'rotate(' + getCurrentPreviewRotation() + 'deg)';
+  }
+
+  function openPreviewModal() {
+    if (!previewModal || !previewHasImage) {
+      return;
+    }
+    syncPreviewModalImage();
+    previewModal.classList.add('open');
+    previewModal.setAttribute('aria-hidden', 'false');
+    document.body.classList.add('validation-modal-open');
+    previewModalOpen = true;
+  }
+
+  function closePreviewModal() {
+    if (!previewModal) {
+      return;
+    }
+    previewModal.classList.remove('open');
+    previewModal.setAttribute('aria-hidden', 'true');
+    document.body.classList.remove('validation-modal-open');
+    previewModalOpen = false;
   }
 
   function panPreview(deltaX, deltaY) {
@@ -1150,6 +1303,7 @@
     applyEditMode(true);
     syncTableActionsWidth();
     refreshModuleValidationState();
+    requestAutosave('add-matiere', false);
   }
 
   function addModuleColumn() {
@@ -1198,6 +1352,8 @@
     applyEditMode(true);
     syncTableActionsWidth();
     refreshModuleValidationState();
+    recomputeStudentAveragesInTable();
+    requestAutosave('add-module', false);
   }
 
   function getTableColumnCount(moduleCount) {
@@ -1231,6 +1387,55 @@
     }
     var total = values.reduce(function (acc, value) { return acc + value; }, 0);
     return total / values.length;
+  }
+
+  function recomputeStudentAveragesInTable() {
+    if (!tableBody || currentPageType === 'table_de_matieres') {
+      return;
+    }
+
+    var studentRows = tableBody.querySelectorAll('tr[data-student-index][data-sem="S1"]');
+    studentRows.forEach(function (rowS1) {
+      var studentIndex = String(rowS1.dataset.studentIndex || '');
+      var rowS2 = tableBody.querySelector('tr[data-student-index="' + studentIndex + '"][data-sem="S2"]');
+      if (!rowS2) {
+        return;
+      }
+
+      var modules = [];
+      rowS1.querySelectorAll('td[data-field^="module_"][data-field$="_s1"]').forEach(function (cellS1) {
+        var field = String(cellS1.dataset.field || '');
+        var match = field.match(/^module_(\d+)_s1$/);
+        if (!match) {
+          return;
+        }
+        var idx = Number(match[1]);
+        var s2Cell = rowS2.querySelector('td[data-field="module_' + idx + '_s2"]');
+        modules.push({
+          s1: toAcademicNumberOrNull(cellS1.textContent.trim()),
+          s2: s2Cell ? toAcademicNumberOrNull(s2Cell.textContent.trim()) : null,
+        });
+      });
+
+      var avgS1 = computeAverageFromModules(modules, 's1');
+      var avgS2 = computeAverageFromModules(modules, 's2');
+      var annual = null;
+      if (avgS1 != null && avgS2 != null) {
+        annual = (avgS1 + avgS2) / 2;
+      } else if (avgS1 != null) {
+        annual = avgS1;
+      } else if (avgS2 != null) {
+        annual = avgS2;
+      }
+
+      var avgS1Cell = rowS1.querySelector('td[data-field="avg_s1"]');
+      var avgS2Cell = rowS2.querySelector('td[data-field="avg_s2"]');
+      var annualCell = rowS1.querySelector('td[data-field="annual_avg"]');
+
+      if (avgS1Cell) avgS1Cell.textContent = formatAcademicValue(avgS1, 2);
+      if (avgS2Cell) avgS2Cell.textContent = formatAcademicValue(avgS2, 2);
+      if (annualCell) annualCell.textContent = formatAcademicValue(annual, 2);
+    });
   }
 
   function formatAcademicValue(value, decimals) {
@@ -1676,6 +1881,7 @@
     }
     renderStudentsTable();
     refreshModuleValidationState();
+    recomputeStudentAveragesInTable();
     syncTableActionsWidth();
     if (editMode) {
       applyEditMode(true);
@@ -1715,30 +1921,10 @@
         deleteBtn.title = 'Supprimer ce fichier failed';
         deleteBtn.addEventListener('click', async function (evt) {
           evt.stopPropagation();
-          var okDelete = confirm('Supprimer ce fichier failed de la queue ?');
-          if (!okDelete) {
-            return;
-          }
-          try {
-            if (record.id) {
-              await api.deleteCompletedExtraction(record.id);
-            }
-          } catch (_err) {
-            // fallback local removal below
-          }
-
-          records.splice(index, 1);
-          if (selectedRecordIndex >= records.length) {
-            selectedRecordIndex = Math.max(0, records.length - 1);
-          }
-
-          try {
-            localStorage.setItem('completedExtractions', JSON.stringify(records));
-          } catch (_err2) {
-            // ignore
-          }
-
-          renderQueue();
+          await rejectRecordAtIndex(index, {
+            confirmMessage: 'Supprimer ce fichier failed de la queue ?',
+            hardFailOnApiError: true,
+          });
         });
         item.appendChild(deleteBtn);
       }
@@ -1754,6 +1940,96 @@
     });
 
     renderSelectedPage();
+  }
+
+  function setRejectButtonBusy(busy) {
+    var rejectBtn = document.querySelector('.btn-reject');
+    if (!rejectBtn) {
+      return;
+    }
+    if (busy) {
+      if (!rejectBtn.dataset.originalLabel) {
+        rejectBtn.dataset.originalLabel = rejectBtn.innerHTML;
+      }
+      rejectBtn.disabled = true;
+      rejectBtn.style.opacity = '0.7';
+      rejectBtn.style.cursor = 'not-allowed';
+      rejectBtn.textContent = 'Deleting...';
+      return;
+    }
+
+    rejectBtn.disabled = false;
+    rejectBtn.style.opacity = '';
+    rejectBtn.style.cursor = '';
+    if (rejectBtn.dataset.originalLabel) {
+      rejectBtn.innerHTML = rejectBtn.dataset.originalLabel;
+    }
+  }
+
+  async function rejectRecordAtIndex(index, options) {
+    var opts = options || {};
+    var recordIndex = Number(index);
+    if (!Number.isInteger(recordIndex) || recordIndex < 0 || recordIndex >= records.length) {
+      alert('No file selected to reject.');
+      return false;
+    }
+    if (isRejectingFile) {
+      return false;
+    }
+
+    var record = records[recordIndex];
+    var fileName = record && record.file_name ? String(record.file_name) : ('Document #' + (recordIndex + 1));
+    var confirmMessage = opts.confirmMessage || ('Reject and permanently delete this file?\n\n' + fileName);
+    var shouldDelete = confirm(confirmMessage);
+    if (!shouldDelete) {
+      return false;
+    }
+
+    isRejectingFile = true;
+    var touchesCurrentSelection = recordIndex === selectedRecordIndex;
+    if (touchesCurrentSelection) {
+      setRejectButtonBusy(true);
+    }
+
+    try {
+      if (record && record.id) {
+        await api.deleteCompletedExtraction(record.id);
+      } else if (opts.hardFailOnApiError) {
+        throw new Error('Missing record id for backend deletion.');
+      }
+
+      records.splice(recordIndex, 1);
+      if (selectedRecordIndex >= records.length) {
+        selectedRecordIndex = Math.max(0, records.length - 1);
+      } else if (recordIndex < selectedRecordIndex) {
+        selectedRecordIndex -= 1;
+      }
+      currentPageIndex = 0;
+      writeLocalRecords(records);
+      closePreviewModal();
+      renderQueue();
+      return true;
+    } catch (err) {
+      var message = err && err.message ? err.message : 'Unknown delete error';
+      alert('Failed to delete file "' + fileName + '".\n' + message);
+      return false;
+    } finally {
+      if (touchesCurrentSelection) {
+        setRejectButtonBusy(false);
+      }
+      isRejectingFile = false;
+    }
+  }
+
+  async function rejectCurrentRecord() {
+    if (!records.length) {
+      alert('No file selected to reject.');
+      return;
+    }
+    await rejectRecordAtIndex(selectedRecordIndex, {
+      confirmMessage: 'Reject this file and permanently delete it from storage?',
+      hardFailOnApiError: true,
+    });
   }
 
   function applyEditMode(enabled) {
@@ -1881,14 +2157,26 @@
           noteS2ExplicitEmpty: entry.S2ExplicitEmpty === true,
         };
       });
+      var modulesForS1 = modules.map(function (module) { return { s1: module.noteS1 }; });
+      var modulesForS2 = modules.map(function (module) { return { s2: module.noteS2 }; });
+      var computedAvgS1 = computeAverageFromModules(modulesForS1, 's1');
+      var computedAvgS2 = computeAverageFromModules(modulesForS2, 's2');
+      var computedAnnual = null;
+      if (computedAvgS1 != null && computedAvgS2 != null) {
+        computedAnnual = (computedAvgS1 + computedAvgS2) / 2;
+      } else if (computedAvgS1 != null) {
+        computedAnnual = computedAvgS1;
+      } else if (computedAvgS2 != null) {
+        computedAnnual = computedAvgS2;
+      }
       return {
         nom: student.nom,
         prenom: student.prenom,
         matricule: student.matricule,
         is_first_year: false,
-        avg_s1: student.avg_s1,
-        avg_s2: student.avg_s2,
-        annual_avg: student.annual_avg,
+        avg_s1: computedAvgS1,
+        avg_s2: computedAvgS2,
+        annual_avg: computedAnnual,
         rank_s1: student.rank_s1,
         rank_s2: student.rank_s2,
         annual_rank: student.annual_rank,
@@ -2371,6 +2659,10 @@
   }
 
   function saveCurrentRecordLocally() {
+    var record = getSelectedRecord();
+    if (record && typeof record === 'object') {
+      record._validation_saved_at = new Date().toISOString();
+    }
     writeLocalRecords(records);
   }
 
@@ -2482,13 +2774,26 @@
     return Promise.resolve();
   }
 
-  async function saveCurrentPageChanges(syncToDatabase) {
-    var shouldSyncToDatabase = syncToDatabase !== false;
+  function normalizeSaveOptions(syncToDatabaseOrOptions) {
+    if (typeof syncToDatabaseOrOptions === 'object' && syncToDatabaseOrOptions !== null) {
+      return syncToDatabaseOrOptions;
+    }
+    return {
+      syncToDatabase: syncToDatabaseOrOptions,
+    };
+  }
+
+  async function saveCurrentPageChanges(syncToDatabaseOrOptions) {
+    var options = normalizeSaveOptions(syncToDatabaseOrOptions);
+    var shouldSyncToDatabase = options.syncToDatabase !== false;
+    var enforceModuleValidation = options.enforceModuleValidation === true;
+    var requireNameCheck = options.requireNameCheck === true;
+    var source = String(options.source || (enforceModuleValidation ? 'validation_submit' : 'validation_edit'));
 
     if (shouldSyncToDatabase) {
       setSyncReportStatus('pending', 'Syncing...');
-      var nameCheck = await validateStudentNameRows();
-      if (nameCheck.invalidRows > 0) {
+      var nameCheck = requireNameCheck ? await validateStudentNameRows() : { invalidRows: 0 };
+      if (requireNameCheck && nameCheck.invalidRows > 0) {
         var proceed = confirm(
           nameCheck.invalidRows + ' etudiant(s) ont un nom/prenom introuvable en BDD.\n' +
           'Voulez-vous enregistrer les changements quand meme ?'
@@ -2517,7 +2822,9 @@
 
     if (String(result.type || '') === 'table_de_matieres') {
       result.matieres = collectMatieresFromTable();
-         if (shouldSyncToDatabase) {
+      saveCurrentRecordLocally();
+      if (shouldSyncToDatabase) {
+        if (enforceModuleValidation) {
         var tableValidation = validateRecordModulesBeforeDatabaseSave(record, page, {
           applyHighlights: true,
           suppressNoTableError: false,
@@ -2532,19 +2839,18 @@
           }
           return;
         }
+        }
 
         try {
           var tableSync = await api.saveValidationRecord({
             record_id: record.id || null,
             record: record,
-            source: 'validation_edit',
+            source: source,
           });
           renderSyncReport(tableSync, false);
         } catch (err) {
           renderSyncReport(err && err.message ? err.message : err, true);
         }
-      } else {
-        alert('Changes saved locally for table_de_matieres page. Click Validate and Save to sync to database.');
       }
       return;
     }
@@ -2562,38 +2868,43 @@
 
     saveCurrentRecordLocally();
     if (shouldSyncToDatabase) {
-      var moduleValidation = validateRecordModulesBeforeDatabaseSave(record, page, {
-        applyHighlights: true,
-        suppressNoTableError: false,
-      });
-      if (!moduleValidation.ok) {
-        setSyncReportStatus('error', 'Blocked');
-        if (syncReportMeta) {
-          syncReportMeta.textContent = 'Validation failed before database sync';
+      if (enforceModuleValidation) {
+        var moduleValidation = validateRecordModulesBeforeDatabaseSave(record, page, {
+          applyHighlights: true,
+          suppressNoTableError: false,
+        });
+        if (!moduleValidation.ok) {
+          setSyncReportStatus('error', 'Blocked');
+          if (syncReportMeta) {
+            syncReportMeta.textContent = 'Validation failed before database sync';
+          }
+          if (syncReportBody) {
+            syncReportBody.textContent = moduleValidation.message;
+          }
+          return;
         }
-        if (syncReportBody) {
-          syncReportBody.textContent = moduleValidation.message;
-        }
-        return;
       }
 
       try {
         var syncReport = await api.saveValidationRecord({
           record_id: record.id || null,
           record: record,
-          source: 'validation_edit',
+          source: source,
         });
         renderSyncReport(syncReport, false);
       } catch (err) {
         renderSyncReport(err && err.message ? err.message : err, true);
       }
-    } else {
-      alert('Changes saved locally. Click Validate and Save to sync to database.');
     }
   }
 
   async function saveValidatedStudents() {
-    return saveCurrentPageChanges(true);
+    return saveCurrentPageChanges({
+      syncToDatabase: true,
+      enforceModuleValidation: true,
+      requireNameCheck: true,
+      source: 'validation_submit',
+    });
   }
 
   async function changePage(dir) {
@@ -2613,13 +2924,31 @@
     renderSelectedPage();
   }
 
-  function toggleEditMode() {
-    editMode = !editMode;
-    applyEditMode(editMode);
-    refreshModuleValidationState();
+  async function toggleEditMode() {
+    if (isEditModeSaving) {
+      return;
+    }
 
     if (!editMode) {
-      saveCurrentPageChanges(false);
+      editMode = true;
+      applyEditMode(true);
+      refreshModuleValidationState();
+      return;
+    }
+
+    isEditModeSaving = true;
+    try {
+      await saveCurrentPageChanges({
+        syncToDatabase: true,
+        enforceModuleValidation: false,
+        requireNameCheck: false,
+        source: 'validation_save_changes',
+      });
+      editMode = false;
+      applyEditMode(false);
+      refreshModuleValidationState();
+    } finally {
+      isEditModeSaving = false;
     }
   }
 
@@ -2634,8 +2963,8 @@
     }
 
     if (rejectBtn) {
-      rejectBtn.addEventListener('click', function () {
-        alert('Document rejected. Upload a corrected scan from Digitization.');
+      rejectBtn.addEventListener('click', async function () {
+        await rejectCurrentRecord();
       });
     }
 
@@ -2656,6 +2985,7 @@
     window.addEventListener('resize', syncTableActionsWidth);
 
     function onValidationEditableInput() {
+      recomputeStudentAveragesInTable();
       refreshModuleValidationState();
       requestAutosave('field-input', false);
     }
@@ -2695,6 +3025,33 @@
     }, { passive: false });
   }
 
+  function setupRouteLeaveAutosave() {
+    var links = Array.prototype.slice.call(document.querySelectorAll('a[href]'));
+    links.forEach(function (link) {
+      link.addEventListener('click', async function (evt) {
+        if (evt.defaultPrevented) {
+          return;
+        }
+        if (evt.button !== 0 || evt.metaKey || evt.ctrlKey || evt.shiftKey || evt.altKey) {
+          return;
+        }
+        var href = link.getAttribute('href');
+        if (!href || href[0] === '#' || /^javascript:/i.test(href)) {
+          return;
+        }
+        evt.preventDefault();
+        try {
+          syncCurrentPageDataToRecord({ allowEmptyStudents: true });
+          saveCurrentRecordLocally();
+          await requestAutosave('route-leave', true);
+        } catch (_err) {
+          // Keep navigation working even if save fails.
+        }
+        window.location.href = href;
+      });
+    });
+  }
+
   async function init() {
     window.addEventListener('beforeunload', function () {
       syncCurrentPageDataToRecord({ allowEmptyStudents: true });
@@ -2728,9 +3085,18 @@
           return;
         }
         previewDragging = true;
+        previewSuppressClick = false;
         previewDragStartX = evt.clientX;
         previewDragStartY = evt.clientY;
         updatePreviewZoomDisplay();
+      });
+
+      previewCard.addEventListener('click', function () {
+        if (previewSuppressClick) {
+          previewSuppressClick = false;
+          return;
+        }
+        openPreviewModal();
       });
 
       document.addEventListener('mousemove', function (evt) {
@@ -2739,6 +3105,9 @@
         }
         var dx = evt.clientX - previewDragStartX;
         var dy = evt.clientY - previewDragStartY;
+        if (Math.abs(dx) > 1 || Math.abs(dy) > 1) {
+          previewSuppressClick = true;
+        }
         previewDragStartX = evt.clientX;
         previewDragStartY = evt.clientY;
         panPreview(dx, dy);
@@ -2752,10 +3121,31 @@
         updatePreviewZoomDisplay();
       });
     }
+
+    if (previewModal) {
+      previewModal.addEventListener('click', function (evt) {
+        if (evt.target === previewModal) {
+          closePreviewModal();
+        }
+      });
+    }
+
+    if (previewModalClose) {
+      previewModalClose.addEventListener('click', function () {
+        closePreviewModal();
+      });
+    }
+
+    document.addEventListener('keydown', function (evt) {
+      if (evt.key === 'Escape' && previewModalOpen) {
+        closePreviewModal();
+      }
+    });
     setDate();
     setupSidebar();
     setupActions();
     setupQueueScroll();
+    setupRouteLeaveAutosave();
     await loadRecords();
     applyRecordSelectionFromQuery();
     renderQueue();
@@ -2766,6 +3156,8 @@
   window.setActive = setActive;
   window.adjustPreviewZoom = adjustPreviewZoom;
   window.resetPreviewZoom = resetPreviewZoom;
+  window.rotatePreview = rotatePreview;
+  window.resetPreviewRotation = resetPreviewRotation;
 
   init();
 })();
