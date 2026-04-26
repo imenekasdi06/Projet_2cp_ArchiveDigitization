@@ -881,10 +881,11 @@
   }
 
   function toFiniteNumberOrNull(value) {
-    if (value == null || value === '') {
+    var text = String(value == null ? '' : value).trim();
+    if (!text || text === '/' || text === '／') {
       return null;
     }
-    var num = Number(value);
+    var num = Number(text.replace(',', '.'));
     return Number.isFinite(num) ? num : null;
   }
 
@@ -2157,26 +2158,14 @@
           noteS2ExplicitEmpty: entry.S2ExplicitEmpty === true,
         };
       });
-      var modulesForS1 = modules.map(function (module) { return { s1: module.noteS1 }; });
-      var modulesForS2 = modules.map(function (module) { return { s2: module.noteS2 }; });
-      var computedAvgS1 = computeAverageFromModules(modulesForS1, 's1');
-      var computedAvgS2 = computeAverageFromModules(modulesForS2, 's2');
-      var computedAnnual = null;
-      if (computedAvgS1 != null && computedAvgS2 != null) {
-        computedAnnual = (computedAvgS1 + computedAvgS2) / 2;
-      } else if (computedAvgS1 != null) {
-        computedAnnual = computedAvgS1;
-      } else if (computedAvgS2 != null) {
-        computedAnnual = computedAvgS2;
-      }
       return {
         nom: student.nom,
         prenom: student.prenom,
         matricule: student.matricule,
         is_first_year: false,
-        avg_s1: computedAvgS1,
-        avg_s2: computedAvgS2,
-        annual_avg: computedAnnual,
+        avg_s1: student.avg_s1,
+        avg_s2: student.avg_s2,
+        annual_avg: student.annual_avg,
         rank_s1: student.rank_s1,
         rank_s2: student.rank_s2,
         annual_rank: student.annual_rank,
@@ -2984,8 +2973,14 @@
 
     window.addEventListener('resize', syncTableActionsWidth);
 
-    function onValidationEditableInput() {
-      recomputeStudentAveragesInTable();
+    function onValidationEditableInput(evt) {
+      var target = evt && evt.target ? evt.target : null;
+      var field = target && target.dataset ? String(target.dataset.field || '') : '';
+      var isModuleField = /^module_\d+_(s1|s2)$/.test(field);
+
+      if (isModuleField) {
+        recomputeStudentAveragesInTable();
+      }
       refreshModuleValidationState();
       requestAutosave('field-input', false);
     }
