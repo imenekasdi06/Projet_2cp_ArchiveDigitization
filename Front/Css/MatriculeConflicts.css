@@ -363,3 +363,44 @@ body {
     display: none;
   }
 }
+
+/* ── TYPOGRAPHY CONSISTENCY (match Dashboard scale) ── */
+:root {
+  --app-heading-size: 26px;
+  --app-heading-line: 1.2;
+  --app-heading-track: -0.6px;
+  --app-body-size: 14px;
+  --app-body-line: 1.45;
+  --app-date-size: 13px;
+}
+
+.header-card {
+  border-radius: 18px;
+  padding: 18px 28px;
+}
+
+.header-card h1 {
+  font-size: var(--app-heading-size);
+  line-height: var(--app-heading-line);
+  letter-spacing: var(--app-heading-track);
+  font-weight: 800;
+}
+
+.main,
+.workspace,
+.conflict-list-panel,
+.detail-panel,
+.profile-card,
+.action-card,
+.field,
+.btn,
+.notice {
+  font-size: var(--app-body-size);
+  line-height: var(--app-body-line);
+}
+
+@media (max-width: 900px) {
+  .header-card h1 {
+    font-size: 22px;
+  }
+}

@@ -1101,13 +1101,68 @@ color: rgba(72, 93, 114, 1);
     display: block !important;
   }
 
-  .section-title,
-  .year-header,
-  .yearly-summary,
-  .info-card,
-  .modules-table,
-  .sem2-table {
-    break-inside: avoid;
-    page-break-inside: avoid;
+.section-title,
+.year-header,
+.yearly-summary,
+.info-card,
+.modules-table,
+.sem2-table {
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+}
+
+/* ── TYPOGRAPHY CONSISTENCY (match Dashboard scale) ── */
+:root {
+  --app-heading-size: 26px;
+  --app-heading-line: 1.2;
+  --app-heading-track: -0.6px;
+  --app-body-size: 14px;
+  --app-body-line: 1.45;
+  --app-date-size: 13px;
+}
+
+.topbar {
+  min-height: 72px;
+  height: auto;
+  border-radius: 18px;
+  padding: 18px 28px;
+}
+
+.page-title {
+  font-size: var(--app-heading-size);
+  line-height: var(--app-heading-line);
+  letter-spacing: var(--app-heading-track);
+  font-weight: 800;
+}
+
+.pg-date,
+.topbar-date {
+  font-size: var(--app-date-size);
+  font-weight: 500;
+}
+
+.main,
+.content,
+.page,
+.filter-card,
+.table-card,
+.profile-layout,
+.profile-card,
+.academic-card,
+.year-block,
+table,
+td,
+th,
+input,
+select,
+button {
+  font-size: var(--app-body-size);
+  line-height: var(--app-body-line);
+}
+
+@media (max-width: 900px) {
+  .page-title {
+    font-size: 22px;
   }
 }
