@@ -1,177 +1,178 @@
+import json
+import logging
+import os
 from contextlib import contextmanager
+from datetime import datetime
 from pathlib import Path
-from typing import Iterator
+from typing import Any, Iterator
+from uuid import uuid4
 
-from sqlalchemy import create_engine, event, text
+from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 
-from src.Database.models import Base
+from src.Database.models import Base, MatriculeConflictCase, PendingMatriculeCase
 
 
-DEFAULT_DB_PATH = Path(__file__).resolve().parents[1] / "Database" / "database.db"
+logger = logging.getLogger(__name__)
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+LEGACY_PENDING_FILE = PROJECT_ROOT / "tmp" / "pending_matricules.jsonl"
+LEGACY_CONFLICTS_FILE = PROJECT_ROOT / "tmp" / "matricule_conflicts.jsonl"
 
 
-def build_sqlite_url(db_path: str | Path | None = None) -> str:
-    target = Path(db_path) if db_path is not None else DEFAULT_DB_PATH
-    return f"sqlite:///{target.resolve()}"
+def get_database_url() -> str:
+    url = os.getenv("DATABASE_URL", "").strip()
+    if not url:
+        raise RuntimeError(
+            "DATABASE_URL is required for PostgreSQL cutover. "
+            "Example: postgresql+psycopg://user:password@host:5432/projet"
+        )
+    if url.lower().startswith("sqlite"):
+        raise RuntimeError("SQLite is no longer supported in this branch. Provide a PostgreSQL DATABASE_URL.")
+    return url
 
 
-def create_sqlite_engine(db_path: str | Path | None = None):
-    engine = create_engine(
-        build_sqlite_url(db_path),
-        connect_args={"check_same_thread": False},
-        future=True,
-    )
-    _attach_sqlite_pragmas(engine)
-    return engine
+def create_database_engine(database_url: str | None = None):
+    target_url = (database_url or get_database_url()).strip()
+    return create_engine(target_url, future=True, pool_pre_ping=True)
 
 
-def _attach_sqlite_pragmas(engine) -> None:
-    @event.listens_for(engine, "connect")
-    def _set_sqlite_pragma(dbapi_connection, _connection_record):
-        cursor = dbapi_connection.cursor()
-        cursor.execute("PRAGMA foreign_keys=ON")
-        cursor.close()
+def create_session_factory(db_engine):
+    return sessionmaker(autocommit=False, autoflush=False, bind=db_engine, future=True)
 
 
-def create_session_factory(engine):
-    return sessionmaker(autocommit=False, autoflush=False, bind=engine, future=True)
-
-
-engine = create_sqlite_engine()
+engine = create_database_engine()
 SessionLocal = create_session_factory(engine)
+
+
+def _parse_datetime(value: Any) -> datetime | None:
+    raw = str(value or "").strip()
+    if not raw:
+        return None
+    if raw.endswith("Z"):
+        raw = raw[:-1] + "+00:00"
+    try:
+        return datetime.fromisoformat(raw)
+    except ValueError:
+        return None
+
+
+def _load_jsonl_rows(file_path: Path) -> list[dict[str, Any]]:
+    if not file_path.exists() or not file_path.is_file():
+        return []
+
+    rows: list[dict[str, Any]] = []
+    with file_path.open("r", encoding="utf-8") as handle:
+        for line in handle:
+            raw = line.strip()
+            if not raw:
+                continue
+            try:
+                item = json.loads(raw)
+            except json.JSONDecodeError:
+                continue
+            if isinstance(item, dict):
+                rows.append(item)
+    return rows
+
+
+def _safe_int(value: Any) -> int | None:
+    if value is None:
+        return None
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def _safe_dict(value: Any) -> dict[str, Any]:
+    if isinstance(value, dict):
+        return value
+    return {}
+
+
+def _safe_list(value: Any) -> list[Any]:
+    if isinstance(value, list):
+        return value
+    return []
+
+
+def _bootstrap_pending_cases_from_legacy_file(session: Session) -> int:
+    if session.query(PendingMatriculeCase.id).first() is not None:
+        return 0
+
+    rows = _load_jsonl_rows(LEGACY_PENDING_FILE)
+    if not rows:
+        return 0
+
+    inserted = 0
+    for row in rows:
+        session.add(
+            PendingMatriculeCase(
+                case_id=str(row.get("case_id") or uuid4().hex),
+                status=str(row.get("status") or "pending"),
+                student_id=_safe_int(row.get("student_id")),
+                nom=str(row.get("nom") or "").strip(),
+                prenom=str(row.get("prenom") or "").strip(),
+                annee_univ=(str(row.get("annee_univ")).strip() if row.get("annee_univ") is not None else None),
+                generated_matricule=str(row.get("generated_matricule") or "").strip(),
+                source=_safe_dict(row.get("source")),
+                alternative_generated_matricules=_safe_list(row.get("alternative_generated_matricules")),
+                merged_duplicate_case_ids=_safe_list(row.get("merged_duplicate_case_ids")),
+                resolved_matricule=(str(row.get("resolved_matricule")).strip() if row.get("resolved_matricule") is not None else None),
+                created_at=_parse_datetime(row.get("created_at")),
+                resolved_at=_parse_datetime(row.get("resolved_at")),
+            )
+        )
+        inserted += 1
+
+    session.flush()
+    return inserted
+
+
+def _bootstrap_conflicts_from_legacy_file(session: Session) -> int:
+    if session.query(MatriculeConflictCase.id).first() is not None:
+        return 0
+
+    rows = _load_jsonl_rows(LEGACY_CONFLICTS_FILE)
+    if not rows:
+        return 0
+
+    inserted = 0
+    for row in rows:
+        session.add(
+            MatriculeConflictCase(
+                conflict_id=str(row.get("conflict_id") or uuid4().hex),
+                created_at=_parse_datetime(row.get("created_at")),
+                status=str(row.get("status") or "open"),
+                reason=str(row.get("reason") or "unknown"),
+                provided_matricule=str(row.get("provided_matricule") or "").strip(),
+                candidate_student_id=_safe_int(row.get("candidate_student_id")),
+                owner_student_id=_safe_int(row.get("owner_student_id")),
+                candidate_student_snapshot=_safe_dict(row.get("candidate_student")),
+                owner_student_snapshot=_safe_dict(row.get("owner_student")),
+                context=_safe_dict(row.get("context")),
+                resolution=_safe_dict(row.get("resolution")) if row.get("resolution") is not None else None,
+                resolved_at=_parse_datetime(row.get("resolved_at")),
+            )
+        )
+        inserted += 1
+
+    session.flush()
+    return inserted
 
 
 def init_database() -> None:
     Base.metadata.create_all(bind=engine)
-    _migrate_annee_universitaire_unique_constraint()
-    _migrate_matiere_unique_constraint()
-    _migrate_inscription_tracking_columns()
 
+    with get_session() as session:
+        pending_inserted = _bootstrap_pending_cases_from_legacy_file(session)
+        conflicts_inserted = _bootstrap_conflicts_from_legacy_file(session)
 
-def _migrate_annee_universitaire_unique_constraint() -> None:
-    """Migrate `annee_universitaire` uniqueness from `annee` to `(annee, date_debut, date_fin)` for SQLite."""
-    with engine.begin() as conn:
-        index_rows = conn.execute(text("PRAGMA index_list('annee_universitaire')")).mappings().all()
-        unique_indexes: list[list[str]] = []
-        for row in index_rows:
-            if int(row.get("unique") or 0) != 1:
-                continue
-            index_name = str(row.get("name") or "")
-            index_columns = conn.execute(text(f"PRAGMA index_info('{index_name}')")).mappings().all()
-            unique_indexes.append([str(item.get("name") or "") for item in index_columns])
-
-        has_triplet_unique = any(cols == ["annee", "date_debut", "date_fin"] for cols in unique_indexes)
-        has_single_unique_annee = any(cols == ["annee"] for cols in unique_indexes)
-
-        if has_triplet_unique and not has_single_unique_annee:
-            return
-
-        conn.execute(text("PRAGMA foreign_keys=OFF"))
-
-        conn.execute(text("DROP TABLE IF EXISTS annee_universitaire_new"))
-        conn.execute(
-            text(
-                """
-                CREATE TABLE annee_universitaire_new (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    annee VARCHAR NOT NULL,
-                    date_debut DATE NOT NULL,
-                    date_fin DATE NOT NULL,
-                    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-                    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-                    CONSTRAINT ck_annee_dates CHECK (date_fin > date_debut)
-                )
-                """
-            )
-        )
-
-        conn.execute(
-            text(
-                """
-                INSERT INTO annee_universitaire_new (id, annee, date_debut, date_fin, created_at, updated_at)
-                SELECT id, annee, date_debut, date_fin, created_at, updated_at
-                FROM annee_universitaire
-                """
-            )
-        )
-
-        conn.execute(text("DROP TABLE annee_universitaire"))
-        conn.execute(text("ALTER TABLE annee_universitaire_new RENAME TO annee_universitaire"))
-        conn.execute(
-            text(
-                "CREATE UNIQUE INDEX IF NOT EXISTS ux_annee_universitaire_label_dates ON annee_universitaire(annee, date_debut, date_fin)"
-            )
-        )
-
-        conn.execute(text("PRAGMA foreign_keys=ON"))
-
-
-def _migrate_matiere_unique_constraint() -> None:
-    """Migrate `matiere` uniqueness from `code` to `(code, title, coefficient)` for SQLite."""
-    with engine.begin() as conn:
-        index_rows = conn.execute(text("PRAGMA index_list('matiere')")).mappings().all()
-        has_triplet_unique = any(
-            str(row.get("name") or "") == "ux_matiere_code_title_coefficient" for row in index_rows
-        )
-        has_code_unique = any(int(row.get("unique") or 0) == 1 for row in index_rows if str(row.get("name") or "") != "ux_matiere_code_title_coefficient")
-
-        if has_triplet_unique and not has_code_unique:
-            return
-
-        conn.execute(text("PRAGMA foreign_keys=OFF"))
-
-        conn.execute(text("DROP TABLE IF EXISTS matiere_new"))
-        conn.execute(
-            text(
-                """
-                CREATE TABLE matiere_new (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    code VARCHAR NOT NULL,
-                    title VARCHAR NOT NULL,
-                    coefficient FLOAT NOT NULL,
-                    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-                    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-                    CONSTRAINT ck_matiere_coefficient CHECK (coefficient > 0)
-                )
-                """
-            )
-        )
-
-        conn.execute(
-            text(
-                """
-                INSERT INTO matiere_new (id, code, title, coefficient, created_at, updated_at)
-                SELECT id, code, title, coefficient, created_at, updated_at
-                FROM matiere
-                """
-            )
-        )
-
-        conn.execute(text("DROP TABLE matiere"))
-        conn.execute(text("ALTER TABLE matiere_new RENAME TO matiere"))
-        conn.execute(text("CREATE INDEX IF NOT EXISTS idx_matiere_code ON matiere(code)"))
-        conn.execute(
-            text(
-                "CREATE UNIQUE INDEX IF NOT EXISTS ux_matiere_code_title_coefficient ON matiere(code, title, coefficient)"
-            )
-        )
-
-        conn.execute(text("PRAGMA foreign_keys=ON"))
-
-
-def _migrate_inscription_tracking_columns() -> None:
-    """Ensure inscription table has level and academic year tracking columns."""
-    with engine.begin() as conn:
-        columns = conn.execute(text("PRAGMA table_info('inscription')")).mappings().all()
-        names = {str(row.get("name") or "") for row in columns}
-
-        if "niveau" not in names:
-            conn.execute(text("ALTER TABLE inscription ADD COLUMN niveau INTEGER"))
-        if "academic_year_start" not in names:
-            conn.execute(text("ALTER TABLE inscription ADD COLUMN academic_year_start INTEGER"))
-        if "academic_year_end" not in names:
-            conn.execute(text("ALTER TABLE inscription ADD COLUMN academic_year_end INTEGER"))
+    if pending_inserted:
+        logger.info("Bootstrapped %s pending matricule rows from legacy JSONL", pending_inserted)
+    if conflicts_inserted:
+        logger.info("Bootstrapped %s matricule conflict rows from legacy JSONL", conflicts_inserted)
 
 
 @contextmanager

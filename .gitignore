@@ -11,6 +11,11 @@ logs/
 tmp/extractions/
 tmp/uploads/
 tmp/completed_extractions/
+tmp/*.jsonl
+
+# ── Local DB artifacts (PostgreSQL is source of truth) ──────────────────────
+src/Database/database.db
+src/Database/*.db
  
 # ── Python ────────────────────────────────────────────────────────────────────
 __pycache__/

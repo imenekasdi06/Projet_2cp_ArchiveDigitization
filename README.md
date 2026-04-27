@@ -41,6 +41,13 @@ Install dependencies:
 pip install -r requirements1.txt
 ```
 
+Database setup (PostgreSQL full cutover):
+- Set `DATABASE_URL` before launching the API.
+- Apply migrations: `alembic upgrade head`
+- If migrating old local data from SQLite/JSONL, run:
+	- `python scripts/migrate_sqlite_to_postgres.py`
+- Full guide: `POSTGRESQL_CUTOVER.md`
+
 Run API server:
 ```cmd
 uvicorn src.Backend.api:app --reload
@@ -59,8 +66,8 @@ Endpoints:
 - `GET /matricules/pending/conflicts` (fetch only conflict cases for manual review)
 
 Database startup behavior:
-- On API startup, the backend initializes tables and applies a SQLite migration for `matiere` uniqueness.
-- `matiere` uniqueness is now based on `(code, title, coefficient)`.
+- On API startup, the backend initializes PostgreSQL tables.
+- If `pending_matricules.jsonl` or `matricule_conflicts.jsonl` legacy files exist and SQL tables are empty, data is bootstrapped automatically once.
 
 Batch behavior for verification workflow:
 - Every request gets a `batch_id`.

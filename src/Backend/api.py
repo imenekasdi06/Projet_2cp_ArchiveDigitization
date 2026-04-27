@@ -1783,7 +1783,7 @@ async def get_matricule_conflicts(status: str = Query(default="open")) -> dict:
     filtered_status = None if status_value in {"", "all"} else status_value
 
     with get_session() as db:
-        rows = list_matricule_conflicts(status=filtered_status)
+        rows = list_matricule_conflicts(db, status=filtered_status)
 
         enriched: list[dict[str, Any]] = []
         for row in rows:
@@ -1809,11 +1809,11 @@ async def get_matricule_conflicts(status: str = Query(default="open")) -> dict:
 
 @app.get("/matricules/conflicts/{conflict_id}")
 async def get_matricule_conflict_detail(conflict_id: str) -> dict:
-    conflict = get_matricule_conflict_by_id(conflict_id)
-    if not conflict:
-        raise HTTPException(status_code=404, detail="Matricule conflict not found")
-
     with get_session() as db:
+        conflict = get_matricule_conflict_by_id(db, conflict_id)
+        if not conflict:
+            raise HTTPException(status_code=404, detail="Matricule conflict not found")
+
         candidate_id = conflict.get("candidate_student_id")
         owner_id = conflict.get("owner_student_id")
 
@@ -1882,12 +1882,6 @@ async def resolve_matricule_conflict_choose(conflict_id: str, payload: dict = Bo
             detail="Database writes are disabled for testing. Set ALLOW_DB_WRITES=true to enable this endpoint.",
         )
 
-    conflict = get_matricule_conflict_by_id(conflict_id)
-    if not conflict:
-        raise HTTPException(status_code=404, detail="Matricule conflict not found")
-    if str(conflict.get("status") or "").lower() != "open":
-        raise HTTPException(status_code=409, detail="Matricule conflict is already resolved")
-
     target_student_id = int(payload.get("target_student_id") or 0)
     selected_matricule = str(payload.get("selected_matricule") or "").strip()
     if not target_student_id:
@@ -1896,21 +1890,28 @@ async def resolve_matricule_conflict_choose(conflict_id: str, payload: dict = Bo
         raise HTTPException(status_code=400, detail="selected_matricule is required")
 
     with get_session() as db:
+        conflict = get_matricule_conflict_by_id(db, conflict_id)
+        if not conflict:
+            raise HTTPException(status_code=404, detail="Matricule conflict not found")
+        if str(conflict.get("status") or "").lower() != "open":
+            raise HTTPException(status_code=409, detail="Matricule conflict is already resolved")
+
         result = choose_student_matricule(
             db,
             student_id=target_student_id,
             selected_matricule=selected_matricule,
         )
 
-    resolved = resolve_matricule_conflict_case(
-        conflict_id,
-        resolution={
-            "type": "choose_matricule",
-            "target_student_id": target_student_id,
-            "selected_matricule": selected_matricule,
-            "result": result,
-        },
-    )
+        resolved = resolve_matricule_conflict_case(
+            db,
+            conflict_id,
+            resolution={
+                "type": "choose_matricule",
+                "target_student_id": target_student_id,
+                "selected_matricule": selected_matricule,
+                "result": result,
+            },
+        )
 
     return {
         "status": "ok",
@@ -1927,25 +1928,25 @@ async def resolve_matricule_conflict_merge(conflict_id: str, payload: dict = Bod
             detail="Database writes are disabled for testing. Set ALLOW_DB_WRITES=true to enable this endpoint.",
         )
 
-    conflict = get_matricule_conflict_by_id(conflict_id)
-    if not conflict:
-        raise HTTPException(status_code=404, detail="Matricule conflict not found")
-    if str(conflict.get("status") or "").lower() != "open":
-        raise HTTPException(status_code=409, detail="Matricule conflict is already resolved")
-
-    default_source_id = int(conflict.get("candidate_student_id") or 0)
-    default_target_id = int(conflict.get("owner_student_id") or 0)
-
-    source_student_id = int(payload.get("source_student_id") or default_source_id)
-    target_student_id = int(payload.get("target_student_id") or default_target_id)
-    selected_matricule = str(payload.get("selected_matricule") or "").strip() or None
-
-    if not source_student_id or not target_student_id:
-        raise HTTPException(status_code=400, detail="source_student_id and target_student_id are required")
-    if source_student_id == target_student_id:
-        raise HTTPException(status_code=400, detail="source_student_id and target_student_id must be different")
-
     with get_session() as db:
+        conflict = get_matricule_conflict_by_id(db, conflict_id)
+        if not conflict:
+            raise HTTPException(status_code=404, detail="Matricule conflict not found")
+        if str(conflict.get("status") or "").lower() != "open":
+            raise HTTPException(status_code=409, detail="Matricule conflict is already resolved")
+
+        default_source_id = int(conflict.get("candidate_student_id") or 0)
+        default_target_id = int(conflict.get("owner_student_id") or 0)
+
+        source_student_id = int(payload.get("source_student_id") or default_source_id)
+        target_student_id = int(payload.get("target_student_id") or default_target_id)
+        selected_matricule = str(payload.get("selected_matricule") or "").strip() or None
+
+        if not source_student_id or not target_student_id:
+            raise HTTPException(status_code=400, detail="source_student_id and target_student_id are required")
+        if source_student_id == target_student_id:
+            raise HTTPException(status_code=400, detail="source_student_id and target_student_id must be different")
+
         merge_result = merge_students(
             db,
             source_student_id=source_student_id,
@@ -1960,17 +1961,18 @@ async def resolve_matricule_conflict_merge(conflict_id: str, payload: dict = Bod
                 selected_matricule=selected_matricule,
             )
 
-    resolved = resolve_matricule_conflict_case(
-        conflict_id,
-        resolution={
-            "type": "merge",
-            "source_student_id": source_student_id,
-            "target_student_id": target_student_id,
-            "selected_matricule": selected_matricule,
-            "merge_result": merge_result,
-            "choose_result": choose_result,
-        },
-    )
+        resolved = resolve_matricule_conflict_case(
+            db,
+            conflict_id,
+            resolution={
+                "type": "merge",
+                "source_student_id": source_student_id,
+                "target_student_id": target_student_id,
+                "selected_matricule": selected_matricule,
+                "merge_result": merge_result,
+                "choose_result": choose_result,
+            },
+        )
 
     return {
         "status": "ok",
