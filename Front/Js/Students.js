@@ -170,6 +170,7 @@
     var specEl = document.getElementById('prof-spec');
     var resultEl = document.getElementById('prof-result');
     var yearEl = document.getElementById('prof-year');
+    var academicLevelEl = document.getElementById('academicYearLevelValue');
     var formationLineEl = document.getElementById('prof-formation-line');
     var juryBadgeEl = document.getElementById('prof-jury-badge');
     var graduationStatusEl = document.getElementById('prof-graduation-status');
@@ -183,6 +184,7 @@
     if (specEl) specEl.textContent = spec + (specName(spec) !== spec ? ' - ' + specName(spec) : '');
     if (resultEl) resultEl.textContent = String(data.overall_result || ('Ingenieur en Informatique - ' + spec));
     if (yearEl) yearEl.textContent = String(data.graduation_year || 'N/A');
+    if (academicLevelEl) academicLevelEl.textContent = String(data.selected_level || 'N/A');
     if (formationLineEl) formationLineEl.textContent = String(data.formation_line || formatFormationLine(data));
     if (yearlyAverageEl) yearlyAverageEl.textContent = formatNumber(data.yearly_average);
     if (yearlyRankEl) yearlyRankEl.textContent = data.yearly_rank == null ? 'N/A' : String(data.yearly_rank);

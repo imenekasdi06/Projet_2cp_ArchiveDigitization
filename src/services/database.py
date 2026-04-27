@@ -2,7 +2,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Iterator
 
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine, event, text
 from sqlalchemy.orm import Session, sessionmaker
 
 from src.Database.models import Base
@@ -17,11 +17,21 @@ def build_sqlite_url(db_path: str | Path | None = None) -> str:
 
 
 def create_sqlite_engine(db_path: str | Path | None = None):
-    return create_engine(
+    engine = create_engine(
         build_sqlite_url(db_path),
         connect_args={"check_same_thread": False},
         future=True,
     )
+    _attach_sqlite_pragmas(engine)
+    return engine
+
+
+def _attach_sqlite_pragmas(engine) -> None:
+    @event.listens_for(engine, "connect")
+    def _set_sqlite_pragma(dbapi_connection, _connection_record):
+        cursor = dbapi_connection.cursor()
+        cursor.execute("PRAGMA foreign_keys=ON")
+        cursor.close()
 
 
 def create_session_factory(engine):
@@ -34,8 +44,67 @@ SessionLocal = create_session_factory(engine)
 
 def init_database() -> None:
     Base.metadata.create_all(bind=engine)
+    _migrate_annee_universitaire_unique_constraint()
     _migrate_matiere_unique_constraint()
     _migrate_inscription_tracking_columns()
+
+
+def _migrate_annee_universitaire_unique_constraint() -> None:
+    """Migrate `annee_universitaire` uniqueness from `annee` to `(annee, date_debut, date_fin)` for SQLite."""
+    with engine.begin() as conn:
+        index_rows = conn.execute(text("PRAGMA index_list('annee_universitaire')")).mappings().all()
+        unique_indexes: list[list[str]] = []
+        for row in index_rows:
+            if int(row.get("unique") or 0) != 1:
+                continue
+            index_name = str(row.get("name") or "")
+            index_columns = conn.execute(text(f"PRAGMA index_info('{index_name}')")).mappings().all()
+            unique_indexes.append([str(item.get("name") or "") for item in index_columns])
+
+        has_triplet_unique = any(cols == ["annee", "date_debut", "date_fin"] for cols in unique_indexes)
+        has_single_unique_annee = any(cols == ["annee"] for cols in unique_indexes)
+
+        if has_triplet_unique and not has_single_unique_annee:
+            return
+
+        conn.execute(text("PRAGMA foreign_keys=OFF"))
+
+        conn.execute(text("DROP TABLE IF EXISTS annee_universitaire_new"))
+        conn.execute(
+            text(
+                """
+                CREATE TABLE annee_universitaire_new (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    annee VARCHAR NOT NULL,
+                    date_debut DATE NOT NULL,
+                    date_fin DATE NOT NULL,
+                    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                    CONSTRAINT ck_annee_dates CHECK (date_fin > date_debut)
+                )
+                """
+            )
+        )
+
+        conn.execute(
+            text(
+                """
+                INSERT INTO annee_universitaire_new (id, annee, date_debut, date_fin, created_at, updated_at)
+                SELECT id, annee, date_debut, date_fin, created_at, updated_at
+                FROM annee_universitaire
+                """
+            )
+        )
+
+        conn.execute(text("DROP TABLE annee_universitaire"))
+        conn.execute(text("ALTER TABLE annee_universitaire_new RENAME TO annee_universitaire"))
+        conn.execute(
+            text(
+                "CREATE UNIQUE INDEX IF NOT EXISTS ux_annee_universitaire_label_dates ON annee_universitaire(annee, date_debut, date_fin)"
+            )
+        )
+
+        conn.execute(text("PRAGMA foreign_keys=ON"))
 
 
 def _migrate_matiere_unique_constraint() -> None:

@@ -23,13 +23,22 @@ class AnneeUniversitaire(Base):
 	__table_args__ = (CheckConstraint("date_fin > date_debut", name="ck_annee_dates"),)
 
 	id = Column(Integer, primary_key=True, autoincrement=True)
-	annee = Column(String, nullable=False, unique=True)
+	annee = Column(String, nullable=False)
 	date_debut = Column(Date, nullable=False)
 	date_fin = Column(Date, nullable=False)
 	created_at = Column(DateTime, server_default=func.current_timestamp())
 	updated_at = Column(DateTime, server_default=func.current_timestamp())
 
 	formations = relationship("Formation", back_populates="annee_universitaire")
+
+
+Index(
+	"ux_annee_universitaire_label_dates",
+	AnneeUniversitaire.annee,
+	AnneeUniversitaire.date_debut,
+	AnneeUniversitaire.date_fin,
+	unique=True,
+)
 
 
 class Programme(Base):

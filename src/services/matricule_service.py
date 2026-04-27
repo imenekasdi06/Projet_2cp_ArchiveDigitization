@@ -189,6 +189,14 @@ def _find_existing_matricule(
     return None
 
 
+def _pending_identity_key(*, nom: str, prenom: str, annee_univ: str | None) -> tuple[str, str, str]:
+    return (
+        _normalize_text(nom),
+        _normalize_text(prenom),
+        _normalize_text(annee_univ),
+    )
+
+
 def append_pending_matricule_case(
     *,
     nom: str,
@@ -199,6 +207,55 @@ def append_pending_matricule_case(
     source: dict[str, Any] | None = None,
     pending_file: str | Path = PENDING_MATRICULES_FILE,
 ) -> dict[str, Any]:
+    target = Path(pending_file)
+    key = _pending_identity_key(nom=nom, prenom=prenom, annee_univ=annee_univ)
+    existing_cases = load_pending_matricule_cases(target)
+
+    for existing in reversed(existing_cases):
+        if str(existing.get("status") or "").lower() != "pending":
+            continue
+        existing_key = _pending_identity_key(
+            nom=str(existing.get("nom") or ""),
+            prenom=str(existing.get("prenom") or ""),
+            annee_univ=str(existing.get("annee_univ") or ""),
+        )
+        if existing_key != key:
+            continue
+
+        changed = False
+
+        if student_id is not None and existing.get("student_id") is None:
+            existing["student_id"] = int(student_id)
+            changed = True
+
+        if source and isinstance(source, dict):
+            current_source = existing.get("source")
+            if not isinstance(current_source, dict):
+                current_source = {}
+            merged_source = {**current_source, **source}
+            if merged_source != current_source:
+                existing["source"] = merged_source
+                changed = True
+
+        current_generated = str(existing.get("generated_matricule") or "").strip()
+        incoming_generated = str(generated_matricule or "").strip()
+        if incoming_generated and current_generated and incoming_generated != current_generated:
+            aliases = existing.get("alternative_generated_matricules")
+            if not isinstance(aliases, list):
+                aliases = []
+            alias_values = {str(item).strip() for item in aliases if str(item).strip()}
+            alias_values.add(incoming_generated)
+            if current_generated:
+                alias_values.discard(current_generated)
+            merged_aliases = sorted(alias_values)
+            if merged_aliases != aliases:
+                existing["alternative_generated_matricules"] = merged_aliases
+                changed = True
+
+        if changed:
+            _write_pending_cases(existing_cases, target)
+        return existing
+
     record = {
         "case_id": uuid4().hex,
         "created_at": datetime.utcnow().isoformat() + "Z",
@@ -211,7 +268,6 @@ def append_pending_matricule_case(
         "source": source or {},
     }
 
-    target = Path(pending_file)
     target.parent.mkdir(parents=True, exist_ok=True)
     with target.open("a", encoding="utf-8") as handle:
         handle.write(json.dumps(record, ensure_ascii=False) + "\n")
@@ -433,8 +489,9 @@ def resolve_student_matricule(
         source=source,
         pending_file=pending_file,
     )
+    final_matricule = str(pending.get("generated_matricule") or "").strip() or temporary
     return {
-        "matricule": temporary,
+        "matricule": final_matricule,
         "source": "generated_temporary",
         "needs_review": True,
         "pending_case": pending,

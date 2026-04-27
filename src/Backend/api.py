@@ -274,11 +274,13 @@ def _build_student_profile(student: Etudiant, academic_year: str | None = None) 
     yearly_average: float | None = None
     yearly_rank: int | None = None
     retake = False
+    selected_level = "N/A"
     periods: list[dict[str, Any]] = []
 
     if selected_inscription:
         formation = selected_inscription.formation
         programme = formation.programme if formation else None
+        annee_univ = formation.annee_universitaire if formation else None
 
         specialization = _extract_specialization(programme.code if programme else None)
         group_code = str(selected_inscription.groupe.code if selected_inscription.groupe else "").strip() or "N/A"
@@ -286,6 +288,7 @@ def _build_student_profile(student: Etudiant, academic_year: str | None = None) 
         yearly_average = float(selected_inscription.moy) if selected_inscription.moy is not None else None
         yearly_rank = int(selected_inscription.rang) if selected_inscription.rang is not None else None
         retake = bool(selected_inscription.rattrapage)
+        selected_level = str(annee_univ.annee if annee_univ else "").strip() or "N/A"
 
         for inscription_periode in selected_inscription.periodes or []:
             periode = inscription_periode.periode_programme
@@ -348,6 +351,7 @@ def _build_student_profile(student: Etudiant, academic_year: str | None = None) 
         "specialization": specialization,
         "academic_years": academic_years,
         "selected_academic_year": selected_year,
+        "selected_level": selected_level,
         "formation_line": f"Formation: {specialization} - Group {group_code}",
         "group": group_code,
         "jury_decision": jury_decision,

@@ -142,11 +142,16 @@ def _find_or_create_annee_univ(db: Session, *, annee_label: str, academic_year: 
     annee = _clean_text(annee_label) or "UNKNOWN"
     date_debut, date_fin = _parse_academic_year_bounds(academic_year)
 
-    existing = db.query(AnneeUniversitaire).filter(AnneeUniversitaire.annee == annee).first()
+    existing = (
+        db.query(AnneeUniversitaire)
+        .filter(
+            AnneeUniversitaire.annee == annee,
+            AnneeUniversitaire.date_debut == date_debut,
+            AnneeUniversitaire.date_fin == date_fin,
+        )
+        .first()
+    )
     if existing:
-        existing.date_debut = date_debut
-        existing.date_fin = date_fin
-        db.flush()
         return existing
 
     created = AnneeUniversitaire(
@@ -665,11 +670,20 @@ def persist_validation_record(db: Session, payload: dict[str, Any]) -> dict[str,
     academic_year = _clean_text(shared_meta.get("year"))
     level_number = _parse_level_number(level)
     academic_year_start, academic_year_end = _parse_academic_year_int_bounds(academic_year)
+    annee_date_debut, annee_date_fin = _parse_academic_year_bounds(academic_year)
 
     existing_programme = db.query(Programme).filter(Programme.code == (specialization or "UNKNOWN")).first()
     programme = _find_or_create_programme(db, code=specialization, titre=title)
 
-    existing_annee = db.query(AnneeUniversitaire).filter(AnneeUniversitaire.annee == (level or "UNKNOWN")).first()
+    existing_annee = (
+        db.query(AnneeUniversitaire)
+        .filter(
+            AnneeUniversitaire.annee == (level or "UNKNOWN"),
+            AnneeUniversitaire.date_debut == annee_date_debut,
+            AnneeUniversitaire.date_fin == annee_date_fin,
+        )
+        .first()
+    )
     annee_univ = _find_or_create_annee_univ(db, annee_label=level, academic_year=academic_year)
 
     existing_formation = (

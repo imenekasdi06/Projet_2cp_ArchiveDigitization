@@ -1,0 +1,190 @@
+{
+  "database_merge": {
+    "base_db": "C:\\Users\\dell\\Desktop\\GitHub\\Projet\\src\\Database\\database.db",
+    "incoming_db": "C:\\Users\\dell\\Desktop\\GitHub\\Projet\\database_hashem.db",
+    "output_db": "C:\\Users\\dell\\Desktop\\GitHub\\Projet\\tmp\\merged\\database.db",
+    "prefer_source": false,
+    "tables": {
+      "programme": {
+        "incoming_rows": 3,
+        "inserted": 2,
+        "updated": 0,
+        "skipped": 1,
+        "conflicts": 0
+      },
+      "annee_universitaire": {
+        "incoming_rows": 2,
+        "inserted": 2,
+        "updated": 0,
+        "skipped": 0,
+        "conflicts": 0
+      },
+      "etudiant": {
+        "incoming_rows": 88,
+        "inserted": 69,
+        "updated": 0,
+        "skipped": 19,
+        "conflicts": 0
+      },
+      "formation": {
+        "incoming_rows": 3,
+        "inserted": 3,
+        "updated": 0,
+        "skipped": 0,
+        "conflicts": 0
+      },
+      "groupe": {
+        "incoming_rows": 6,
+        "inserted": 6,
+        "updated": 0,
+        "skipped": 0,
+        "conflicts": 0
+      },
+      "periode_programme": {
+        "incoming_rows": 6,
+        "inserted": 4,
+        "updated": 0,
+        "skipped": 2,
+        "conflicts": 0
+      },
+      "matiere": {
+        "incoming_rows": 22,
+        "inserted": 11,
+        "updated": 0,
+        "skipped": 11,
+        "conflicts": 6
+      },
+      "module": {
+        "incoming_rows": 38,
+        "inserted": 25,
+        "updated": 0,
+        "skipped": 13,
+        "conflicts": 0
+      },
+      "inscription": {
+        "incoming_rows": 88,
+        "inserted": 88,
+        "updated": 0,
+        "skipped": 0,
+        "conflicts": 0
+      },
+      "inscription_periode": {
+        "incoming_rows": 176,
+        "inserted": 176,
+        "updated": 0,
+        "skipped": 0,
+        "conflicts": 0
+      },
+      "resultat": {
+        "incoming_rows": 1086,
+        "inserted": 1086,
+        "updated": 0,
+        "skipped": 0,
+        "conflicts": 0
+      },
+      "variation_nom": {
+        "incoming_rows": 0,
+        "inserted": 0,
+        "updated": 0,
+        "skipped": 0,
+        "conflicts": 0
+      },
+      "recherche_name_log": {
+        "incoming_rows": 3813,
+        "inserted": 1505,
+        "updated": 0,
+        "skipped": 2308,
+        "conflicts": 0
+      }
+    },
+    "conflicts": [
+      {
+        "table": "matiere",
+        "target_id": 11,
+        "column": "created_at",
+        "target_value": "2026-04-26 09:29:40",
+        "incoming_value": "2026-04-25 14:28:21",
+        "incoming_id": 12,
+        "key": {
+          "code": "ASS_S2_300",
+          "title": "ASSEMBLEUR",
+          "coefficient": 3.0
+        }
+      },
+      {
+        "table": "matiere",
+        "target_id": 11,
+        "column": "updated_at",
+        "target_value": "2026-04-26 09:29:40",
+        "incoming_value": "2026-04-25 14:28:21",
+        "incoming_id": 12,
+        "key": {
+          "code": "ASS_S2_300",
+          "title": "ASSEMBLEUR",
+          "coefficient": 3.0
+        }
+      },
+      {
+        "table": "matiere",
+        "target_id": 9,
+        "column": "created_at",
+        "target_value": "2026-04-26 09:29:40",
+        "incoming_value": "2026-04-25 14:28:21",
+        "incoming_id": 14,
+        "key": {
+          "code": "MAT_S1",
+          "title": "MATHEMATIQUES",
+          "coefficient": 3.0
+        }
+      },
+      {
+        "table": "matiere",
+        "target_id": 9,
+        "column": "updated_at",
+        "target_value": "2026-04-26 09:29:40",
+        "incoming_value": "2026-04-25 14:28:21",
+        "incoming_id": 14,
+        "key": {
+          "code": "MAT_S1",
+          "title": "MATHEMATIQUES",
+          "coefficient": 3.0
+        }
+      },
+      {
+        "table": "matiere",
+        "target_id": 10,
+        "column": "created_at",
+        "target_value": "2026-04-26 09:29:40",
+        "incoming_value": "2026-04-25 14:28:21",
+        "incoming_id": 15,
+        "key": {
+          "code": "MAT_S2",
+          "title": "MATHEMATIQUES",
+          "coefficient": 3.0
+        }
+      },
+      {
+        "table": "matiere",
+        "target_id": 10,
+        "column": "updated_at",
+        "target_value": "2026-04-26 09:29:40",
+        "incoming_value": "2026-04-25 14:28:21",
+        "incoming_id": 15,
+        "key": {
+          "code": "MAT_S2",
+          "title": "MATHEMATIQUES",
+          "coefficient": 3.0
+        }
+      }
+    ],
+    "foreign_key_issues": []
+  },
+  "pending_merge": {
+    "base_pending_rows": 30,
+    "incoming_pending_rows": 11,
+    "merged_rows": 36,
+    "case_id_dedup_removed": 0,
+    "pending_identity_collapsed": 5,
+    "output_pending": "C:\\Users\\dell\\Desktop\\GitHub\\Projet\\tmp\\merged\\pending_matricules.jsonl"
+  }
+}
