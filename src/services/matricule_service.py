@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import json
 import re
+import unicodedata
+from difflib import SequenceMatcher
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -30,7 +32,22 @@ PERMANENT_MATRICULE_RE = re.compile(r"^00(?P<yy>\d{2})/(?P<rank>\d{4})$")
 def _normalize_text(value: str | None) -> str:
     if not value:
         return ""
-    return re.sub(r"\s+", " ", value).strip().lower()
+    no_accents = unicodedata.normalize("NFKD", str(value))
+    no_accents = "".join(char for char in no_accents if not unicodedata.combining(char))
+    lowered = no_accents.lower().strip()
+    lowered = re.sub(r"[^a-z0-9 ]", " ", lowered)
+    return re.sub(r"\s+", " ", lowered).strip()
+
+
+def _strip_ui_suggestion_noise(value: str | None) -> str:
+    text = str(value or "").strip()
+    if not text:
+        return ""
+    marker = "correspondances similaires"
+    idx = text.lower().find(marker)
+    if idx > 0:
+        text = text[:idx].strip()
+    return re.sub(r"\s+", " ", text).strip()
 
 
 def _safe_token(value: str | None, length: int = 4) -> str:
@@ -107,8 +124,8 @@ def find_student_by_identity(
     prenom: str,
     date_naissance: str | None = None,
 ) -> Etudiant | None:
-    nom_n = _normalize_text(nom)
-    prenom_n = _normalize_text(prenom)
+    nom_n = _normalize_text(_strip_ui_suggestion_noise(nom))
+    prenom_n = _normalize_text(_strip_ui_suggestion_noise(prenom))
     if not nom_n or not prenom_n:
         return None
 
@@ -120,7 +137,23 @@ def find_student_by_identity(
     if date_naissance:
         query = query.filter(Etudiant.date_naissance == date_naissance)
 
-    return query.order_by(Etudiant.id.asc()).first()
+    exact = query.order_by(Etudiant.id.asc()).first()
+    if exact:
+        return exact
+
+    # Fallback: normalized comparison to prevent duplicate TMP creation
+    # when accents/punctuation/spaces differ between OCR and database.
+    candidates = db.query(Etudiant).order_by(Etudiant.id.asc()).all()
+    for candidate in candidates:
+        if _normalize_text(_strip_ui_suggestion_noise(candidate.nom)) != nom_n:
+            continue
+        if _normalize_text(_strip_ui_suggestion_noise(candidate.prenom)) != prenom_n:
+            continue
+        if date_naissance and candidate.date_naissance != date_naissance:
+            continue
+        return candidate
+
+    return None
 
 
 def _next_permanent_matricule(db: Session, *, yy: str) -> str:
@@ -783,6 +816,14 @@ def merge_students(
     moved_resultats = 0
     merged_resultats = 0
 
+    def _delete_results_for_period(period_id: int) -> int:
+        rows = db.query(Resultat).filter(Resultat.inscriptionPer_id == period_id).all()
+        deleted = 0
+        for row in rows:
+            db.delete(row)
+            deleted += 1
+        return deleted
+
     source_inscriptions = db.query(Inscription).filter(Inscription.etudiant_id == source.id).all()
     for source_inscription in source_inscriptions:
         target_inscription = (
@@ -876,8 +917,13 @@ def merge_students(
                     target_result.note_exam = source_result.note_exam
                 db.delete(source_result)
 
+            moved_resultats += _delete_results_for_period(int(source_period.id))
             db.delete(source_period)
 
+        remaining_periods = db.query(InscriptionPeriode).filter(InscriptionPeriode.inscription_id == source_inscription.id).all()
+        for remaining_period in remaining_periods:
+            moved_resultats += _delete_results_for_period(int(remaining_period.id))
+            db.delete(remaining_period)
         db.delete(source_inscription)
 
     source_variations = db.query(VariationNom).filter(VariationNom.etudiant_id == source.id).all()
@@ -906,7 +952,13 @@ def merge_students(
     for log in source_logs:
         log.etudiant_id = target.id
 
-    db.delete(source)
+    # Safety pass: ensure no inscription still points to source before deleting it.
+    lingering_inscriptions = db.query(Inscription).filter(Inscription.etudiant_id == source.id).all()
+    for lingering in lingering_inscriptions:
+        lingering.etudiant_id = target.id
+
+    # Use direct DELETE to avoid ORM nullification side-effects on non-null FKs.
+    db.query(Etudiant).filter(Etudiant.id == source.id).delete(synchronize_session=False)
     db.flush()
 
     return {
@@ -918,6 +970,259 @@ def merge_students(
         "merged_periods": merged_periods,
         "moved_resultats": moved_resultats,
         "merged_resultats": merged_resultats,
+    }
+
+
+def deduplicate_students_by_identity(
+    db: Session,
+    *,
+    apply_changes: bool = False,
+) -> dict[str, Any]:
+    students = db.query(Etudiant).order_by(Etudiant.id.asc()).all()
+    sanitized_students = 0
+
+    if apply_changes:
+        for student in students:
+            clean_nom = _strip_ui_suggestion_noise(student.nom)
+            clean_prenom = _strip_ui_suggestion_noise(student.prenom)
+            changed = False
+            if clean_nom and clean_nom != student.nom:
+                student.nom = clean_nom
+                changed = True
+            if clean_prenom and clean_prenom != student.prenom:
+                student.prenom = clean_prenom
+                changed = True
+            if changed:
+                sanitized_students += 1
+
+    groups: dict[tuple[str, str], list[Etudiant]] = {}
+
+    for student in students:
+        nom_key = _normalize_text(_strip_ui_suggestion_noise(student.nom))
+        prenom_key = _normalize_text(_strip_ui_suggestion_noise(student.prenom))
+        if not nom_key or not prenom_key:
+            continue
+        groups.setdefault((nom_key, prenom_key), []).append(student)
+
+    duplicate_groups = [items for items in groups.values() if len(items) > 1]
+    report_groups: list[dict[str, Any]] = []
+    total_merged = 0
+
+    for group in duplicate_groups:
+        ordered = sorted(
+            group,
+            key=lambda item: (
+                1 if _is_temporary_matricule(item.matricule) else 0,
+                int(item.id),
+            ),
+        )
+        target = ordered[0]
+        sources = ordered[1:]
+
+        preferred_non_tmp = next(
+            (
+                str(item.matricule).strip()
+                for item in ordered
+                if item.matricule and not _is_temporary_matricule(item.matricule)
+            ),
+            None,
+        )
+
+        canonical_nom = _strip_ui_suggestion_noise(target.nom) or target.nom
+        canonical_prenom = _strip_ui_suggestion_noise(target.prenom) or target.prenom
+
+        group_report: dict[str, Any] = {
+            "identity_key": {
+                "nom": _normalize_text(canonical_nom),
+                "prenom": _normalize_text(canonical_prenom),
+            },
+            "target_student_id": int(target.id),
+            "target_before": {
+                "nom": target.nom,
+                "prenom": target.prenom,
+                "matricule": target.matricule,
+            },
+            "source_student_ids": [int(item.id) for item in sources],
+            "source_students": [
+                {
+                    "id": int(item.id),
+                    "nom": item.nom,
+                    "prenom": item.prenom,
+                    "matricule": item.matricule,
+                }
+                for item in sources
+            ],
+            "preferred_matricule": preferred_non_tmp,
+            "applied": bool(apply_changes),
+            "merge_details": [],
+            "updated_target_name": False,
+            "updated_target_matricule": False,
+        }
+
+        if apply_changes:
+            cleaned_nom = _strip_ui_suggestion_noise(target.nom)
+            cleaned_prenom = _strip_ui_suggestion_noise(target.prenom)
+            if cleaned_nom and cleaned_nom != target.nom:
+                target.nom = cleaned_nom
+                group_report["updated_target_name"] = True
+            if cleaned_prenom and cleaned_prenom != target.prenom:
+                target.prenom = cleaned_prenom
+                group_report["updated_target_name"] = True
+
+            for source in sources:
+                merge_info = merge_students(
+                    db,
+                    source_student_id=int(source.id),
+                    target_student_id=int(target.id),
+                )
+                group_report["merge_details"].append(merge_info)
+                total_merged += 1
+
+            if preferred_non_tmp and str(target.matricule or "").strip() != preferred_non_tmp:
+                try:
+                    choose_student_matricule(
+                        db,
+                        student_id=int(target.id),
+                        selected_matricule=preferred_non_tmp,
+                    )
+                    group_report["updated_target_matricule"] = True
+                except Exception:
+                    group_report["updated_target_matricule"] = False
+
+            db.flush()
+
+        report_groups.append(group_report)
+
+    if apply_changes:
+        db.flush()
+
+    return {
+        "total_students_scanned": len(students),
+        "sanitized_students": sanitized_students if apply_changes else 0,
+        "duplicate_groups": len(duplicate_groups),
+        "planned_merges": sum(max(0, len(group) - 1) for group in duplicate_groups),
+        "applied_merges": total_merged if apply_changes else 0,
+        "groups": report_groups,
+    }
+
+
+def _extract_tmp_identity_token(matricule: str | None) -> str:
+    value = str(matricule or "").strip().upper()
+    match = re.match(r"^TMP-\d{2}-([A-Z0-9]+)-[A-Z0-9]+$", value)
+    if not match:
+        return ""
+    return match.group(1)
+
+
+def _is_fragmented_firstname_variant(source: str, target: str) -> bool:
+    src = _normalize_text(_strip_ui_suggestion_noise(source))
+    tgt = _normalize_text(_strip_ui_suggestion_noise(target))
+    if not src or not tgt:
+        return True
+    if src == tgt:
+        return True
+    if src in tgt or tgt in src:
+        return True
+    ratio = SequenceMatcher(None, src, tgt).ratio()
+    return ratio >= 0.78
+
+
+def deduplicate_temporary_name_fragments(
+    db: Session,
+    *,
+    apply_changes: bool = False,
+) -> dict[str, Any]:
+    tmp_students = (
+        db.query(Etudiant)
+        .filter(Etudiant.matricule.like("TMP-%"))
+        .order_by(Etudiant.id.asc())
+        .all()
+    )
+
+    buckets: dict[tuple[str, str], list[Etudiant]] = {}
+    for student in tmp_students:
+        nom_key = _normalize_text(_strip_ui_suggestion_noise(student.nom))
+        token = _extract_tmp_identity_token(student.matricule)
+        if not nom_key or not token:
+            continue
+        buckets.setdefault((nom_key, token), []).append(student)
+
+    report_groups: list[dict[str, Any]] = []
+    planned = 0
+    applied = 0
+
+    for (_nom_key, _token), members in buckets.items():
+        if len(members) < 2:
+            continue
+
+        ranked = sorted(
+            members,
+            key=lambda item: (
+                -len(_normalize_text(_strip_ui_suggestion_noise(item.prenom))),
+                int(item.id),
+            ),
+        )
+        target = ranked[0]
+        sources: list[Etudiant] = []
+        for candidate in ranked[1:]:
+            if _is_fragmented_firstname_variant(candidate.prenom, target.prenom):
+                sources.append(candidate)
+
+        if not sources:
+            continue
+
+        planned += len(sources)
+        group_report: dict[str, Any] = {
+            "token": _token,
+            "target_student_id": int(target.id),
+            "target_before": {
+                "nom": target.nom,
+                "prenom": target.prenom,
+                "matricule": target.matricule,
+            },
+            "source_students": [
+                {
+                    "id": int(src.id),
+                    "nom": src.nom,
+                    "prenom": src.prenom,
+                    "matricule": src.matricule,
+                }
+                for src in sources
+            ],
+            "applied": bool(apply_changes),
+            "merge_details": [],
+        }
+
+        if apply_changes:
+            cleaned_target_nom = _strip_ui_suggestion_noise(target.nom)
+            cleaned_target_prenom = _strip_ui_suggestion_noise(target.prenom)
+            if cleaned_target_nom:
+                target.nom = cleaned_target_nom
+            if cleaned_target_prenom:
+                target.prenom = cleaned_target_prenom
+
+            for src in sources:
+                merge_info = merge_students(
+                    db,
+                    source_student_id=int(src.id),
+                    target_student_id=int(target.id),
+                )
+                applied += 1
+                group_report["merge_details"].append(merge_info)
+
+            db.flush()
+
+        report_groups.append(group_report)
+
+    if apply_changes:
+        db.flush()
+
+    return {
+        "total_tmp_students_scanned": len(tmp_students),
+        "candidate_groups": len(report_groups),
+        "planned_merges": planned,
+        "applied_merges": applied if apply_changes else 0,
+        "groups": report_groups,
     }
 
 

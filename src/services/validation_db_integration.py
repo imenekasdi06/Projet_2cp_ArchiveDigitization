@@ -34,6 +34,21 @@ def _clean_text(value: Any) -> str:
     return str(value).strip()
 
 
+def _sanitize_student_name(value: Any) -> str:
+    text = _clean_text(value)
+    if not text:
+        return ""
+
+    lower = text.lower()
+    marker = "correspondances similaires"
+    marker_index = lower.find(marker)
+    if marker_index > 0:
+        text = text[:marker_index].strip()
+
+    text = re.sub(r"\s+", " ", text).strip()
+    return text
+
+
 def _to_float(value: Any) -> float | None:
     if value is None:
         return None
@@ -267,11 +282,34 @@ def _find_or_create_matiere(
             db.flush()
             return created
 
-    fallback_code = f"{_clean_text(code)}_{period}_{int(coef * 100)}"
-    created = Matiere(code=fallback_code, title=clean_title, coefficient=coef)
-    db.add(created)
-    db.flush()
-    return created
+    fallback_root = f"{_clean_text(code)}_{period}_{int(coef * 100)}"
+    for attempt in range(0, 100):
+        fallback_code = fallback_root if attempt == 0 else f"{fallback_root}_{attempt}"
+        existing_fallback = (
+            db.query(Matiere)
+            .filter(
+                Matiere.code == fallback_code,
+                Matiere.title == clean_title,
+                Matiere.coefficient == coef,
+            )
+            .first()
+        )
+        if existing_fallback:
+            return existing_fallback
+
+        occupied = db.query(Matiere).filter(Matiere.code == fallback_code).first()
+        if occupied is not None:
+            continue
+
+        created = Matiere(code=fallback_code, title=clean_title, coefficient=coef)
+        db.add(created)
+        db.flush()
+        return created
+
+    raise ValueError(
+        f"Unable to allocate a unique matiere code for '{_clean_text(code)}' "
+        f"({clean_title}, coef={coef}, period={period})"
+    )
 
 
 def _find_or_create_module(db: Session, *, matiere_id: int, periode_id: int, coefficient: float | None) -> Module:
@@ -479,8 +517,8 @@ def _upsert_etudiant_from_payload(
     student_payload: dict[str, Any],
     annee_univ: str,
 ) -> tuple[Etudiant, dict[str, Any]]:
-    nom = _clean_text(student_payload.get("nom"))
-    prenom = _clean_text(student_payload.get("prenom"))
+    nom = _sanitize_student_name(student_payload.get("nom"))
+    prenom = _sanitize_student_name(student_payload.get("prenom"))
     if not nom or not prenom:
         raise ValueError("Student nom and prenom are required")
 
