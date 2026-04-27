@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any, Iterator
 from uuid import uuid4
 
+from dotenv import load_dotenv
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -16,6 +17,9 @@ from src.Database.models import Base, MatriculeConflictCase, PendingMatriculeCas
 logger = logging.getLogger(__name__)
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
+ENV_FILE = PROJECT_ROOT / "env.env"
+load_dotenv(ENV_FILE)
+
 LEGACY_PENDING_FILE = PROJECT_ROOT / "tmp" / "pending_matricules.jsonl"
 LEGACY_CONFLICTS_FILE = PROJECT_ROOT / "tmp" / "matricule_conflicts.jsonl"
 

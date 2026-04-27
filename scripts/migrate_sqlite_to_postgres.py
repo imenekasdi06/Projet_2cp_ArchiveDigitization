@@ -9,10 +9,15 @@ from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
+from dotenv import load_dotenv
 from sqlalchemy import create_engine, text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from src.Database.models import Base
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+ENV_FILE = PROJECT_ROOT / "env.env"
+load_dotenv(ENV_FILE)
 
 
 CORE_TABLE_ORDER = [
