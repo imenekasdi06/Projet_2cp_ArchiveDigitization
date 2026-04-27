@@ -46,8 +46,6 @@ from src.services.matricule_service import (
     apply_pending_matricule_reconciliation,
     check_pending_cases_against_database,
     choose_student_matricule,
-    deduplicate_temporary_name_fragments,
-    deduplicate_students_by_identity,
     get_matricule_conflict_by_id,
     list_matricule_conflicts,
     merge_students,
@@ -381,13 +379,6 @@ def _parse_date(value: str | None) -> date | None:
 def _db_writes_enabled() -> bool:
     raw = os.getenv("ALLOW_DB_WRITES", "true").strip().lower()
     return raw in {"1", "true", "yes", "on"}
-
-
-def _should_sync_validation_payload_to_db(payload: dict[str, Any]) -> bool:
-    source = str(payload.get("source") or "").strip().lower()
-    if source == "validation_autosave":
-        return False
-    return True
 
 
 def _as_bool(value: Any) -> bool:
@@ -1733,16 +1724,13 @@ async def save_validation_record(payload: dict = Body(...)) -> dict:
     }
     db_sync_error: str | None = None
 
-    if _db_writes_enabled() and _should_sync_validation_payload_to_db(payload):
+    if _db_writes_enabled():
         try:
             with get_session() as db:
                 result = persist_validation_record(db, payload)
         except Exception as exc:
             logger.exception("Validation DB sync failed for record_id=%s: %s", record_id or "unknown", exc)
             db_sync_error = str(exc)
-    elif _db_writes_enabled():
-        result["db_sync_status"] = "skipped_autosave"
-        result["db_sync_reason"] = "Autosave snapshot only; database sync is skipped."
     else:
         db_sync_error = "Database writes are disabled (ALLOW_DB_WRITES=false); record snapshot still updated."
 
@@ -1751,7 +1739,7 @@ async def save_validation_record(payload: dict = Body(...)) -> dict:
     if db_sync_error:
         result["db_sync_error"] = db_sync_error
         result["db_sync_status"] = "failed_or_disabled"
-    elif not result.get("db_sync_status"):
+    else:
         result["db_sync_status"] = "ok"
 
     return result
@@ -2087,50 +2075,6 @@ async def rebuild_students_search_index(batch_size: int = Query(default=500, ge=
     return {
         "status": "ok",
         **result,
-    }
-
-
-@app.post("/students/deduplicate-identities")
-async def deduplicate_student_identities(preview: bool = Query(default=True)) -> dict:
-    if not preview and not _db_writes_enabled():
-        raise HTTPException(
-            status_code=403,
-            detail="Database writes are disabled for testing. Set ALLOW_DB_WRITES=true to enable this endpoint.",
-        )
-
-    try:
-        with get_session() as db:
-            report = deduplicate_students_by_identity(db, apply_changes=(not preview))
-    except Exception as exc:
-        logger.exception("Student deduplication failed: %s", exc)
-        raise HTTPException(status_code=500, detail=str(exc)) from exc
-
-    return {
-        "status": "ok",
-        "preview": bool(preview),
-        **report,
-    }
-
-
-@app.post("/students/deduplicate-temp-fragments")
-async def deduplicate_tmp_fragmented_names(preview: bool = Query(default=True)) -> dict:
-    if not preview and not _db_writes_enabled():
-        raise HTTPException(
-            status_code=403,
-            detail="Database writes are disabled for testing. Set ALLOW_DB_WRITES=true to enable this endpoint.",
-        )
-
-    try:
-        with get_session() as db:
-            report = deduplicate_temporary_name_fragments(db, apply_changes=(not preview))
-    except Exception as exc:
-        logger.exception("Temporary fragmented-name deduplication failed: %s", exc)
-        raise HTTPException(status_code=500, detail=str(exc)) from exc
-
-    return {
-        "status": "ok",
-        "preview": bool(preview),
-        **report,
     }
 
 
