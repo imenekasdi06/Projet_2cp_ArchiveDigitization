@@ -146,23 +146,19 @@
 
     <!-- Top bar -->
  <header class="header">
-      <div>
-        <div class="header-greeting">Welcome back , 👋</div>
-        <div class="header-title">Data Base</div>
+      <div class="header-title">Database</div>
+      <div class="header-right">
+        <div class="header-date" id="currentDate"></div>
       </div>
-       <div class="header-right">
-      <div class="header-date" id="currentDate"></div>
-       <div class="header-avatar">AD</div>
-       </div>
     </header>
 
       <div class="card">
 
         <!-- Tabs -->
         <div class="db-tabs-row">
-          <button class="db-tab active" id="tabSpec" onclick="switchTab('spec')">Programmes</button>
-          <button class="db-tab" id="tabMod" onclick="switchTab('mod')">Matieres</button>
-          <button class="db-tab" id="tabBrowser" onclick="switchTab('browser')">Database Browser</button>
+          <button class="db-tab active" id="tabSpec" onclick="switchTab('spec')">Specializations</button>
+          <button class="db-tab" id="tabMod" onclick="switchTab('mod')">Module</button>
+          <button class="db-tab" id="tabBrowser" onclick="switchTab('browser')">Database browser</button>
         </div>
 
         <!-- ── SPECIALIZATIONS PANEL ── -->
@@ -265,7 +261,6 @@
             <aside class="db-browser-sidebar">
               <div class="db-browser-sidebar-head">
                 <h3>Tables</h3>
-                <button class="db-btn-filter db-browser-refresh" onclick="loadBrowserTables()">Refresh</button>
               </div>
               <div class="db-search-wrap db-browser-table-search">
                 <svg width="16" height="16" viewBox="0 0 20 20" fill="none" style="position:absolute;left:14px;top:50%;transform:translateY(-50%);">
@@ -284,8 +279,15 @@
                   <div class="db-browser-meta" id="dbBrowserMeta">Choose any table to browse live rows from the database.</div>
                 </div>
                 <div class="db-browser-search-actions">
-                  <input type="text" id="dbRowSearch" placeholder="Search in current table..." oninput="onBrowserRowSearchInput()" />
-                  <button class="db-btn-filter" onclick="clearBrowserRowSearch()">Clear</button>
+                  <div class="db-browser-search-field">
+                    <svg width="18" height="18" viewBox="0 0 20 20" fill="none">
+                      <circle cx="8.5" cy="8.5" r="5.5" stroke="#93A0B4" stroke-width="1.8"/>
+                      <path d="M14.5 14.5l3 3" stroke="#93A0B4" stroke-width="1.8" stroke-linecap="round"/>
+                    </svg>
+                    <input type="text" id="dbRowSearch" placeholder="Search in current table.." oninput="onBrowserRowSearchInput()" />
+                  </div>
+                  <button class="db-browser-link-btn" id="dbBrowserSelectBtn" onclick="enterBrowserSelectionMode()">Select</button>
+                  <button class="db-browser-delete-btn" id="dbBrowserDeleteBtn" onclick="deleteSelectedBrowserRows()" style="display:none;">Delete (0)</button>
                 </div>
               </div>
 
@@ -301,9 +303,9 @@
               </div>
 
               <div class="db-browser-pagination">
-                <button class="db-btn-filter" id="dbPrevPageBtn" onclick="dbBrowserPrevPage()">Previous</button>
+                <button class="db-browser-page-btn" id="dbPrevPageBtn" onclick="dbBrowserPrevPage()">Previous</button>
                 <span id="dbPageInfo">Page 0 / 0</span>
-                <button class="db-btn-filter" id="dbNextPageBtn" onclick="dbBrowserNextPage()">Next</button>
+                <button class="db-browser-page-btn" id="dbNextPageBtn" onclick="dbBrowserNextPage()">Next</button>
               </div>
             </section>
           </div>

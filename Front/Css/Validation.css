@@ -915,3 +915,54 @@ body.validation-modal-open .main {
     border-radius: 10px;
   }
 }
+
+/* ── TYPOGRAPHY CONSISTENCY (match Dashboard scale) ── */
+:root {
+  --app-heading-size: 26px;
+  --app-heading-line: 1.2;
+  --app-heading-track: -0.6px;
+  --app-body-size: 14px;
+  --app-body-line: 1.45;
+  --app-date-size: 13px;
+}
+
+.header {
+  padding: 18px 28px;
+  border-radius: 18px;
+  min-height: auto;
+}
+
+.header-greeting {
+  display: none;
+}
+
+.header-title {
+  font-size: var(--app-heading-size);
+  line-height: var(--app-heading-line);
+  letter-spacing: var(--app-heading-track);
+  font-weight: 800;
+}
+
+.header-date {
+  font-size: var(--app-date-size);
+  font-weight: 500;
+}
+
+.main,
+.content-area,
+.panel,
+.panel-body,
+.queue-item,
+.right-col,
+.left-col,
+.table-wrap,
+table {
+  font-size: var(--app-body-size);
+  line-height: var(--app-body-line);
+}
+
+@media (max-width: 900px) {
+  .header-title {
+    font-size: 22px;
+  }
+}

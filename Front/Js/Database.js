@@ -12,6 +12,7 @@ var dbData = {
     tables: [],
     tableQuery: '',
     selectedTable: '',
+    selectedTablePrimaryKey: [],
     columns: [],
     rows: [],
     page: 1,
@@ -20,7 +21,9 @@ var dbData = {
     totalCount: 0,
     query: '',
     sortBy: '',
-    sortDir: 'asc'
+    sortDir: 'asc',
+    selectionMode: false,
+    selectedRows: {}
   }
 };
 
@@ -120,6 +123,10 @@ function switchTab(tab) {
   document.getElementById('tabSpec').classList.toggle('active', tab === 'spec');
   document.getElementById('tabMod').classList.toggle('active', tab === 'mod');
   document.getElementById('tabBrowser').classList.toggle('active', tab === 'browser');
+
+  if (tab !== 'browser') {
+    resetBrowserSelection(false);
+  }
 
   if (tab === 'browser' && !dbData.browser.tables.length) {
     loadBrowserTables();
@@ -422,10 +429,12 @@ function loadBrowserTables() {
 
     if (!dbData.browser.tables.length) {
       dbData.browser.selectedTable = '';
+      dbData.browser.selectedTablePrimaryKey = [];
       dbData.browser.columns = [];
       dbData.browser.rows = [];
       dbData.browser.totalPages = 0;
       dbData.browser.totalCount = 0;
+      resetBrowserSelection(false);
       renderBrowserRows();
       return;
     }
@@ -478,12 +487,119 @@ function renderBrowserTables() {
   }).join('');
 }
 
+function resetBrowserSelection(keepMode) {
+  dbData.browser.selectedRows = {};
+  if (!keepMode) {
+    dbData.browser.selectionMode = false;
+  }
+  updateBrowserSelectionActions();
+}
+
+function updateBrowserSelectionActions() {
+  var selectBtn = document.getElementById('dbBrowserSelectBtn');
+  var deleteBtn = document.getElementById('dbBrowserDeleteBtn');
+  if (!selectBtn || !deleteBtn) return;
+
+  var selectedCount = Object.keys(dbData.browser.selectedRows || {}).length;
+  if (dbData.browser.selectionMode) {
+    selectBtn.style.display = 'inline-flex';
+    selectBtn.textContent = 'Unselect';
+    selectBtn.onclick = exitBrowserSelectionMode;
+    deleteBtn.style.display = 'inline-flex';
+    deleteBtn.textContent = 'Delete (' + selectedCount + ')';
+    deleteBtn.disabled = selectedCount === 0;
+  } else {
+    selectBtn.style.display = 'inline-flex';
+    selectBtn.textContent = 'Select';
+    selectBtn.onclick = enterBrowserSelectionMode;
+    deleteBtn.style.display = 'none';
+    deleteBtn.disabled = true;
+  }
+}
+
+function enterBrowserSelectionMode() {
+  if (!dbData.browser.rows.length) return;
+  dbData.browser.selectionMode = true;
+  dbData.browser.selectedRows = {};
+  updateBrowserSelectionActions();
+  renderBrowserRows();
+}
+
+function exitBrowserSelectionMode() {
+  resetBrowserSelection(false);
+  renderBrowserRows();
+}
+
+function getBrowserRowKey(row, rowIndex) {
+  var pkColumns = dbData.browser.selectedTablePrimaryKey || [];
+  if (pkColumns.length) {
+    var pkValues = pkColumns.map(function(pkColumn) {
+      return row[pkColumn];
+    });
+    if (pkValues.every(function(value) { return value !== null && typeof value !== 'undefined'; })) {
+      return JSON.stringify(pkValues);
+    }
+  }
+
+  if (typeof row.id !== 'undefined' && row.id !== null) {
+    return 'id:' + String(row.id);
+  }
+
+  return 'idx:' + String(rowIndex);
+}
+
+function toggleBrowserRowSelection(key, checked) {
+  if (!dbData.browser.selectionMode) return;
+
+  if (checked) {
+    for (var i = 0; i < dbData.browser.rows.length; i += 1) {
+      var candidate = dbData.browser.rows[i];
+      if (getBrowserRowKey(candidate, i) === key) {
+        dbData.browser.selectedRows[key] = candidate;
+        break;
+      }
+    }
+  } else {
+    delete dbData.browser.selectedRows[key];
+  }
+
+  updateBrowserSelectionActions();
+  renderBrowserRows();
+}
+
+function toggleBrowserSelectAll(checked) {
+  if (!dbData.browser.selectionMode) return;
+
+  if (!checked) {
+    dbData.browser.selectedRows = {};
+    updateBrowserSelectionActions();
+    renderBrowserRows();
+    return;
+  }
+
+  var nextSelected = {};
+  dbData.browser.rows.forEach(function(row, index) {
+    var key = getBrowserRowKey(row, index);
+    nextSelected[key] = row;
+  });
+  dbData.browser.selectedRows = nextSelected;
+  updateBrowserSelectionActions();
+  renderBrowserRows();
+}
+
 function selectBrowserTable(tableName) {
   if (!tableName) return;
   dbData.browser.selectedTable = tableName;
+  var selectedTableData = dbData.browser.tables.find(function(item) {
+    return item.name === tableName;
+  });
+  dbData.browser.selectedTablePrimaryKey = selectedTableData && selectedTableData.primary_key
+    ? selectedTableData.primary_key
+    : [];
   dbData.browser.page = 1;
   dbData.browser.sortBy = '';
   dbData.browser.sortDir = 'asc';
+  resetBrowserSelection(false);
   renderBrowserTables();
   loadBrowserRows();
 }
@@ -518,12 +634,16 @@ function loadBrowserRows() {
     dbData.browser.totalCount = payload.count || 0;
     dbData.browser.sortBy = payload.sort_by || dbData.browser.sortBy;
     dbData.browser.sortDir = payload.sort_dir || dbData.browser.sortDir;
+    resetBrowserSelection(true);
+    updateBrowserSelectionActions();
     renderBrowserRows();
   }).catch(function(error) {
     dbData.browser.columns = [];
     dbData.browser.rows = [];
     dbData.browser.totalPages = 0;
     dbData.browser.totalCount = 0;
+    resetBrowserSelection(true);
+    updateBrowserSelectionActions();
     renderBrowserRows();
     showToast(error.message || 'Unable to load table rows.');
   });
@@ -548,6 +668,7 @@ function renderBrowserRows() {
     pageInfo.textContent = 'Page 0 / 0';
     prevBtn.disabled = true;
     nextBtn.disabled = true;
+    updateBrowserSelectionActions();
     return;
   }
 
@@ -555,22 +676,50 @@ function renderBrowserRows() {
   meta.textContent = dbData.browser.totalCount + ' rows • ' + dbData.browser.columns.length + ' columns';
 
   var columns = dbData.browser.columns;
-  head.innerHTML = '<tr>' + columns.map(function(column) {
+  var selectedCount = Object.keys(dbData.browser.selectedRows || {}).length;
+  var hasRows = dbData.browser.rows.length > 0;
+  var allRowsSelected = hasRows && selectedCount === dbData.browser.rows.length;
+  var headerCells = '';
+
+  if (dbData.browser.selectionMode) {
+    headerCells += '<th class="db-checkbox-col">' +
+      '<input type="checkbox" class="db-row-check db-row-check-head"' + (allRowsSelected ? ' checked' : '') +
+      ' onchange="toggleBrowserSelectAll(this.checked)" />' +
+    '</th>';
+  }
+
+  headerCells += columns.map(function(column) {
     var encodedName = encodeURIComponent(column.name);
     var isActive = dbData.browser.sortBy === column.name;
     var arrow = isActive ? (dbData.browser.sortDir === 'asc' ? ' ▲' : ' ▼') : '';
     return '<th><button class="db-sort-btn' + (isActive ? ' active' : '') + '" onclick="setBrowserSort(decodeURIComponent(\'' + encodedName + '\'))">' +
       escapeHtml(column.name) + arrow +
     '</button></th>';
-  }).join('') + '</tr>';
+  }).join('');
+
+  head.innerHTML = '<tr>' + headerCells + '</tr>';
 
   if (!dbData.browser.rows.length) {
-    body.innerHTML = '<tr><td colspan="' + (columns.length || 1) + '"><div class="db-empty">No rows found.</div></td></tr>';
+    body.innerHTML = '<tr><td colspan="' + ((columns.length || 1) + (dbData.browser.selectionMode ? 1 : 0)) + '"><div class="db-empty">No rows found.</div></td></tr>';
   } else {
-    body.innerHTML = dbData.browser.rows.map(function(row) {
-      return '<tr>' + columns.map(function(column) {
+    body.innerHTML = dbData.browser.rows.map(function(row, rowIndex) {
+      var rowKey = getBrowserRowKey(row, rowIndex);
+      var encodedKey = encodeURIComponent(rowKey);
+      var selected = !!dbData.browser.selectedRows[rowKey];
+      var rowCells = '';
+
+      if (dbData.browser.selectionMode) {
+        rowCells += '<td class="db-checkbox-col">' +
+          '<input type="checkbox" class="db-row-check"' + (selected ? ' checked' : '') +
+          ' onchange="toggleBrowserRowSelection(decodeURIComponent(\'' + encodedKey + '\'), this.checked)" />' +
+        '</td>';
+      }
+
+      rowCells += columns.map(function(column) {
         return '<td>' + formatBrowserCell(row[column.name]) + '</td>';
-      }).join('') + '</tr>';
+      }).join('');
+
+      return '<tr class="' + (selected ? 'is-selected' : '') + '">' + rowCells + '</tr>';
     }).join('');
   }
 
@@ -578,6 +727,7 @@ function renderBrowserRows() {
   pageInfo.textContent = 'Page ' + currentPage + ' / ' + dbData.browser.totalPages;
   prevBtn.disabled = dbData.browser.page <= 1;
   nextBtn.disabled = dbData.browser.totalPages === 0 || dbData.browser.page >= dbData.browser.totalPages;
+  updateBrowserSelectionActions();
 }
 
 function setBrowserSort(columnName) {
@@ -591,6 +741,7 @@ function setBrowserSort(columnName) {
   }
 
   dbData.browser.page = 1;
+  resetBrowserSelection(true);
   loadBrowserRows();
 }
 
@@ -615,6 +766,7 @@ function onBrowserRowSearchInput() {
     var input = document.getElementById('dbRowSearch');
     dbData.browser.query = (input && input.value ? input.value : '').trim();
     dbData.browser.page = 1;
+    resetBrowserSelection(true);
     loadBrowserRows();
   }, 280);
 }
@@ -624,19 +776,70 @@ function clearBrowserRowSearch() {
   if (input) input.value = '';
   dbData.browser.query = '';
   dbData.browser.page = 1;
+  resetBrowserSelection(true);
   loadBrowserRows();
 }
 
 function dbBrowserPrevPage() {
   if (dbData.browser.page <= 1) return;
   dbData.browser.page -= 1;
+  resetBrowserSelection(true);
   loadBrowserRows();
 }
 
 function dbBrowserNextPage() {
   if (dbData.browser.page >= dbData.browser.totalPages) return;
   dbData.browser.page += 1;
+  resetBrowserSelection(true);
   loadBrowserRows();
+}
+
+function deleteSelectedBrowserRows() {
+  var keys = Object.keys(dbData.browser.selectedRows || {});
+  if (!keys.length) return;
+
+  var table = dbData.browser.selectedTable;
+  if (!table) return;
+
+  if (!window.confirm('Delete ' + keys.length + ' selected row(s)?')) {
+    return;
+  }
+
+  var normalized = table.toLowerCase();
+  var rows = keys.map(function(key) {
+    return dbData.browser.selectedRows[key];
+  });
+
+  var deletePromise;
+  if (normalized === 'programme' || normalized === 'programmes') {
+    deletePromise = Promise.all(rows.map(function(row) {
+      if (typeof row.id === 'undefined' || row.id === null) {
+        return Promise.reject(new Error('Selected rows are missing "id" for programme delete.'));
+      }
+      return apiFetch('/database/programmes/' + encodeURIComponent(row.id), { method: 'DELETE' });
+    }));
+  } else if (normalized === 'matiere' || normalized === 'matieres') {
+    deletePromise = Promise.all(rows.map(function(row) {
+      if (typeof row.id === 'undefined' || row.id === null) {
+        return Promise.reject(new Error('Selected rows are missing "id" for matiere delete.'));
+      }
+      return apiFetch('/database/matieres/' + encodeURIComponent(row.id), { method: 'DELETE' });
+    }));
+  } else {
+    deletePromise = apiFetch('/database/tables/' + encodeURIComponent(table) + '/rows', {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ items: rows })
+    });
+  }
+
+  deletePromise.then(function() {
+    showToast('Selected rows deleted.');
+    exitBrowserSelectionMode();
+    loadBrowserTables();
+  }).catch(function(error) {
+    showToast(error.message || 'Unable to delete selected rows.');
+  });
 }
 
 function buildPayload(type) {
