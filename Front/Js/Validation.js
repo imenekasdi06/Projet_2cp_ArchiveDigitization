@@ -39,6 +39,10 @@
   var nameValidationBox = null;
   var activeSuggestionDropdown = null;
   var studentSuggestionsByRowKey = {};
+  var liveNameValidationDebounceMs = 220;
+  var liveNameValidationTimersByRowKey = {};
+  var liveNameValidationTokensByRowKey = {};
+  var liveNameValidationCacheByKey = {};
   var latestValidationRunId = 0;
   var previewZoom = 1;
   var previewHasImage = false;
@@ -1660,6 +1664,191 @@
     return pageNumber + '::' + studentIndex;
   }
 
+  function clearLiveNameValidationTimer(rowKey) {
+    var timer = liveNameValidationTimersByRowKey[rowKey];
+    if (timer) {
+      clearTimeout(timer);
+    }
+    delete liveNameValidationTimersByRowKey[rowKey];
+  }
+
+  function buildLiveNameCacheKey(nom, prenom, matricule) {
+    return normalizeText(nom) + '|' + normalizeText(prenom) + '|' + normalizeText(matricule || '');
+  }
+
+  function isNameValidationField(field) {
+    return field === 'nom' || field === 'prenom' || field === 'matricule';
+  }
+
+  function refreshNameValidationBoxFromRows() {
+    var rows = Array.prototype.slice.call(tableBody.querySelectorAll('tr[data-student-index][data-sem="S1"]'));
+    var invalidRows = rows.filter(function (row) {
+      return row && row.dataset && row.dataset.nameMismatch === '1';
+    }).length;
+    var box = ensureNameValidationBox();
+    if (!box) {
+      return;
+    }
+    if (invalidRows > 0) {
+      box.style.display = 'block';
+      box.textContent = invalidRows + ' etudiant(s) introuvable(s) dans la BDD. Cliquez sur les cellules Nom/Prenom en jaune pour choisir une suggestion.';
+    } else {
+      box.style.display = 'none';
+    }
+  }
+
+  function markStudentRowAsMatched(row, cells) {
+    if (!row || !cells) {
+      return;
+    }
+    clearStudentCellsMismatch(cells);
+    row.dataset.nameMismatch = '0';
+    var rowKey = buildStudentSuggestionRowKey(row);
+    delete studentSuggestionsByRowKey[rowKey];
+    [cells.nom, cells.prenom].forEach(function (cell) {
+      if (!cell || !cell.dataset) return;
+      delete cell.dataset.suggestionRowKey;
+    });
+  }
+
+  function markStudentRowAsMismatch(row, cells, message, suggestions, clickHandler) {
+    if (!row || !cells) {
+      return;
+    }
+    var rowKey = buildStudentSuggestionRowKey(row);
+    var safeSuggestions = Array.isArray(suggestions) ? suggestions.slice() : [];
+    row.dataset.nameMismatch = '1';
+    setStudentCellsMismatch(cells, message);
+    studentSuggestionsByRowKey[rowKey] = safeSuggestions;
+    [cells.nom, cells.prenom].forEach(function (cell) {
+      if (!cell) return;
+      cell.dataset.suggestionRowKey = rowKey;
+      cell.onclick = clickHandler || handleStudentSuggestionCellClick;
+    });
+  }
+
+  async function validateSingleStudentRowLive(row, options) {
+    if (!row || !row.isConnected) {
+      return { invalid: false, skipped: true };
+    }
+
+    var opts = options || {};
+    var rowKey = buildStudentSuggestionRowKey(row);
+    if (!rowKey) {
+      return { invalid: false, skipped: true };
+    }
+
+    var token = (liveNameValidationTokensByRowKey[rowKey] || 0) + 1;
+    liveNameValidationTokensByRowKey[rowKey] = token;
+
+    var cells = getStudentCells(row);
+    if (!cells.nom || !cells.prenom) {
+      return { invalid: false, skipped: true };
+    }
+
+    var nom = cells.nom.textContent.trim();
+    var prenom = cells.prenom.textContent.trim();
+    var matricule = cells.matricule ? cells.matricule.textContent.trim() : '';
+    cells.nom.dataset.originalNom = nom;
+    cells.prenom.dataset.originalPrenom = prenom;
+
+    if (!nom && !prenom && !matricule) {
+      markStudentRowAsMatched(row, cells);
+      if (opts.updateBox !== false) {
+        refreshNameValidationBoxFromRows();
+      }
+      return { invalid: false, skipped: false };
+    }
+
+    var suggestions = [];
+    try {
+      var cacheKey = buildLiveNameCacheKey(nom, prenom, matricule);
+      if (Object.prototype.hasOwnProperty.call(liveNameValidationCacheByKey, cacheKey)) {
+        suggestions = Array.isArray(liveNameValidationCacheByKey[cacheKey])
+          ? liveNameValidationCacheByKey[cacheKey].slice()
+          : [];
+      } else {
+        var response = await api.suggestStudents({
+          nom: nom,
+          prenom: prenom,
+          matricule: matricule || null,
+          limit: 5,
+        });
+        suggestions = Array.isArray(response && response.suggestions) ? response.suggestions : [];
+        liveNameValidationCacheByKey[cacheKey] = suggestions.slice();
+      }
+
+      if (!row.isConnected || liveNameValidationTokensByRowKey[rowKey] !== token) {
+        return { invalid: false, skipped: true };
+      }
+      if (opts.validationRunId && opts.validationRunId !== latestValidationRunId) {
+        return { invalid: false, skipped: true };
+      }
+
+      var exact = suggestions.some(function (candidate) {
+        return normalizeText(candidate.nom) === normalizeText(nom) &&
+          normalizeText(candidate.prenom) === normalizeText(prenom);
+      });
+
+      if (exact) {
+        markStudentRowAsMatched(row, cells);
+        if (opts.updateBox !== false) {
+          refreshNameValidationBoxFromRows();
+        }
+        return { invalid: false, skipped: false };
+      }
+
+      markStudentRowAsMismatch(row, cells, 'Nom/prenom introuvable en base. Cliquez pour voir des suggestions.', suggestions, handleStudentSuggestionCellClick);
+      if (opts.updateBox !== false) {
+        refreshNameValidationBoxFromRows();
+      }
+      return { invalid: true, skipped: false };
+    } catch (_err) {
+      if (!row.isConnected || liveNameValidationTokensByRowKey[rowKey] !== token) {
+        return { invalid: false, skipped: true };
+      }
+      if (opts.validationRunId && opts.validationRunId !== latestValidationRunId) {
+        return { invalid: false, skipped: true };
+      }
+
+      markStudentRowAsMismatch(row, cells, 'Verification BDD indisponible pour cette ligne.', [], function (evt) {
+        evt.stopPropagation();
+        alert('Suggestions indisponibles: endpoint /students/suggestions non joignable pour le moment. Verifiez que le backend est demarre et a jour.');
+      });
+      if (opts.updateBox !== false) {
+        refreshNameValidationBoxFromRows();
+      }
+      return { invalid: true, skipped: false };
+    }
+  }
+
+  function scheduleLiveRowValidation(row, immediate) {
+    if (!row || !row.dataset || row.dataset.sem !== 'S1') {
+      return;
+    }
+    var rowKey = buildStudentSuggestionRowKey(row);
+    if (!rowKey) {
+      return;
+    }
+
+    clearLiveNameValidationTimer(rowKey);
+    var run = function () {
+      validateSingleStudentRowLive(row, { updateBox: true }).catch(function () {
+        // best effort only
+      });
+    };
+
+    if (immediate) {
+      run();
+      return;
+    }
+
+    liveNameValidationTimersByRowKey[rowKey] = setTimeout(function () {
+      delete liveNameValidationTimersByRowKey[rowKey];
+      run();
+    }, liveNameValidationDebounceMs);
+  }
+
   function handleStudentSuggestionCellClick(evt) {
     evt.stopPropagation();
     var cell = evt.currentTarget;
@@ -1783,73 +1972,20 @@
     studentSuggestionsByRowKey = {};
 
     for (var i = 0; i < rows.length; i += 1) {
+      if (runId !== latestValidationRunId) {
+        return { invalidRows: 0, totalRows: rows.length };
+      }
       var row = rows[i];
-      var cells = getStudentCells(row);
-      if (!cells.nom || !cells.prenom) {
-        continue;
-      }
-
-      var nom = cells.nom.textContent.trim();
-      var prenom = cells.prenom.textContent.trim();
-      var matricule = cells.matricule ? cells.matricule.textContent.trim() : '';
-      cells.nom.dataset.originalNom = nom;
-      cells.prenom.dataset.originalPrenom = prenom;
-
-      try {
-        var response = await api.suggestStudents({
-          nom: nom,
-          prenom: prenom,
-          matricule: matricule || null,
-          limit: 5,
-        });
-
-        if (runId !== latestValidationRunId) {
-          return { invalidRows: 0, totalRows: rows.length };
-        }
-
-        var suggestions = Array.isArray(response.suggestions) ? response.suggestions : [];
-        var exact = suggestions.some(function (candidate) {
-          return normalizeText(candidate.nom) === normalizeText(nom) &&
-            normalizeText(candidate.prenom) === normalizeText(prenom);
-        });
-
-        if (exact) {
-          clearStudentCellsMismatch(cells);
-          continue;
-        }
-
+      var result = await validateSingleStudentRowLive(row, {
+        updateBox: false,
+        validationRunId: runId,
+      });
+      if (result && result.invalid) {
         invalidRows += 1;
-        setStudentCellsMismatch(cells, 'Nom/prenom introuvable en base. Cliquez pour voir des suggestions.');
-        var rowKey = buildStudentSuggestionRowKey(row);
-        studentSuggestionsByRowKey[rowKey] = suggestions.slice();
-        [cells.nom, cells.prenom].forEach(function (cell) {
-          if (!cell) return;
-          cell.dataset.suggestionRowKey = rowKey;
-          cell.onclick = handleStudentSuggestionCellClick;
-        });
-      } catch (_err) {
-        invalidRows += 1;
-        setStudentCellsMismatch(cells, 'Verification BDD indisponible pour cette ligne.');
-        [cells.nom, cells.prenom].forEach(function (cell) {
-          if (!cell) return;
-          cell.onclick = function (evt) {
-            evt.stopPropagation();
-            alert('Suggestions indisponibles: endpoint /students/suggestions non joignable pour le moment. Verifiez que le backend est demarre et a jour.');
-          };
-        });
       }
     }
 
-    var box = ensureNameValidationBox();
-    if (box) {
-      if (invalidRows > 0) {
-        box.style.display = 'block';
-        box.textContent = invalidRows + ' etudiant(s) introuvable(s) dans la BDD. Cliquez sur les cellules Nom/Prenom en jaune pour choisir une suggestion.';
-      } else {
-        box.style.display = 'none';
-      }
-    }
-
+    refreshNameValidationBoxFromRows();
     return { invalidRows: invalidRows, totalRows: rows.length };
   }
 
@@ -3106,7 +3242,7 @@
     });
   }
 
-  async function changePage(dir) {
+  function changePage(dir) {
     var record = getSelectedRecord();
     if (!record) {
       return;
@@ -3118,8 +3254,9 @@
     }
 
     try {
+      // Keep navigation instant: persist locally, then queue autosave in background.
       persistCurrentPageEditsLocally();
-      await requestAutosave('page-navigation', true);
+      requestAutosave('page-navigation', false);
     } catch (err) {
       console.warn('Page navigation autosave failed:', err);
     } finally {
@@ -3230,6 +3367,9 @@
       }
       persistCurrentPageEditsLocally();
       refreshModuleValidationState();
+      if (isNameValidationField(field) && target && target.closest) {
+        scheduleLiveRowValidation(target.closest('tr[data-student-index][data-sem="S1"]'), false);
+      }
       requestAutosave('field-input', true);
     }
 
@@ -3244,6 +3384,9 @@
       }
       persistCurrentPageEditsLocally();
       refreshModuleValidationState();
+      if (isNameValidationField(field) && target.closest) {
+        scheduleLiveRowValidation(target.closest('tr[data-student-index][data-sem="S1"]'), true);
+      }
       requestAutosave('field-blur', true);
     }
 
