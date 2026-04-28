@@ -30,3 +30,5 @@ build/
 # ── IDE ───────────────────────────────────────────────────────────────────────
 .vscode/
 .idea/
+# Office temporary lock files
+~$*.xlsx

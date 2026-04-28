@@ -1,0 +1,1032 @@
+{
+  "batch_id": "batch_20260425_213157_8d40af67",
+  "processed_at": "2026-04-25T21:33:26",
+  "count": 1,
+  "records": [
+    {
+      "id": "batch_20260425_213157_8d40af67::2 AH.pdf",
+      "batch_id": "batch_20260425_213157_8d40af67",
+      "file_name": "2 AH.pdf",
+      "processed_at": "2026-04-25T21:33:26",
+      "status": "ok",
+      "error": null,
+      "total_pages": 4,
+      "ok_pages": 4,
+      "failed_pages": 0,
+      "pages": [
+        {
+          "page_number": 1,
+          "status": "ok",
+          "image_path": "C:\\Users\\Administrator\\Desktop\\Github\\Projet 2cp\\tmp\\extractions\\2 AH_20260425_213157\\pages\\page_0001.png",
+          "result": {
+            "type": "cover",
+            "sectionCode": "2-AH",
+            "annee": "1979-1980",
+            "anneeEtude": "2",
+            "section": "AH",
+            "option": null,
+            "institution": null,
+            "error": null,
+            "summary": {
+              "semestre1_moyenne": null,
+              "semestre2_moyenne": null,
+              "general_moyenne": null,
+              "semestre1_rang": null,
+              "semestre2_rang": null,
+              "general_rang": null
+            }
+          },
+          "error": null
+        },
+        {
+          "page_number": 2,
+          "status": "ok",
+          "image_path": "C:\\Users\\Administrator\\Desktop\\Github\\Projet 2cp\\tmp\\extractions\\2 AH_20260425_213157\\pages\\page_0002.png",
+          "result": {
+            "type": "table_de_matieres",
+            "sectionCode": null,
+            "annee": null,
+            "anneeEtude": "2 ANNEE ANALYSTE HARDWARE",
+            "matieres": [
+              {
+                "abrev": "ANG",
+                "libelle": "ANGLAIS",
+                "coef": {
+                  "S1": 2,
+                  "S2": 2
+                },
+                "moyenne": {
+                  "S1": 8.6,
+                  "S1_80pct": 8.6,
+                  "S2": null,
+                  "S2_80pct": null,
+                  "annuel": null,
+                  "annuel_80pct": null
+                }
+              },
+              {
+                "abrev": "STR",
+                "libelle": "STRUCTURE MACHINE",
+                "coef": {
+                  "S1": 2,
+                  "S2": 2
+                },
+                "moyenne": {
+                  "S1": 9.3,
+                  "S1_80pct": 9.3,
+                  "S2": null,
+                  "S2_80pct": null,
+                  "annuel": null,
+                  "annuel_80pct": null
+                }
+              },
+              {
+                "abrev": "ELE",
+                "libelle": "ELECTRONIQUE",
+                "coef": {
+                  "S1": 3,
+                  "S2": 3
+                },
+                "moyenne": {
+                  "S1": 8.15,
+                  "S1_80pct": 8.15,
+                  "S2": null,
+                  "S2_80pct": null,
+                  "annuel": null,
+                  "annuel_80pct": null
+                }
+              },
+              {
+                "abrev": "STA",
+                "libelle": "STATISTIQUES",
+                "coef": {
+                  "S1": 2,
+                  "S2": 2
+                },
+                "moyenne": {
+                  "S1": 8.2,
+                  "S1_80pct": 8.2,
+                  "S2": null,
+                  "S2_80pct": null,
+                  "annuel": null,
+                  "annuel_80pct": null
+                }
+              },
+              {
+                "abrev": "NUM",
+                "libelle": "TECHNIQ NUMERIQUE",
+                "coef": {
+                  "S1": 2,
+                  "S2": 2
+                },
+                "moyenne": {
+                  "S1": 7.2,
+                  "S1_80pct": 7.2,
+                  "S2": null,
+                  "S2_80pct": null,
+                  "annuel": null,
+                  "annuel_80pct": null
+                }
+              },
+              {
+                "abrev": "ASS",
+                "libelle": "ASSEMBLEUR",
+                "coef": {
+                  "S1": 3,
+                  "S2": 3
+                },
+                "moyenne": {
+                  "S1": 9.31,
+                  "S1_80pct": 9.31,
+                  "S2": null,
+                  "S2_80pct": null,
+                  "annuel": null,
+                  "annuel_80pct": null
+                }
+              },
+              {
+                "abrev": "FOR",
+                "libelle": "ALGO FORTRAN",
+                "coef": {
+                  "S1": 3,
+                  "S2": null
+                },
+                "moyenne": {
+                  "S1": 13.44,
+                  "S1_80pct": 13.44,
+                  "S2": null,
+                  "S2_80pct": null,
+                  "annuel": null,
+                  "annuel_80pct": null
+                }
+              }
+            ],
+            "moyennePromotion": {
+              "S1": null,
+              "S1_80pct": null,
+              "S2": null,
+              "S2_80pct": null,
+              "annuel": null,
+              "annuel_80pct": null
+            },
+            "error": null,
+            "summary": {
+              "semestre1_moyenne": null,
+              "semestre2_moyenne": null,
+              "general_moyenne": null,
+              "semestre1_rang": null,
+              "semestre2_rang": null,
+              "general_rang": null
+            }
+          },
+          "error": null
+        },
+        {
+          "page_number": 3,
+          "status": "ok",
+          "image_path": "C:\\Users\\Administrator\\Desktop\\Github\\Projet 2cp\\tmp\\extractions\\2 AH_20260425_213157\\pages\\page_0003.png",
+          "result": {
+            "type": "multiple_students",
+            "sectionCode": null,
+            "annee": "1979 / 1980",
+            "anneeEtude": "2",
+            "section": "ANALYSTE",
+            "option": "HARDWARE",
+            "students": [
+              {
+                "nom": "BELALA",
+                "prenom": "AMOR",
+                "matricule": null,
+                "metadata": {
+                  "semestre": null,
+                  "sousGroupe": null,
+                  "autresChamps": {}
+                },
+                "modules": [
+                  {
+                    "code": "ANG",
+                    "noteS1": 12.25,
+                    "noteS2": 10.58
+                  },
+                  {
+                    "code": "STR",
+                    "noteS1": 11.75,
+                    "noteS2": 12.58
+                  },
+                  {
+                    "code": "ELE",
+                    "noteS1": 9.06,
+                    "noteS2": 12.04
+                  },
+                  {
+                    "code": "STA",
+                    "noteS1": 10.75,
+                    "noteS2": 11.5
+                  },
+                  {
+                    "code": "ALM",
+                    "noteS1": 8.5,
+                    "noteS2": 12.0
+                  },
+                  {
+                    "code": "ASS",
+                    "noteS1": 11.47,
+                    "noteS2": 11.75
+                  },
+                  {
+                    "code": "FBR",
+                    "noteS1": 10.02,
+                    "noteS2": null
+                  }
+                ],
+                "moyenne": {
+                  "S1": 11.52,
+                  "S2": 11.76,
+                  "annuel": 11.64
+                },
+                "rang": {
+                  "S1": 9,
+                  "S2": 6,
+                  "annuel": 8
+                },
+                "decisionDeJuin": "admis",
+                "nbrAbs": null,
+                "noteDeStage": 13,
+                "decisionFinaleDuConseil": "admis"
+              },
+              {
+                "nom": "BENTERKI",
+                "prenom": "ABDEL-HAKIM",
+                "matricule": null,
+                "metadata": {
+                  "semestre": null,
+                  "sousGroupe": null,
+                  "autresChamps": {}
+                },
+                "modules": [
+                  {
+                    "code": "ANG",
+                    "noteS1": 11.75,
+                    "noteS2": 10.29
+                  },
+                  {
+                    "code": "STR",
+                    "noteS1": 12.5,
+                    "noteS2": 14.58
+                  },
+                  {
+                    "code": "ELE",
+                    "noteS1": 10.61,
+                    "noteS2": 12.13
+                  },
+                  {
+                    "code": "STA",
+                    "noteS1": 13.08,
+                    "noteS2": 7.25
+                  },
+                  {
+                    "code": "ALM",
+                    "noteS1": 11.0,
+                    "noteS2": 9.0
+                  },
+                  {
+                    "code": "ASS",
+                    "noteS1": 10.86,
+                    "noteS2": 11.25
+                  },
+                  {
+                    "code": "FBR",
+                    "noteS1": 12.57,
+                    "noteS2": null
+                  }
+                ],
+                "moyenne": {
+                  "S1": 12.17,
+                  "S2": 10.88,
+                  "annuel": 11.53
+                },
+                "rang": {
+                  "S1": 4,
+                  "S2": 10,
+                  "annuel": 9
+                },
+                "decisionDeJuin": "admis",
+                "nbrAbs": null,
+                "noteDeStage": 12,
+                "decisionFinaleDuConseil": "admis"
+              },
+              {
+                "nom": "BOUMAZA",
+                "prenom": "MOUFFOK",
+                "matricule": null,
+                "metadata": {
+                  "semestre": null,
+                  "sousGroupe": null,
+                  "autresChamps": {}
+                },
+                "modules": [
+                  {
+                    "code": "ANG",
+                    "noteS1": 13.05,
+                    "noteS2": 10.62
+                  },
+                  {
+                    "code": "STR",
+                    "noteS1": 13.75,
+                    "noteS2": 14.3
+                  },
+                  {
+                    "code": "ELE",
+                    "noteS1": 9.72,
+                    "noteS2": 14.37
+                  },
+                  {
+                    "code": "STA",
+                    "noteS1": 13.25,
+                    "noteS2": 12.25
+                  },
+                  {
+                    "code": "ALM",
+                    "noteS1": 9.5,
+                    "noteS2": 11.0
+                  },
+                  {
+                    "code": "ASS",
+                    "noteS1": 12.37,
+                    "noteS2": 14.5
+                  },
+                  {
+                    "code": "FBR",
+                    "noteS1": 13.32,
+                    "noteS2": null
+                  }
+                ],
+                "moyenne": {
+                  "S1": 11.83,
+                  "S2": 13.07,
+                  "annuel": 12.45
+                },
+                "rang": {
+                  "S1": 5,
+                  "S2": 2,
+                  "annuel": 2
+                },
+                "decisionDeJuin": "admis",
+                "nbrAbs": null,
+                "noteDeStage": 13,
+                "decisionFinaleDuConseil": "admis"
+              },
+              {
+                "nom": "GUELLATI",
+                "prenom": "MENOUER",
+                "matricule": null,
+                "metadata": {
+                  "semestre": null,
+                  "sousGroupe": null,
+                  "autresChamps": {}
+                },
+                "modules": [
+                  {
+                    "code": "ANG",
+                    "noteS1": 11.25,
+                    "noteS2": 9.58
+                  },
+                  {
+                    "code": "STR",
+                    "noteS1": 13.75,
+                    "noteS2": 11.25
+                  },
+                  {
+                    "code": "ELE",
+                    "noteS1": 11.33,
+                    "noteS2": 11.96
+                  },
+                  {
+                    "code": "STA",
+                    "noteS1": 7.25,
+                    "noteS2": 11.5
+                  },
+                  {
+                    "code": "ALM",
+                    "noteS1": 14.5,
+                    "noteS2": 7.5
+                  },
+                  {
+                    "code": "ASS",
+                    "noteS1": 11.43,
+                    "noteS2": 12.5
+                  },
+                  {
+                    "code": "FBR",
+                    "noteS1": 10.55,
+                    "noteS2": null
+                  }
+                ],
+                "moyenne": {
+                  "S1": 11.64,
+                  "S2": 10.93,
+                  "annuel": 11.29
+                },
+                "rang": {
+                  "S1": 7,
+                  "S2": 9,
+                  "annuel": 11
+                },
+                "decisionDeJuin": "admis",
+                "nbrAbs": null,
+                "noteDeStage": 16,
+                "decisionFinaleDuConseil": "admis"
+              },
+              {
+                "nom": "IMRAKENE",
+                "prenom": "AHMED",
+                "matricule": null,
+                "metadata": {
+                  "semestre": null,
+                  "sousGroupe": null,
+                  "autresChamps": {}
+                },
+                "modules": [
+                  {
+                    "code": "ANG",
+                    "noteS1": 11.5,
+                    "noteS2": 12.41
+                  },
+                  {
+                    "code": "STR",
+                    "noteS1": 11.75,
+                    "noteS2": 14.5
+                  },
+                  {
+                    "code": "ELE",
+                    "noteS1": 11.94,
+                    "noteS2": 11.1
+                  },
+                  {
+                    "code": "STA",
+                    "noteS1": 7.5,
+                    "noteS2": 8.25
+                  },
+                  {
+                    "code": "ALM",
+                    "noteS1": 11.01,
+                    "noteS2": 9.0
+                  },
+                  {
+                    "code": "ASS",
+                    "noteS1": 11.31,
+                    "noteS2": 10.25
+                  },
+                  {
+                    "code": "FBR",
+                    "noteS1": 13.52,
+                    "noteS2": null
+                  }
+                ],
+                "moyenne": {
+                  "S1": 11.88,
+                  "S2": 10.88,
+                  "annuel": 11.38
+                },
+                "rang": {
+                  "S1": 11,
+                  "S2": 5,
+                  "annuel": 10
+                },
+                "decisionDeJuin": "admis",
+                "nbrAbs": null,
+                "noteDeStage": 14,
+                "decisionFinaleDuConseil": "admis"
+              },
+              {
+                "nom": "KALAFATE",
+                "prenom": "OMAR",
+                "matricule": null,
+                "metadata": {
+                  "semestre": null,
+                  "sousGroupe": null,
+                  "autresChamps": {}
+                },
+                "modules": [
+                  {
+                    "code": "ANG",
+                    "noteS1": 10.37,
+                    "noteS2": 9.62
+                  },
+                  {
+                    "code": "STR",
+                    "noteS1": 15.5,
+                    "noteS2": 14.75
+                  },
+                  {
+                    "code": "ELE",
+                    "noteS1": 13.61,
+                    "noteS2": 12.49
+                  },
+                  {
+                    "code": "STA",
+                    "noteS1": 10.5,
+                    "noteS2": 10.5
+                  },
+                  {
+                    "code": "ALM",
+                    "noteS1": 8.5,
+                    "noteS2": 13.0
+                  },
+                  {
+                    "code": "ASS",
+                    "noteS1": 13.49,
+                    "noteS2": 13.75
+                  },
+                  {
+                    "code": "FBR",
+                    "noteS1": 17.45,
+                    "noteS2": null
+                  }
+                ],
+                "moyenne": {
+                  "S1": 11.48,
+                  "S2": 12.17,
+                  "annuel": 11.83
+                },
+                "rang": {
+                  "S1": 10,
+                  "S2": 4,
+                  "annuel": 6
+                },
+                "decisionDeJuin": "admis",
+                "nbrAbs": null,
+                "noteDeStage": 12,
+                "decisionFinaleDuConseil": "admis"
+              },
+              {
+                "nom": "KELLOUCHE",
+                "prenom": "MOHAMED-AMOKRANE",
+                "matricule": null,
+                "metadata": {
+                  "semestre": null,
+                  "sousGroupe": null,
+                  "autresChamps": {}
+                },
+                "modules": [
+                  {
+                    "code": "ANG",
+                    "noteS1": 11.03,
+                    "noteS2": 11.29
+                  },
+                  {
+                    "code": "STR",
+                    "noteS1": 4.0,
+                    "noteS2": 10.75
+                  },
+                  {
+                    "code": "ELE",
+                    "noteS1": 8.72,
+                    "noteS2": 9.55
+                  },
+                  {
+                    "code": "STA",
+                    "noteS1": 10.0,
+                    "noteS2": 10.25
+                  },
+                  {
+                    "code": "ALM",
+                    "noteS1": 4.51,
+                    "noteS2": 8.0
+                  },
+                  {
+                    "code": "ASS",
+                    "noteS1": 9.21,
+                    "noteS2": 7.5
+                  },
+                  {
+                    "code": "FBR",
+                    "noteS1": 14.5,
+                    "noteS2": null
+                  }
+                ],
+                "moyenne": {
+                  "S1": 9.2,
+                  "S2": 9.41,
+                  "annuel": 9.3
+                },
+                "rang": {
+                  "S1": 13,
+                  "S2": 12,
+                  "annuel": 12
+                },
+                "decisionDeJuin": "elimine",
+                "nbrAbs": null,
+                "noteDeStage": null,
+                "decisionFinaleDuConseil": "elimine"
+              },
+              {
+                "nom": "KOUIDER",
+                "prenom": "ALI",
+                "matricule": null,
+                "metadata": {
+                  "semestre": null,
+                  "sousGroupe": null,
+                  "autresChamps": {}
+                },
+                "modules": [
+                  {
+                    "code": "ANG",
+                    "noteS1": 13.52,
+                    "noteS2": 14.08
+                  },
+                  {
+                    "code": "STR",
+                    "noteS1": 15.75,
+                    "noteS2": 16.27
+                  },
+                  {
+                    "code": "ELE",
+                    "noteS1": 15.72,
+                    "noteS2": 14.62
+                  },
+                  {
+                    "code": "STA",
+                    "noteS1": 12.0,
+                    "noteS2": 15.5
+                  },
+                  {
+                    "code": "ALM",
+                    "noteS1": 14.0,
+                    "noteS2": 13.0
+                  },
+                  {
+                    "code": "ASS",
+                    "noteS1": 15.31,
+                    "noteS2": 12.75
+                  },
+                  {
+                    "code": "FBR",
+                    "noteS1": 13.35,
+                    "noteS2": null
+                  }
+                ],
+                "moyenne": {
+                  "S1": 15.34,
+                  "S2": 14.27,
+                  "annuel": 14.81
+                },
+                "rang": {
+                  "S1": 1,
+                  "S2": 1,
+                  "annuel": 1
+                },
+                "decisionDeJuin": "admis",
+                "nbrAbs": null,
+                "noteDeStage": 16,
+                "decisionFinaleDuConseil": "admis"
+              }
+            ],
+            "error": null,
+            "summary": {
+              "semestre1_moyenne": null,
+              "semestre2_moyenne": null,
+              "general_moyenne": null,
+              "semestre1_rang": null,
+              "semestre2_rang": null,
+              "general_rang": null
+            }
+          },
+          "error": null
+        },
+        {
+          "page_number": 4,
+          "status": "ok",
+          "image_path": "C:\\Users\\Administrator\\Desktop\\Github\\Projet 2cp\\tmp\\extractions\\2 AH_20260425_213157\\pages\\page_0004.png",
+          "result": {
+            "type": "multiple_students",
+            "sectionCode": null,
+            "annee": "1979/1980",
+            "anneeEtude": "2",
+            "section": "ANALYSTE",
+            "option": "HARDWARE",
+            "students": [
+              {
+                "nom": "BUGHLIS",
+                "prenom": "DJAMEL",
+                "matricule": null,
+                "metadata": {
+                  "semestre": null,
+                  "sousGroupe": null,
+                  "autresChamps": {}
+                },
+                "modules": [
+                  {
+                    "code": "ANG",
+                    "noteS1": 11.0,
+                    "noteS2": 7.66
+                  },
+                  {
+                    "code": "STR",
+                    "noteS1": 14.0,
+                    "noteS2": 15.1
+                  },
+                  {
+                    "code": "ELE",
+                    "noteS1": 13.0,
+                    "noteS2": 11.24
+                  },
+                  {
+                    "code": "STA",
+                    "noteS1": 11.25,
+                    "noteS2": 11.0
+                  },
+                  {
+                    "code": "NUM",
+                    "noteS1": 13.0,
+                    "noteS2": 12.0
+                  },
+                  {
+                    "code": "ASS",
+                    "noteS1": 11.63,
+                    "noteS2": 12.5
+                  },
+                  {
+                    "code": "FBR",
+                    "noteS1": 14.67,
+                    "noteS2": null
+                  }
+                ],
+                "moyenne": {
+                  "S1": 12.85,
+                  "S2": 11.62,
+                  "annuel": 12.24
+                },
+                "rang": {
+                  "S1": 2,
+                  "S2": 7,
+                  "annuel": 3
+                },
+                "decisionDeJuin": "admis",
+                "nbrAbs": null,
+                "noteDeStage": 14.0,
+                "decisionFinaleDuConseil": "admis"
+              },
+              {
+                "nom": "SMACHI",
+                "prenom": "LARBI",
+                "matricule": null,
+                "metadata": {
+                  "semestre": null,
+                  "sousGroupe": null,
+                  "autresChamps": {}
+                },
+                "modules": [
+                  {
+                    "code": "ANG",
+                    "noteS1": 7.62,
+                    "noteS2": 9.75
+                  },
+                  {
+                    "code": "STR",
+                    "noteS1": 13.0,
+                    "noteS2": 15.92
+                  },
+                  {
+                    "code": "ELE",
+                    "noteS1": 15.0,
+                    "noteS2": 16.08
+                  },
+                  {
+                    "code": "STA",
+                    "noteS1": 6.75,
+                    "noteS2": 7.75
+                  },
+                  {
+                    "code": "NUM",
+                    "noteS1": 13.5,
+                    "noteS2": 10.0
+                  },
+                  {
+                    "code": "ASS",
+                    "noteS1": 12.02,
+                    "noteS2": 10.0
+                  },
+                  {
+                    "code": "FBR",
+                    "noteS1": 17.59,
+                    "noteS2": null
+                  }
+                ],
+                "moyenne": {
+                  "S1": 12.68,
+                  "S2": 11.79,
+                  "annuel": 12.24
+                },
+                "rang": {
+                  "S1": 3,
+                  "S2": 5,
+                  "annuel": 3
+                },
+                "decisionDeJuin": "admis",
+                "nbrAbs": null,
+                "noteDeStage": 14.0,
+                "decisionFinaleDuConseil": "admis"
+              },
+              {
+                "nom": "TOBBAL-SEGHIR",
+                "prenom": "MOHAMED",
+                "matricule": null,
+                "metadata": {
+                  "semestre": null,
+                  "sousGroupe": null,
+                  "autresChamps": {}
+                },
+                "modules": [
+                  {
+                    "code": "ANG",
+                    "noteS1": 8.33,
+                    "noteS2": 9.04
+                  },
+                  {
+                    "code": "STR",
+                    "noteS1": 11.5,
+                    "noteS2": 12.58
+                  },
+                  {
+                    "code": "ELE",
+                    "noteS1": 13.94,
+                    "noteS2": 13.88
+                  },
+                  {
+                    "code": "STA",
+                    "noteS1": 11.0,
+                    "noteS2": 12.0
+                  },
+                  {
+                    "code": "NUM",
+                    "noteS1": 8.0,
+                    "noteS2": 12.0
+                  },
+                  {
+                    "code": "ASS",
+                    "noteS1": 11.61,
+                    "noteS2": 11.75
+                  },
+                  {
+                    "code": "FBR",
+                    "noteS1": 15.43,
+                    "noteS2": null
+                  }
+                ],
+                "moyenne": {
+                  "S1": 11.57,
+                  "S2": 12.01,
+                  "annuel": 11.79
+                },
+                "rang": {
+                  "S1": 8,
+                  "S2": 3,
+                  "annuel": 5
+                },
+                "decisionDeJuin": "admis",
+                "nbrAbs": null,
+                "noteDeStage": 12.0,
+                "decisionFinaleDuConseil": "admis"
+              },
+              {
+                "nom": "TOUATI",
+                "prenom": "AREZKI",
+                "matricule": null,
+                "metadata": {
+                  "semestre": null,
+                  "sousGroupe": null,
+                  "autresChamps": {}
+                },
+                "modules": [
+                  {
+                    "code": "ANG",
+                    "noteS1": 13.0,
+                    "noteS2": 10.45
+                  },
+                  {
+                    "code": "STR",
+                    "noteS1": 11.5,
+                    "noteS2": 13.0
+                  },
+                  {
+                    "code": "ELE",
+                    "noteS1": 8.73,
+                    "noteS2": 12.85
+                  },
+                  {
+                    "code": "STA",
+                    "noteS1": 12.25,
+                    "noteS2": 11.75
+                  },
+                  {
+                    "code": "NUM",
+                    "noteS1": 9.5,
+                    "noteS2": 6.5
+                  },
+                  {
+                    "code": "ASS",
+                    "noteS1": 11.78,
+                    "noteS2": 13.5
+                  },
+                  {
+                    "code": "FBR",
+                    "noteS1": 15.56,
+                    "noteS2": null
+                  }
+                ],
+                "moyenne": {
+                  "S1": 11.72,
+                  "S2": 11.6,
+                  "annuel": 11.66
+                },
+                "rang": {
+                  "S1": 7,
+                  "S2": 8,
+                  "annuel": 7
+                },
+                "decisionDeJuin": "admis",
+                "nbrAbs": null,
+                "noteDeStage": 16.0,
+                "decisionFinaleDuConseil": "admis"
+              },
+              {
+                "nom": "ZEROUAL",
+                "prenom": "AMOR",
+                "matricule": null,
+                "metadata": {
+                  "semestre": null,
+                  "sousGroupe": null,
+                  "autresChamps": {
+                    "observation": "MALADIE longue durée"
+                  }
+                },
+                "modules": [
+                  {
+                    "code": "ANG",
+                    "noteS1": 11.12,
+                    "noteS2": null
+                  },
+                  {
+                    "code": "STR",
+                    "noteS1": 16.5,
+                    "noteS2": null
+                  },
+                  {
+                    "code": "ELE",
+                    "noteS1": 10.06,
+                    "noteS2": null
+                  },
+                  {
+                    "code": "STA",
+                    "noteS1": 15.1,
+                    "noteS2": null
+                  },
+                  {
+                    "code": "NUM",
+                    "noteS1": 2.5,
+                    "noteS2": null
+                  },
+                  {
+                    "code": "ASS",
+                    "noteS1": 11.43,
+                    "noteS2": null
+                  },
+                  {
+                    "code": "FBR",
+                    "noteS1": 16.37,
+                    "noteS2": null
+                  }
+                ],
+                "moyenne": {
+                  "S1": 9.72,
+                  "S2": null,
+                  "annuel": null
+                },
+                "rang": {
+                  "S1": 12,
+                  "S2": null,
+                  "annuel": null
+                },
+                "decisionDeJuin": "ajourne",
+                "nbrAbs": null,
+                "noteDeStage": null,
+                "decisionFinaleDuConseil": "ajourne"
+              }
+            ],
+            "error": null,
+            "summary": {
+              "semestre1_moyenne": null,
+              "semestre2_moyenne": null,
+              "general_moyenne": null,
+              "semestre1_rang": null,
+              "semestre2_rang": null,
+              "general_rang": null
+            }
+          },
+          "error": null
+        }
+      ]
+    }
+  ]
+}
