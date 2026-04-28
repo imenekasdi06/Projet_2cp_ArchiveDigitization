@@ -22,8 +22,13 @@
   var editBanner = document.getElementById('editBanner');
   var tableActions = document.getElementById('tableActions');
   var addModuleBtn = document.getElementById('addModuleBtn');
+  var removeModuleBtn = document.getElementById('removeModuleBtn');
   var addMatiereBtn = document.getElementById('addMatiereBtn');
   var previewCard = document.querySelector('.pdf-placeholder');
+  var previewSurface = document.getElementById('previewSurface');
+  var previewModal = document.getElementById('previewModal');
+  var previewModalImage = document.getElementById('previewModalImage');
+  var previewModalClose = document.getElementById('previewModalClose');
   var warningBox = document.querySelector('.warning-box');
   var pageExtractionInfo = document.getElementById('pageExtractionInfo');
   var zoomValueEl = document.getElementById('zoomValue');
@@ -42,9 +47,21 @@
   var previewDragging = false;
   var previewDragStartX = 0;
   var previewDragStartY = 0;
+  var previewSuppressClick = false;
+  var previewRotationByPageKey = {};
+  var previewImageUrl = null;
+  var previewModalOpen = false;
   var currentPageType = 'unknown';
   var moduleValidationHighlightCount = 0;
   var moduleValidationIssuesByPageKey = {};
+  var autosaveDebounceMs = 350;
+  var autosaveTimer = null;
+  var autosaveRunning = false;
+  var autosavePendingReason = null;
+  var autosaveDrainPromise = Promise.resolve();
+  var autosaveLastSignature = '';
+  var isEditModeSaving = false;
+  var isRejectingFile = false;
 
   function normalizeText(value) {
     return String(value || '')
@@ -267,6 +284,64 @@
     }
   }
 
+  function getRecordIdentityKey(record) {
+    if (!record || typeof record !== 'object') {
+      return '';
+    }
+    var id = String(record.id || '').trim();
+    if (id) {
+      return 'id::' + id;
+    }
+    var batchId = String(record.batch_id || '').trim();
+    var fileName = String(record.file_name || '').trim().toLowerCase();
+    if (batchId && fileName) {
+      return 'batch_file::' + batchId + '::' + fileName;
+    }
+    if (fileName) {
+      return 'file::' + fileName;
+    }
+    return '';
+  }
+
+  function mergeRecordsPreferLocal(backendRecords, localRecords) {
+    var backend = Array.isArray(backendRecords) ? backendRecords : [];
+    var local = Array.isArray(localRecords) ? localRecords : [];
+    if (!backend.length) {
+      return local.slice();
+    }
+    if (!local.length) {
+      return backend.slice();
+    }
+
+    var localByKey = {};
+    local.forEach(function (record) {
+      var key = getRecordIdentityKey(record);
+      if (key) {
+        localByKey[key] = record;
+      }
+    });
+
+    var usedKeys = {};
+    var merged = backend.map(function (record) {
+      var key = getRecordIdentityKey(record);
+      if (key && localByKey[key]) {
+        usedKeys[key] = true;
+        return localByKey[key];
+      }
+      return record;
+    });
+
+    local.forEach(function (record) {
+      var key = getRecordIdentityKey(record);
+      if (!key || usedKeys[key]) {
+        return;
+      }
+      merged.push(record);
+    });
+
+    return merged;
+  }
+
   function readValidationSelection() {
     try {
       var raw = window.sessionStorage.getItem(VALIDATION_SELECTION_STORAGE_KEY);
@@ -364,18 +439,20 @@
   }
 
   async function loadRecords() {
+    var localRecords = readLocalRecords();
+
     try {
       var response = await api.getCompletedExtractions(100);
       var backendRecords = Array.isArray(response.records) ? response.records : [];
       if (backendRecords.length) {
-        records = backendRecords;
+        records = mergeRecordsPreferLocal(backendRecords, localRecords);
         writeLocalRecords(records);
         return;
       }
     } catch (_err) {
       // fallback below
     }
-    records = readLocalRecords();
+    records = localRecords;
   }
 
   function getSelectedRecord() {
@@ -616,7 +693,8 @@
     if (idx === -1) {
       return null;
     }
-    return normalized.slice(idx);
+    // Encode spaces and other special characters so FastAPI static files can serve the image.
+    return encodeURI(normalized.slice(idx));
   }
 
   function updatePreviewZoomDisplay() {
@@ -625,16 +703,68 @@
     }
 
     if (previewCard) {
-      if (previewHasImage) {
-        previewCard.style.backgroundSize = (previewZoom * 100) + '%';
-        previewCard.style.backgroundPosition = 'calc(50% + ' + previewOffsetX + 'px) calc(50% + ' + previewOffsetY + 'px)';
-        previewCard.style.cursor = previewZoom > 1 ? (previewDragging ? 'grabbing' : 'grab') : 'default';
-      } else {
-        previewCard.style.backgroundSize = 'contain';
-        previewCard.style.backgroundPosition = 'center';
-        previewCard.style.cursor = 'default';
-      }
+      previewCard.classList.toggle('has-image', previewHasImage);
+      previewCard.style.cursor = previewHasImage && previewZoom > 1 ? (previewDragging ? 'grabbing' : 'grab') : 'default';
     }
+
+    if (previewSurface) {
+      if (previewHasImage) {
+        previewSurface.style.backgroundSize = (previewZoom * 100) + '%';
+        previewSurface.style.backgroundPosition = 'calc(50% + ' + previewOffsetX + 'px) calc(50% + ' + previewOffsetY + 'px)';
+      } else {
+        previewSurface.style.backgroundSize = 'contain';
+        previewSurface.style.backgroundPosition = 'center';
+      }
+      previewSurface.style.transform = 'rotate(' + getCurrentPreviewRotation() + 'deg)';
+    }
+
+    if (previewModalImage && previewModalOpen) {
+      previewModalImage.style.transform = 'rotate(' + getCurrentPreviewRotation() + 'deg)';
+    }
+  }
+
+  function getCurrentPreviewKey() {
+    var record = getSelectedRecord();
+    var page = getCurrentPage();
+    if (!record || !page) {
+      return null;
+    }
+    var recordId = String(record.id || record.file_name || 'record');
+    var pageNum = String(Number(page.page_number || (currentPageIndex + 1)));
+    return recordId + '::' + pageNum;
+  }
+
+  function getCurrentPreviewRotation() {
+    var key = getCurrentPreviewKey();
+    if (!key) {
+      return 0;
+    }
+    return Number(previewRotationByPageKey[key] || 0);
+  }
+
+  function rotatePreview(delta) {
+    var key = getCurrentPreviewKey();
+    if (!key || !previewHasImage) {
+      return;
+    }
+    var current = Number(previewRotationByPageKey[key] || 0);
+    var next = current + Number(delta || 0);
+    if (!Number.isFinite(next)) {
+      next = current;
+    }
+    while (next >= 360) next -= 360;
+    while (next < 0) next += 360;
+    previewRotationByPageKey[key] = next;
+    updatePreviewZoomDisplay();
+  }
+
+  function resetPreviewRotation() {
+    var key = getCurrentPreviewKey();
+    if (!key) {
+      return;
+    }
+    previewRotationByPageKey[key] = 0;
+    updatePreviewZoomDisplay();
   }
 
   function adjustPreviewZoom(delta) {
@@ -669,17 +799,54 @@
 
     if (previewCard) {
       var imageUrl = page ? toTmpUrl(page.image_path) : null;
+      previewImageUrl = imageUrl;
       previewHasImage = Boolean(imageUrl);
-      previewCard.style.backgroundPosition = 'center';
-      previewCard.style.backgroundRepeat = 'no-repeat';
-      previewCard.style.backgroundImage = imageUrl ? ('url("' + imageUrl + '")') : 'none';
+      if (previewSurface) {
+        previewSurface.style.backgroundPosition = 'center';
+        previewSurface.style.backgroundRepeat = 'no-repeat';
+        previewSurface.style.backgroundImage = imageUrl ? ('url("' + imageUrl + '")') : 'none';
+      }
       if (!imageUrl) {
         previewZoom = 1;
         previewOffsetX = 0;
         previewOffsetY = 0;
       }
       updatePreviewZoomDisplay();
+      syncPreviewModalImage();
     }
+  }
+
+  function syncPreviewModalImage() {
+    if (!previewModalImage) {
+      return;
+    }
+    if (!previewImageUrl) {
+      previewModalImage.removeAttribute('src');
+      return;
+    }
+    previewModalImage.src = previewImageUrl;
+    previewModalImage.style.transform = 'rotate(' + getCurrentPreviewRotation() + 'deg)';
+  }
+
+  function openPreviewModal() {
+    if (!previewModal || !previewHasImage) {
+      return;
+    }
+    syncPreviewModalImage();
+    previewModal.classList.add('open');
+    previewModal.setAttribute('aria-hidden', 'false');
+    document.body.classList.add('validation-modal-open');
+    previewModalOpen = true;
+  }
+
+  function closePreviewModal() {
+    if (!previewModal) {
+      return;
+    }
+    previewModal.classList.remove('open');
+    previewModal.setAttribute('aria-hidden', 'true');
+    document.body.classList.remove('validation-modal-open');
+    previewModalOpen = false;
   }
 
   function panPreview(deltaX, deltaY) {
@@ -721,11 +888,28 @@
   }
 
   function toFiniteNumberOrNull(value) {
-    if (value == null || value === '') {
+    var text = String(value == null ? '' : value).trim();
+    if (!text || text === '/' || text === '／') {
       return null;
     }
-    var num = Number(value);
+    var num = Number(text.replace(',', '.'));
     return Number.isFinite(num) ? num : null;
+  }
+
+  function parseOptionalAcademicCell(value) {
+    var text = String(value == null ? '' : value).trim();
+    if (!text) {
+      return { value: null, explicitEmpty: false };
+    }
+    if (text === '/' || text === '／') {
+      return { value: null, explicitEmpty: true };
+    }
+    var normalized = text.replace(',', '.');
+    var num = Number(normalized);
+    return {
+      value: Number.isFinite(num) ? num : null,
+      explicitEmpty: false,
+    };
   }
 
   function parseStudentsFromResult(resultObj) {
@@ -735,25 +919,63 @@
     if (type === 'single_student') {
       var student = result.student || {};
       var split = splitName(student.name);
+      var avgS1Value = pickFirstNonEmpty([student.avg_s1, student.semestre1_moyenne, result.semestre1_moyenne]);
+      var avgS2Value = pickFirstNonEmpty([student.avg_s2, student.semestre2_moyenne, result.semestre2_moyenne]);
+      var annualAvgValue = pickFirstNonEmpty([student.annual_avg, student.general_moyenne, result.general_moyenne]);
+      var rankS1Value = pickFirstNonEmpty([student.rank_s1, student.semestre1_rang, result.semestre1_rang]);
+      var rankS2Value = pickFirstNonEmpty([student.rank_s2, student.semestre2_rang, result.semestre2_rang]);
+      var annualRankValue = pickFirstNonEmpty([student.annual_rank, student.general_rang, result.general_rang]);
+      var avgS1Source = toFiniteNumberOrNull(avgS1Value) != null ? 'extracted' : 'missing';
+      var avgS2Source = toFiniteNumberOrNull(avgS2Value) != null ? 'extracted' : 'missing';
+      var annualAvgSource = toFiniteNumberOrNull(annualAvgValue) != null ? 'extracted' : 'missing';
+      var rankS1Source = toFiniteNumberOrNull(rankS1Value) != null ? 'extracted' : 'missing';
+      var rankS2Source = toFiniteNumberOrNull(rankS2Value) != null ? 'extracted' : 'missing';
+      var annualRankSource = toFiniteNumberOrNull(annualRankValue) != null ? 'extracted' : 'missing';
       return [{
         nom: split.nom,
         prenom: split.prenom,
         matricule: student.matricule || null,
-        modules: Array.isArray(result.modules) ? result.modules : [],
+        modules: (Array.isArray(result.modules) ? result.modules : []).map(function (module) {
+          return {
+            code: module.code || module.name || module.module || '',
+            name: module.name || module.code || module.module || '',
+            noteS1: module.noteS1 != null ? module.noteS1 : module.note_s1,
+            noteS2: module.noteS2 != null ? module.noteS2 : module.note_s2,
+            noteS1ExplicitEmpty: module.noteS1ExplicitEmpty === true || module.note_s1_explicit_empty === true,
+            noteS2ExplicitEmpty: module.noteS2ExplicitEmpty === true || module.note_s2_explicit_empty === true,
+            noteS1Source: module.noteS1Source || module.note_s1_source || null,
+            noteS2Source: module.noteS2Source || module.note_s2_source || null,
+          };
+        }),
         decision: pickFirstNonEmpty([
+          student.final_decision,
           student.decisionFinaleDuConseil,
+          student.decision_june,
           student.decisionDeJuin,
+          student.decision,
           (result.summary && result.summary.observation),
         ]),
-        avg_s1: toFiniteNumberOrNull(pickFirstNonEmpty([student.semestre1_moyenne, result.semestre1_moyenne])),
-        avg_s2: toFiniteNumberOrNull(pickFirstNonEmpty([student.semestre2_moyenne, result.semestre2_moyenne])),
-        annual_avg: toFiniteNumberOrNull(pickFirstNonEmpty([student.general_moyenne, result.general_moyenne])),
-        rank_s1: toFiniteNumberOrNull(pickFirstNonEmpty([student.semestre1_rang, result.semestre1_rang])),
-        rank_s2: toFiniteNumberOrNull(pickFirstNonEmpty([student.semestre2_rang, result.semestre2_rang])),
-        annual_rank: toFiniteNumberOrNull(pickFirstNonEmpty([student.general_rang, result.general_rang])),
-        decision_june: pickFirstNonEmpty([student.decisionDeJuin, (result.summary && result.summary.observation)]),
-        final_decision: pickFirstNonEmpty([student.decisionFinaleDuConseil, (result.summary && result.summary.observation)]),
-        stage: pickFirstNonEmpty([student.noteDeStage, student.stage, student.stageEligible, student.stage_eligible]),
+        avg_s1: toFiniteNumberOrNull(avgS1Value),
+        avg_s2: toFiniteNumberOrNull(avgS2Value),
+        annual_avg: toFiniteNumberOrNull(annualAvgValue),
+        rank_s1: toFiniteNumberOrNull(rankS1Value),
+        rank_s2: toFiniteNumberOrNull(rankS2Value),
+        annual_rank: toFiniteNumberOrNull(annualRankValue),
+        avg_s1_source: avgS1Source,
+        avg_s2_source: avgS2Source,
+        annual_avg_source: annualAvgSource,
+        rank_s1_source: rankS1Source,
+        rank_s2_source: rankS2Source,
+        annual_rank_source: annualRankSource,
+        avg_s1_explicit_empty: student.avg_s1_explicit_empty === true || result.avg_s1_explicit_empty === true,
+        avg_s2_explicit_empty: student.avg_s2_explicit_empty === true || result.avg_s2_explicit_empty === true,
+        annual_avg_explicit_empty: student.annual_avg_explicit_empty === true || result.annual_avg_explicit_empty === true,
+        rank_s1_explicit_empty: student.rank_s1_explicit_empty === true || result.rank_s1_explicit_empty === true,
+        rank_s2_explicit_empty: student.rank_s2_explicit_empty === true || result.rank_s2_explicit_empty === true,
+        annual_rank_explicit_empty: student.annual_rank_explicit_empty === true || result.annual_rank_explicit_empty === true,
+        decision_june: pickFirstNonEmpty([student.decision_june, student.decisionDeJuin, student.decision, (result.summary && result.summary.observation)]),
+        final_decision: pickFirstNonEmpty([student.final_decision, student.decisionFinaleDuConseil, student.decision, (result.summary && result.summary.observation)]),
+        stage: pickFirstNonEmpty([student.stage, student.noteDeStage, student.stageEligible, student.stage_eligible]),
         diploma: pickFirstNonEmpty([student.diploma, student.diplome]),
       }];
     }
@@ -762,21 +984,56 @@
       return (Array.isArray(result.students) ? result.students : []).map(function (student) {
         var moyenne = student.moyenne || {};
         var rang = student.rang || {};
+        var avgS1Value = pickFirstNonEmpty([student.avg_s1, moyenne.S1, moyenne.s1, moyenne.semestre1, student.semestre1_moyenne]);
+        var avgS2Value = pickFirstNonEmpty([student.avg_s2, moyenne.S2, moyenne.s2, moyenne.semestre2, student.semestre2_moyenne]);
+        var annualAvgValue = pickFirstNonEmpty([student.annual_avg, moyenne.annuel, moyenne.general, student.general_moyenne]);
+        var rankS1Value = pickFirstNonEmpty([student.rank_s1, rang.S1, rang.s1, rang.semestre1, student.semestre1_rang]);
+        var rankS2Value = pickFirstNonEmpty([student.rank_s2, rang.S2, rang.s2, rang.semestre2, student.semestre2_rang]);
+        var annualRankValue = pickFirstNonEmpty([student.annual_rank, rang.annuel, rang.general, student.general_rang]);
+        var avgS1Source = toFiniteNumberOrNull(avgS1Value) != null ? 'extracted' : 'missing';
+        var avgS2Source = toFiniteNumberOrNull(avgS2Value) != null ? 'extracted' : 'missing';
+        var annualAvgSource = toFiniteNumberOrNull(annualAvgValue) != null ? 'extracted' : 'missing';
+        var rankS1Source = toFiniteNumberOrNull(rankS1Value) != null ? 'extracted' : 'missing';
+        var rankS2Source = toFiniteNumberOrNull(rankS2Value) != null ? 'extracted' : 'missing';
+        var annualRankSource = toFiniteNumberOrNull(annualRankValue) != null ? 'extracted' : 'missing';
         return {
           nom: student.nom || '',
           prenom: student.prenom || '',
           matricule: student.matricule || null,
-          modules: Array.isArray(student.modules) ? student.modules : [],
-          decision: pickFirstNonEmpty([student.decisionFinaleDuConseil, student.decisionDeJuin, student.decision]),
-          avg_s1: toFiniteNumberOrNull(pickFirstNonEmpty([moyenne.S1, moyenne.s1, moyenne.semestre1, student.semestre1_moyenne])),
-          avg_s2: toFiniteNumberOrNull(pickFirstNonEmpty([moyenne.S2, moyenne.s2, moyenne.semestre2, student.semestre2_moyenne])),
-          annual_avg: toFiniteNumberOrNull(pickFirstNonEmpty([moyenne.annuel, moyenne.general, student.general_moyenne])),
-          rank_s1: toFiniteNumberOrNull(pickFirstNonEmpty([rang.S1, rang.s1, rang.semestre1, student.semestre1_rang])),
-          rank_s2: toFiniteNumberOrNull(pickFirstNonEmpty([rang.S2, rang.s2, rang.semestre2, student.semestre2_rang])),
-          annual_rank: toFiniteNumberOrNull(pickFirstNonEmpty([rang.annuel, rang.general, student.general_rang])),
-          decision_june: pickFirstNonEmpty([student.decisionDeJuin, student.decision]),
-          final_decision: pickFirstNonEmpty([student.decisionFinaleDuConseil, student.decision]),
-          stage: pickFirstNonEmpty([student.noteDeStage, student.stage, student.stageEligible, student.stage_eligible]),
+          modules: (Array.isArray(student.modules) ? student.modules : []).map(function (module) {
+            return {
+              code: module.code || module.name || module.module || '',
+              name: module.name || module.code || module.module || '',
+              noteS1: module.noteS1 != null ? module.noteS1 : module.note_s1,
+              noteS2: module.noteS2 != null ? module.noteS2 : module.note_s2,
+              noteS1ExplicitEmpty: module.noteS1ExplicitEmpty === true || module.note_s1_explicit_empty === true,
+              noteS2ExplicitEmpty: module.noteS2ExplicitEmpty === true || module.note_s2_explicit_empty === true,
+              noteS1Source: module.noteS1Source || module.note_s1_source || null,
+              noteS2Source: module.noteS2Source || module.note_s2_source || null,
+            };
+          }),
+          decision: pickFirstNonEmpty([student.final_decision, student.decisionFinaleDuConseil, student.decision_june, student.decisionDeJuin, student.decision]),
+          avg_s1: toFiniteNumberOrNull(avgS1Value),
+          avg_s2: toFiniteNumberOrNull(avgS2Value),
+          annual_avg: toFiniteNumberOrNull(annualAvgValue),
+          rank_s1: toFiniteNumberOrNull(rankS1Value),
+          rank_s2: toFiniteNumberOrNull(rankS2Value),
+          annual_rank: toFiniteNumberOrNull(annualRankValue),
+          avg_s1_source: avgS1Source,
+          avg_s2_source: avgS2Source,
+          annual_avg_source: annualAvgSource,
+          rank_s1_source: rankS1Source,
+          rank_s2_source: rankS2Source,
+          annual_rank_source: annualRankSource,
+          avg_s1_explicit_empty: student.avg_s1_explicit_empty === true || result.avg_s1_explicit_empty === true,
+          avg_s2_explicit_empty: student.avg_s2_explicit_empty === true || result.avg_s2_explicit_empty === true,
+          annual_avg_explicit_empty: student.annual_avg_explicit_empty === true || result.annual_avg_explicit_empty === true,
+          rank_s1_explicit_empty: student.rank_s1_explicit_empty === true || result.rank_s1_explicit_empty === true,
+          rank_s2_explicit_empty: student.rank_s2_explicit_empty === true || result.rank_s2_explicit_empty === true,
+          annual_rank_explicit_empty: student.annual_rank_explicit_empty === true || result.annual_rank_explicit_empty === true,
+          decision_june: pickFirstNonEmpty([student.decision_june, student.decisionDeJuin, student.decision]),
+          final_decision: pickFirstNonEmpty([student.final_decision, student.decisionFinaleDuConseil, student.decision]),
+          stage: pickFirstNonEmpty([student.stage, student.noteDeStage, student.stageEligible, student.stage_eligible]),
           diploma: pickFirstNonEmpty([student.diploma, student.diplome]),
         };
       });
@@ -952,12 +1209,16 @@
   }
 
   function updateEditControlsForPage(pageType) {
-    if (!addModuleBtn || !addMatiereBtn) {
-      return;
-    }
     var isMatieres = pageType === 'table_de_matieres';
-    addModuleBtn.style.display = editMode && !isMatieres ? 'inline-flex' : 'none';
-    addMatiereBtn.style.display = editMode && isMatieres ? 'inline-flex' : 'none';
+    if (addModuleBtn) {
+      addModuleBtn.style.display = editMode && !isMatieres ? 'inline-flex' : 'none';
+    }
+    if (removeModuleBtn) {
+      removeModuleBtn.style.display = editMode && !isMatieres ? 'inline-flex' : 'none';
+    }
+    if (addMatiereBtn) {
+      addMatiereBtn.style.display = editMode && isMatieres ? 'inline-flex' : 'none';
+    }
     if (tableActions) {
       tableActions.classList.toggle('visible', editMode);
     }
@@ -1127,6 +1388,7 @@
     applyEditMode(true);
     syncTableActionsWidth();
     refreshModuleValidationState();
+    requestAutosave('add-matiere', false);
   }
 
   function addModuleColumn() {
@@ -1175,6 +1437,57 @@
     applyEditMode(true);
     syncTableActionsWidth();
     refreshModuleValidationState();
+    requestAutosave('add-module', false);
+  }
+
+  function removeModuleColumn() {
+    if (!editMode) {
+      return;
+    }
+    var page = getCurrentPage();
+    if (!page || !page.result || String(page.result.type || '') === 'table_de_matieres') {
+      return;
+    }
+
+    var moduleDefs = collectModuleDefinitionsFromHeader();
+    if (!moduleDefs.length) {
+      return;
+    }
+
+    var removeIndex = moduleDefs.length - 1;
+    moduleDefs.pop();
+    page.result.modules = toResultModules(moduleDefs);
+
+    var topRow = tableHead.querySelector('tr');
+    var subRow = tableHead.querySelector('tr:nth-child(2)');
+    if (!topRow || !subRow) {
+      renderSelectedPage();
+      return;
+    }
+
+    if (topRow.children.length > 2 + removeIndex) {
+      topRow.removeChild(topRow.children[2 + removeIndex]);
+    }
+    if (subRow.children.length > 4 + removeIndex) {
+      subRow.removeChild(subRow.children[4 + removeIndex]);
+    }
+
+    tableBody.querySelectorAll('tr[data-student-index]').forEach(function (row) {
+      var sem = String(row.dataset.sem || '').toLowerCase();
+      if (!sem) {
+        return;
+      }
+      var field = 'module_' + removeIndex + '_' + sem;
+      var cell = row.querySelector('td[data-field="' + field + '"]');
+      if (cell && cell.parentNode === row) {
+        row.removeChild(cell);
+      }
+    });
+
+    applyEditMode(true);
+    syncTableActionsWidth();
+    refreshModuleValidationState();
+    requestAutosave('remove-module', false);
   }
 
   function getTableColumnCount(moduleCount) {
@@ -1193,19 +1506,14 @@
         code: module.code || module.name || '',
         s1: module.noteS1 != null ? module.noteS1 : module.note_s1,
         s2: module.noteS2 != null ? module.noteS2 : module.note_s2,
+        s1ExplicitEmpty: module.noteS1ExplicitEmpty === true || module.note_s1_explicit_empty === true,
+        s2ExplicitEmpty: module.noteS2ExplicitEmpty === true || module.note_s2_explicit_empty === true,
+        s1Text: module.noteS1Text || module.note_s1_text || '',
+        s2Text: module.noteS2Text || module.note_s2_text || '',
+        s1Source: module.noteS1Source || module.note_s1_source || null,
+        s2Source: module.noteS2Source || module.note_s2_source || null,
       };
     });
-  }
-
-  function computeAverageFromModules(modules, semKey) {
-    var values = (Array.isArray(modules) ? modules : [])
-      .map(function (module) { return toFiniteNumberOrNull(module[semKey]); })
-      .filter(function (num) { return num != null; });
-    if (!values.length) {
-      return null;
-    }
-    var total = values.reduce(function (acc, value) { return acc + value; }, 0);
-    return total / values.length;
   }
 
   function formatAcademicValue(value, decimals) {
@@ -1219,6 +1527,33 @@
     return String(num);
   }
 
+  function formatOptionalAcademicValue(value, explicitEmpty, decimals) {
+    var text = String(value == null ? '' : value).trim();
+    if (explicitEmpty === true && !text) {
+      return '/';
+    }
+    return formatAcademicValue(value, decimals);
+  }
+
+  function formatOptionalRawValue(value, explicitEmpty) {
+    var text = String(value == null ? '' : value).trim();
+    if (explicitEmpty === true && !text) {
+      return '/';
+    }
+    return value == null ? '' : String(value);
+  }
+
+  function computeAverageFromModules(modules, semKey) {
+    var values = (Array.isArray(modules) ? modules : [])
+      .map(function (module) { return toFiniteNumberOrNull(module[semKey]); })
+      .filter(function (num) { return num != null; });
+    if (!values.length) {
+      return null;
+    }
+    var total = values.reduce(function (acc, value) { return acc + value; }, 0);
+    return total / values.length;
+  }
+
   function getStudentAcademicData(student, modules) {
     var avgS1 = toFiniteNumberOrNull(student.avg_s1);
     var avgS2 = toFiniteNumberOrNull(student.avg_s2);
@@ -1226,20 +1561,18 @@
     var rankS1 = toFiniteNumberOrNull(student.rank_s1);
     var rankS2 = toFiniteNumberOrNull(student.rank_s2);
     var annualRank = toFiniteNumberOrNull(student.annual_rank);
-
-    if (avgS1 == null) {
-      avgS1 = computeAverageFromModules(modules, 's1');
-    }
-    if (avgS2 == null) {
-      avgS2 = computeAverageFromModules(modules, 's2');
-    }
-    if (annualAvg == null && (avgS1 != null || avgS2 != null)) {
-      if (avgS1 != null && avgS2 != null) {
-        annualAvg = (avgS1 + avgS2) / 2;
-      } else {
-        annualAvg = avgS1 != null ? avgS1 : avgS2;
-      }
-    }
+    var avgS1Source = String(student.avg_s1_source || '').toLowerCase();
+    var avgS2Source = String(student.avg_s2_source || '').toLowerCase();
+    var annualAvgSource = String(student.annual_avg_source || '').toLowerCase();
+    var rankS1Source = String(student.rank_s1_source || '').toLowerCase();
+    var rankS2Source = String(student.rank_s2_source || '').toLowerCase();
+    var annualRankSource = String(student.annual_rank_source || '').toLowerCase();
+    var avgS1ExplicitEmpty = student.avg_s1_explicit_empty === true || student.avgS1ExplicitEmpty === true;
+    var avgS2ExplicitEmpty = student.avg_s2_explicit_empty === true || student.avgS2ExplicitEmpty === true;
+    var annualAvgExplicitEmpty = student.annual_avg_explicit_empty === true || student.annualAvgExplicitEmpty === true;
+    var rankS1ExplicitEmpty = student.rank_s1_explicit_empty === true || student.rankS1ExplicitEmpty === true;
+    var rankS2ExplicitEmpty = student.rank_s2_explicit_empty === true || student.rankS2ExplicitEmpty === true;
+    var annualRankExplicitEmpty = student.annual_rank_explicit_empty === true || student.annualRankExplicitEmpty === true;
 
     return {
       avgS1: avgS1,
@@ -1248,6 +1581,18 @@
       rankS1: rankS1,
       rankS2: rankS2,
       annualRank: annualRank,
+      avgS1Source: avgS1Source || 'missing',
+      avgS2Source: avgS2Source || 'missing',
+      annualAvgSource: annualAvgSource || 'missing',
+      rankS1Source: rankS1Source || 'missing',
+      rankS2Source: rankS2Source || 'missing',
+      annualRankSource: annualRankSource || 'missing',
+      avgS1ExplicitEmpty: avgS1ExplicitEmpty,
+      avgS2ExplicitEmpty: avgS2ExplicitEmpty,
+      annualAvgExplicitEmpty: annualAvgExplicitEmpty,
+      rankS1ExplicitEmpty: rankS1ExplicitEmpty,
+      rankS2ExplicitEmpty: rankS2ExplicitEmpty,
+      annualRankExplicitEmpty: annualRankExplicitEmpty,
       decisionJune: pickFirstNonEmpty([student.decision_june, student.decision]) || '',
       stage: student.stage || '',
       finalDecision: pickFirstNonEmpty([student.final_decision, student.decision]) || '',
@@ -1591,19 +1936,27 @@
       rowS1.appendChild(createEditableCell('S1', 'period', 'cell-sem'));
 
       modules.forEach(function (module, moduleIndex) {
-        rowS1.appendChild(createEditableCell(module.s1 == null ? '' : module.s1, 'module_' + moduleIndex + '_s1'));
+        var moduleS1Cell = createEditableCell(formatOptionalRawValue(module.s1, module.s1ExplicitEmpty), 'module_' + moduleIndex + '_s1');
+        moduleS1Cell.dataset.valueSource = module.s1Source || 'missing';
+        rowS1.appendChild(moduleS1Cell);
       });
 
-      rowS1.appendChild(createEditableCell(formatAcademicValue(academic.avgS1, 2), 'avg_s1', 'cell-avg'));
-      rowS1.appendChild(createEditableCell(formatAcademicValue(academic.rankS1), 'rank_s1', 'cell-rank'));
+      var avgS1Cell = createEditableCell(formatOptionalAcademicValue(academic.avgS1, academic.avgS1ExplicitEmpty, 2), 'avg_s1', 'cell-avg');
+      avgS1Cell.dataset.valueSource = academic.avgS1Source || 'missing';
+      rowS1.appendChild(avgS1Cell);
+      var rankS1Cell = createEditableCell(formatOptionalAcademicValue(academic.rankS1, academic.rankS1ExplicitEmpty), 'rank_s1', 'cell-rank');
+      rankS1Cell.dataset.valueSource = academic.rankS1Source || 'missing';
+      rowS1.appendChild(rankS1Cell);
 
-      var annualAvg = createEditableCell(formatAcademicValue(academic.annualAvg, 2), 'annual_avg', 'cell-annual-avg');
+      var annualAvg = createEditableCell(formatOptionalAcademicValue(academic.annualAvg, academic.annualAvgExplicitEmpty, 2), 'annual_avg', 'cell-annual-avg');
+      annualAvg.dataset.valueSource = academic.annualAvgSource || 'missing';
       annualAvg.rowSpan = 2;
-      var annualRank = createEditableCell(formatAcademicValue(academic.annualRank), 'annual_rank', 'cell-annual-rank');
+      var annualRank = createEditableCell(formatOptionalAcademicValue(academic.annualRank, academic.annualRankExplicitEmpty), 'annual_rank', 'cell-annual-rank');
+      annualRank.dataset.valueSource = academic.annualRankSource || 'missing';
       annualRank.rowSpan = 2;
       var juneDecision = createEditableCell(academic.decisionJune, 'decision_june');
       juneDecision.rowSpan = 2;
-      var stage = createEditableCell(formatAcademicValue(academic.stage, 2), 'stage');
+      var stage = createEditableCell(academic.stage, 'stage');
       stage.rowSpan = 2;
       var finalDecision = createEditableCell(academic.finalDecision, 'decision_finale');
       finalDecision.rowSpan = 2;
@@ -1622,10 +1975,16 @@
       rowS2.dataset.sem = 'S2';
       rowS2.appendChild(createEditableCell('S2', 'period', 'cell-sem'));
       modules.forEach(function (module, moduleIndex) {
-        rowS2.appendChild(createEditableCell(module.s2 == null ? '' : module.s2, 'module_' + moduleIndex + '_s2'));
+        var moduleS2Cell = createEditableCell(formatOptionalRawValue(module.s2, module.s2ExplicitEmpty), 'module_' + moduleIndex + '_s2');
+        moduleS2Cell.dataset.valueSource = module.s2Source || 'missing';
+        rowS2.appendChild(moduleS2Cell);
       });
-      rowS2.appendChild(createEditableCell(formatAcademicValue(academic.avgS2, 2), 'avg_s2', 'cell-avg'));
-      rowS2.appendChild(createEditableCell(formatAcademicValue(academic.rankS2), 'rank_s2', 'cell-rank'));
+      var avgS2Cell = createEditableCell(formatOptionalAcademicValue(academic.avgS2, academic.avgS2ExplicitEmpty, 2), 'avg_s2', 'cell-avg');
+      avgS2Cell.dataset.valueSource = academic.avgS2Source || 'missing';
+      rowS2.appendChild(avgS2Cell);
+      var rankS2Cell = createEditableCell(formatOptionalAcademicValue(academic.rankS2, academic.rankS2ExplicitEmpty), 'rank_s2', 'cell-rank');
+      rankS2Cell.dataset.valueSource = academic.rankS2Source || 'missing';
+      rowS2.appendChild(rankS2Cell);
 
       tableBody.appendChild(rowS1);
       tableBody.appendChild(rowS2);
@@ -1690,45 +2049,115 @@
         deleteBtn.title = 'Supprimer ce fichier failed';
         deleteBtn.addEventListener('click', async function (evt) {
           evt.stopPropagation();
-          var okDelete = confirm('Supprimer ce fichier failed de la queue ?');
-          if (!okDelete) {
-            return;
-          }
-          try {
-            if (record.id) {
-              await api.deleteCompletedExtraction(record.id);
-            }
-          } catch (_err) {
-            // fallback local removal below
-          }
-
-          records.splice(index, 1);
-          if (selectedRecordIndex >= records.length) {
-            selectedRecordIndex = Math.max(0, records.length - 1);
-          }
-
-          try {
-            localStorage.setItem('completedExtractions', JSON.stringify(records));
-          } catch (_err2) {
-            // ignore
-          }
-
-          renderQueue();
+          await rejectRecordAtIndex(index, {
+            confirmMessage: 'Supprimer ce fichier failed de la queue ?',
+            hardFailOnApiError: true,
+          });
         });
         item.appendChild(deleteBtn);
       }
 
-      item.addEventListener('click', function () {
+      item.addEventListener('click', async function () {
+        await requestAutosave('record-switch', true);
         selectedRecordIndex = index;
         currentPageIndex = 0;
         renderQueue();
-        renderSelectedPage();
       });
 
       queueList.appendChild(item);
     });
 
     renderSelectedPage();
+  }
+
+  function setRejectButtonBusy(busy) {
+    var rejectBtn = document.querySelector('.btn-reject');
+    if (!rejectBtn) {
+      return;
+    }
+    if (busy) {
+      if (!rejectBtn.dataset.originalLabel) {
+        rejectBtn.dataset.originalLabel = rejectBtn.innerHTML;
+      }
+      rejectBtn.disabled = true;
+      rejectBtn.style.opacity = '0.7';
+      rejectBtn.style.cursor = 'not-allowed';
+      rejectBtn.textContent = 'Deleting...';
+      return;
+    }
+
+    rejectBtn.disabled = false;
+    rejectBtn.style.opacity = '';
+    rejectBtn.style.cursor = '';
+    if (rejectBtn.dataset.originalLabel) {
+      rejectBtn.innerHTML = rejectBtn.dataset.originalLabel;
+    }
+  }
+
+  async function rejectRecordAtIndex(index, options) {
+    var opts = options || {};
+    var recordIndex = Number(index);
+    if (!Number.isInteger(recordIndex) || recordIndex < 0 || recordIndex >= records.length) {
+      alert('No file selected to reject.');
+      return false;
+    }
+    if (isRejectingFile) {
+      return false;
+    }
+
+    var record = records[recordIndex];
+    var fileName = record && record.file_name ? String(record.file_name) : ('Document #' + (recordIndex + 1));
+    var confirmMessage = opts.confirmMessage || ('Reject and permanently delete this file?\n\n' + fileName);
+    var shouldDelete = confirm(confirmMessage);
+    if (!shouldDelete) {
+      return false;
+    }
+
+    isRejectingFile = true;
+    var touchesCurrentSelection = recordIndex === selectedRecordIndex;
+    if (touchesCurrentSelection) {
+      setRejectButtonBusy(true);
+    }
+
+    try {
+      if (record && record.id) {
+        await api.deleteCompletedExtraction(record.id);
+      } else if (opts.hardFailOnApiError) {
+        throw new Error('Missing record id for backend deletion.');
+      }
+
+      records.splice(recordIndex, 1);
+      if (selectedRecordIndex >= records.length) {
+        selectedRecordIndex = Math.max(0, records.length - 1);
+      } else if (recordIndex < selectedRecordIndex) {
+        selectedRecordIndex -= 1;
+      }
+      currentPageIndex = 0;
+      writeLocalRecords(records);
+      closePreviewModal();
+      renderQueue();
+      return true;
+    } catch (err) {
+      var message = err && err.message ? err.message : 'Unknown delete error';
+      alert('Failed to delete file "' + fileName + '".\n' + message);
+      return false;
+    } finally {
+      if (touchesCurrentSelection) {
+        setRejectButtonBusy(false);
+      }
+      isRejectingFile = false;
+    }
+  }
+
+  async function rejectCurrentRecord() {
+    if (!records.length) {
+      alert('No file selected to reject.');
+      return;
+    }
+    await rejectRecordAtIndex(selectedRecordIndex, {
+      confirmMessage: 'Reject this file and permanently delete it from storage?',
+      hardFailOnApiError: true,
+    });
   }
 
   function applyEditMode(enabled) {
@@ -1775,6 +2204,13 @@
     var rows = tableBody.querySelectorAll('tr[data-student-index]');
     var moduleDefs = collectModuleDefinitionsFromHeader();
 
+    function getCellValueSource(cell, fallback) {
+      if (cell && cell.dataset && cell.dataset.valueSource) {
+        return String(cell.dataset.valueSource);
+      }
+      return fallback || 'manual';
+    }
+
     rows.forEach(function (row) {
       var studentIndex = row.dataset.studentIndex;
       if (!studentsByIndex[studentIndex]) {
@@ -1807,12 +2243,42 @@
         if (field === 'nom') student.nom = value;
         if (field === 'prenom') student.prenom = value;
         if (field === 'matricule') student.matricule = value || null;
-        if (field === 'avg_s1') student.avg_s1 = toFiniteNumberOrNull(value);
-        if (field === 'avg_s2') student.avg_s2 = toFiniteNumberOrNull(value);
-        if (field === 'annual_avg') student.annual_avg = toFiniteNumberOrNull(value);
-        if (field === 'rank_s1') student.rank_s1 = toFiniteNumberOrNull(value);
-        if (field === 'rank_s2') student.rank_s2 = toFiniteNumberOrNull(value);
-        if (field === 'annual_rank') student.annual_rank = toFiniteNumberOrNull(value);
+        if (field === 'avg_s1') {
+          var parsedAvgS1 = parseOptionalAcademicCell(value);
+          student.avg_s1 = parsedAvgS1.value;
+          student.avg_s1_explicit_empty = parsedAvgS1.explicitEmpty;
+          student.avg_s1_source = getCellValueSource(cell, parsedAvgS1.explicitEmpty ? 'manual' : 'manual');
+        }
+        if (field === 'avg_s2') {
+          var parsedAvgS2 = parseOptionalAcademicCell(value);
+          student.avg_s2 = parsedAvgS2.value;
+          student.avg_s2_explicit_empty = parsedAvgS2.explicitEmpty;
+          student.avg_s2_source = getCellValueSource(cell, parsedAvgS2.explicitEmpty ? 'manual' : 'manual');
+        }
+        if (field === 'annual_avg') {
+          var parsedAnnualAvg = parseOptionalAcademicCell(value);
+          student.annual_avg = parsedAnnualAvg.value;
+          student.annual_avg_explicit_empty = parsedAnnualAvg.explicitEmpty;
+          student.annual_avg_source = getCellValueSource(cell, parsedAnnualAvg.explicitEmpty ? 'manual' : 'manual');
+        }
+        if (field === 'rank_s1') {
+          var parsedRankS1 = parseOptionalAcademicCell(value);
+          student.rank_s1 = parsedRankS1.value;
+          student.rank_s1_explicit_empty = parsedRankS1.explicitEmpty;
+          student.rank_s1_source = getCellValueSource(cell, parsedRankS1.explicitEmpty ? 'manual' : 'manual');
+        }
+        if (field === 'rank_s2') {
+          var parsedRankS2 = parseOptionalAcademicCell(value);
+          student.rank_s2 = parsedRankS2.value;
+          student.rank_s2_explicit_empty = parsedRankS2.explicitEmpty;
+          student.rank_s2_source = getCellValueSource(cell, parsedRankS2.explicitEmpty ? 'manual' : 'manual');
+        }
+        if (field === 'annual_rank') {
+          var parsedAnnualRank = parseOptionalAcademicCell(value);
+          student.annual_rank = parsedAnnualRank.value;
+          student.annual_rank_explicit_empty = parsedAnnualRank.explicitEmpty;
+          student.annual_rank_source = getCellValueSource(cell, parsedAnnualRank.explicitEmpty ? 'manual' : 'manual');
+        }
         if (field === 'decision_june') student.decision_june = value;
         if (field === 'stage') student.stage = value;
         if (field === 'decision_finale') student.final_decision = value;
@@ -1822,15 +2288,30 @@
         if (moduleMatch) {
           var index = moduleMatch[1];
           var targetSem = moduleMatch[2].toUpperCase();
-          var num = value === '' ? null : Number(value);
+          var parsed = parseOptionalAcademicCell(value);
           if (!studentsByIndex[studentIndex].modules[index]) {
-            studentsByIndex[studentIndex].modules[index] = { S1: null, S2: null };
+            studentsByIndex[studentIndex].modules[index] = {
+              S1: null,
+              S2: null,
+              S1ExplicitEmpty: false,
+              S2ExplicitEmpty: false,
+              S1Text: '',
+              S2Text: '',
+              S1Source: 'manual',
+              S2Source: 'manual',
+            };
           }
           if (targetSem === 'S1' && sem === 'S1') {
-            studentsByIndex[studentIndex].modules[index].S1 = Number.isFinite(num) ? num : null;
+            studentsByIndex[studentIndex].modules[index].S1 = parsed.explicitEmpty ? '/' : parsed.value;
+            studentsByIndex[studentIndex].modules[index].S1ExplicitEmpty = parsed.explicitEmpty;
+            studentsByIndex[studentIndex].modules[index].S1Text = value;
+            studentsByIndex[studentIndex].modules[index].S1Source = getCellValueSource(cell, 'manual');
           }
           if (targetSem === 'S2' && sem === 'S2') {
-            studentsByIndex[studentIndex].modules[index].S2 = Number.isFinite(num) ? num : null;
+            studentsByIndex[studentIndex].modules[index].S2 = parsed.explicitEmpty ? '/' : parsed.value;
+            studentsByIndex[studentIndex].modules[index].S2ExplicitEmpty = parsed.explicitEmpty;
+            studentsByIndex[studentIndex].modules[index].S2Text = value;
+            studentsByIndex[studentIndex].modules[index].S2Source = getCellValueSource(cell, 'manual');
           }
         }
       });
@@ -1845,6 +2326,12 @@
           coef: def.coefficient != null ? def.coefficient : null,
           noteS1: entry.S1 != null ? entry.S1 : null,
           noteS2: entry.S2 != null ? entry.S2 : null,
+          noteS1ExplicitEmpty: entry.S1ExplicitEmpty === true,
+          noteS2ExplicitEmpty: entry.S2ExplicitEmpty === true,
+          noteS1Text: entry.S1Text || '',
+          noteS2Text: entry.S2Text || '',
+          noteS1Source: entry.S1Source || null,
+          noteS2Source: entry.S2Source || null,
         };
       });
       return {
@@ -1858,6 +2345,18 @@
         rank_s1: student.rank_s1,
         rank_s2: student.rank_s2,
         annual_rank: student.annual_rank,
+        avg_s1_source: student.avg_s1_source || null,
+        avg_s2_source: student.avg_s2_source || null,
+        annual_avg_source: student.annual_avg_source || null,
+        rank_s1_source: student.rank_s1_source || null,
+        rank_s2_source: student.rank_s2_source || null,
+        annual_rank_source: student.annual_rank_source || null,
+        avg_s1_explicit_empty: student.avg_s1_explicit_empty === true,
+        avg_s2_explicit_empty: student.avg_s2_explicit_empty === true,
+        annual_avg_explicit_empty: student.annual_avg_explicit_empty === true,
+        rank_s1_explicit_empty: student.rank_s1_explicit_empty === true,
+        rank_s2_explicit_empty: student.rank_s2_explicit_empty === true,
+        annual_rank_explicit_empty: student.annual_rank_explicit_empty === true,
         decision_june: student.decision_june || null,
         stage: student.stage || null,
         final_decision: student.final_decision || null,
@@ -2147,13 +2646,17 @@
       students.forEach(function (student, studentIndex) {
         var modules = [];
 
-        if (isCurrentPage) {
+      if (isCurrentPage) {
           modules = (Array.isArray(student.modules) ? student.modules : []).map(function (module, moduleIndex) {
             return {
               index: moduleIndex,
               abrevRaw: module && module.name != null ? module.name : '',
               noteS1: module ? toAcademicNumberOrNull(module.noteS1) : null,
               noteS2: module ? toAcademicNumberOrNull(module.noteS2) : null,
+              noteS1ExplicitEmpty: module && module.noteS1ExplicitEmpty === true,
+              noteS2ExplicitEmpty: module && module.noteS2ExplicitEmpty === true,
+              noteS1Text: module && module.noteS1Text ? String(module.noteS1Text) : '',
+              noteS2Text: module && module.noteS2Text ? String(module.noteS2Text) : '',
             };
           });
         } else {
@@ -2165,6 +2668,10 @@
               abrevRaw: module && module.code ? module.code : (def.label || ''),
               noteS1: toAcademicNumberOrNull(module.s1),
               noteS2: toAcademicNumberOrNull(module.s2),
+              noteS1ExplicitEmpty: module && module.s1ExplicitEmpty === true,
+              noteS2ExplicitEmpty: module && module.s2ExplicitEmpty === true,
+              noteS1Text: module && module.s1Text ? String(module.s1Text) : '',
+              noteS2Text: module && module.s2Text ? String(module.s2Text) : '',
             };
           });
         }
@@ -2181,6 +2688,22 @@
     });
 
     return snapshots;
+  }
+
+  function isExplicitEmptyModuleNote(moduleEntry, semKey) {
+    if (!moduleEntry) {
+      return false;
+    }
+    var explicitFlag = semKey === 'S1'
+      ? moduleEntry.noteS1ExplicitEmpty === true
+      : moduleEntry.noteS2ExplicitEmpty === true;
+    if (explicitFlag) {
+      return true;
+    }
+    var rawText = semKey === 'S1'
+      ? String(moduleEntry.noteS1Text || '').trim()
+      : String(moduleEntry.noteS2Text || '').trim();
+    return rawText === '/' || rawText === '／';
   }
 
   function validateRecordModulesBeforeDatabaseSave(record, currentPage, options) {
@@ -2239,6 +2762,8 @@
         var abrevKey = normalizeModuleAbrev(moduleEntry.abrevRaw);
         var hasS1 = moduleEntry.noteS1 != null;
         var hasS2 = moduleEntry.noteS2 != null;
+        var explicitEmptyS1 = isExplicitEmptyModuleNote(moduleEntry, 'S1');
+        var explicitEmptyS2 = isExplicitEmptyModuleNote(moduleEntry, 'S2');
         var tableModuleByName = abrevKey ? tableMap[abrevKey] : null;
         var tableModuleByIndex = tableOrdered[moduleEntry.index] || null;
         var tableModule = tableModuleByName || tableModuleByIndex;
@@ -2270,7 +2795,7 @@
           });
         }
 
-        if (!hasS1 && tableModule.coefS1 != null) {
+        if (!hasS1 && tableModule.coefS1 != null && !explicitEmptyS1) {
           errors.push('Page ' + snapshot.pageNumber + ' - ' + snapshot.studentName + ': note S1 manquante pour "' + tableModule.abrev + '" alors que coef S1 est renseigne dans table_de_matieres.');
           pushIssueForPage(snapshot.page, {
             kind: 'missing-note-required',
@@ -2292,7 +2817,7 @@
           });
         }
 
-        if (!hasS2 && tableModule.coefS2 != null) {
+        if (!hasS2 && tableModule.coefS2 != null && !explicitEmptyS2) {
           errors.push('Page ' + snapshot.pageNumber + ' - ' + snapshot.studentName + ': note S2 manquante pour "' + tableModule.abrev + '" alors que coef S2 est renseigne dans table_de_matieres.');
           pushIssueForPage(snapshot.page, {
             kind: 'missing-note-required',
@@ -2333,16 +2858,141 @@
   }
 
   function saveCurrentRecordLocally() {
+    var record = getSelectedRecord();
+    if (record && typeof record === 'object') {
+      record._validation_saved_at = new Date().toISOString();
+    }
     writeLocalRecords(records);
   }
 
-  async function saveCurrentPageChanges(syncToDatabase) {
-    var shouldSyncToDatabase = syncToDatabase !== false;
+  function syncCurrentPageDataToRecord(options) {
+    var opts = options || {};
+    var page = getCurrentPage();
+    var record = getSelectedRecord();
+    if (!page || !page.result || !record) {
+      return null;
+    }
+
+    var result = page.result;
+    var sharedMeta = collectSharedMetaFromUI();
+    applySharedMetaToRecord(record, sharedMeta);
+
+    if (String(result.type || '') === 'table_de_matieres') {
+      result.matieres = collectMatieresFromTable();
+      return { page: page, record: record };
+    }
+
+    result.modules = toResultModules(collectModuleDefinitionsFromHeader());
+    var students = collectStudentsFromTable();
+    if (students.length || opts.allowEmptyStudents === true) {
+      result.students = students;
+    }
+
+    return { page: page, record: record };
+  }
+
+  function persistCurrentPageEditsLocally() {
+    var synced = syncCurrentPageDataToRecord({ allowEmptyStudents: true });
+    if (!synced || !synced.record || !synced.page) {
+      return false;
+    }
+
+    saveCurrentRecordLocally();
+    return true;
+  }
+
+  async function performAutosave(reason) {
+    try {
+      var synced = syncCurrentPageDataToRecord({ allowEmptyStudents: true });
+      if (!synced || !synced.record || !synced.page) {
+        return;
+      }
+
+      saveCurrentRecordLocally();
+
+      var signature = JSON.stringify({
+        recordId: synced.record.id || null,
+        pageNumber: synced.page.page_number || null,
+        sharedMeta: synced.record.shared_meta || null,
+        result: synced.page.result || null,
+      });
+
+      if (signature === autosaveLastSignature) {
+        return;
+      }
+      autosaveLastSignature = signature;
+
+      await api.saveValidationRecord({
+        record_id: synced.record.id || null,
+        record: synced.record,
+        source: 'validation_autosave',
+      });
+    } catch (_err) {
+      // Keep local persistence as fallback; backend autosave is best-effort.
+    }
+  }
+
+  function drainAutosaveQueue() {
+    if (autosaveRunning) {
+      return autosaveDrainPromise;
+    }
+
+    autosaveRunning = true;
+    autosaveDrainPromise = (async function () {
+      try {
+        while (autosavePendingReason) {
+          var reason = autosavePendingReason;
+          autosavePendingReason = null;
+          await performAutosave(reason);
+        }
+      } finally {
+        autosaveRunning = false;
+      }
+    })();
+
+    return autosaveDrainPromise;
+  }
+  function requestAutosave(reason, immediate) {
+    autosavePendingReason = reason || 'unspecified';
+
+    if (immediate) {
+      if (autosaveTimer) {
+        clearTimeout(autosaveTimer);
+        autosaveTimer = null;
+      }
+      return drainAutosaveQueue();
+    }
+
+    if (autosaveTimer) {
+      clearTimeout(autosaveTimer);
+    }
+    autosaveTimer = setTimeout(function () {
+      autosaveTimer = null;
+      drainAutosaveQueue();
+    }, autosaveDebounceMs);
+    return Promise.resolve();
+  }
+
+  function normalizeSaveOptions(syncToDatabaseOrOptions) {
+    if (typeof syncToDatabaseOrOptions === 'object' && syncToDatabaseOrOptions !== null) {
+      return syncToDatabaseOrOptions;
+    }
+    return {
+      syncToDatabase: syncToDatabaseOrOptions,
+    };
+  }
+
+  async function saveCurrentPageChanges(syncToDatabaseOrOptions) {
+    var options = normalizeSaveOptions(syncToDatabaseOrOptions);
+    var shouldSyncToDatabase = options.syncToDatabase !== false;
+    var enforceModuleValidation = options.enforceModuleValidation === true;
+    var requireNameCheck = options.requireNameCheck === true;
+    var source = String(options.source || (enforceModuleValidation ? 'validation_submit' : 'validation_edit'));
 
     if (shouldSyncToDatabase) {
       setSyncReportStatus('pending', 'Syncing...');
-      var nameCheck = await validateStudentNameRows();
-      if (nameCheck.invalidRows > 0) {
+      var nameCheck = requireNameCheck ? await validateStudentNameRows() : { invalidRows: 0 };
+      if (requireNameCheck && nameCheck.invalidRows > 0) {
         var proceed = confirm(
           nameCheck.invalidRows + ' etudiant(s) ont un nom/prenom introuvable en BDD.\n' +
           'Voulez-vous enregistrer les changements quand meme ?'
@@ -2373,6 +3023,7 @@
       result.matieres = collectMatieresFromTable();
       saveCurrentRecordLocally();
       if (shouldSyncToDatabase) {
+        if (enforceModuleValidation) {
         var tableValidation = validateRecordModulesBeforeDatabaseSave(record, page, {
           applyHighlights: true,
           suppressNoTableError: false,
@@ -2387,19 +3038,18 @@
           }
           return;
         }
+        }
 
         try {
           var tableSync = await api.saveValidationRecord({
             record_id: record.id || null,
             record: record,
-            source: 'validation_edit',
+            source: source,
           });
           renderSyncReport(tableSync, false);
         } catch (err) {
           renderSyncReport(err && err.message ? err.message : err, true);
         }
-      } else {
-        alert('Changes saved locally for table_de_matieres page. Click Validate and Save to sync to database.');
       }
       return;
     }
@@ -2417,41 +3067,46 @@
 
     saveCurrentRecordLocally();
     if (shouldSyncToDatabase) {
-      var moduleValidation = validateRecordModulesBeforeDatabaseSave(record, page, {
-        applyHighlights: true,
-        suppressNoTableError: false,
-      });
-      if (!moduleValidation.ok) {
-        setSyncReportStatus('error', 'Blocked');
-        if (syncReportMeta) {
-          syncReportMeta.textContent = 'Validation failed before database sync';
+      if (enforceModuleValidation) {
+        var moduleValidation = validateRecordModulesBeforeDatabaseSave(record, page, {
+          applyHighlights: true,
+          suppressNoTableError: false,
+        });
+        if (!moduleValidation.ok) {
+          setSyncReportStatus('error', 'Blocked');
+          if (syncReportMeta) {
+            syncReportMeta.textContent = 'Validation failed before database sync';
+          }
+          if (syncReportBody) {
+            syncReportBody.textContent = moduleValidation.message;
+          }
+          return;
         }
-        if (syncReportBody) {
-          syncReportBody.textContent = moduleValidation.message;
-        }
-        return;
       }
 
       try {
         var syncReport = await api.saveValidationRecord({
           record_id: record.id || null,
           record: record,
-          source: 'validation_edit',
+          source: source,
         });
         renderSyncReport(syncReport, false);
       } catch (err) {
         renderSyncReport(err && err.message ? err.message : err, true);
       }
-    } else {
-      alert('Changes saved locally. Click Validate and Save to sync to database.');
     }
   }
 
   async function saveValidatedStudents() {
-    return saveCurrentPageChanges(true);
+    return saveCurrentPageChanges({
+      syncToDatabase: true,
+      enforceModuleValidation: true,
+      requireNameCheck: true,
+      source: 'validation_submit',
+    });
   }
 
-  function changePage(dir) {
+  async function changePage(dir) {
     var record = getSelectedRecord();
     if (!record) {
       return;
@@ -2462,23 +3117,67 @@
       return;
     }
 
-    currentPageIndex = Math.max(0, Math.min(pages.length - 1, currentPageIndex + dir));
-    renderSelectedPage();
+    try {
+      persistCurrentPageEditsLocally();
+      await requestAutosave('page-navigation', true);
+    } catch (err) {
+      console.warn('Page navigation autosave failed:', err);
+    } finally {
+      currentPageIndex = Math.max(0, Math.min(pages.length - 1, currentPageIndex + dir));
+      renderSelectedPage();
+    }
   }
 
-  function toggleEditMode() {
-    editMode = !editMode;
-    applyEditMode(editMode);
-    refreshModuleValidationState();
+  async function toggleEditMode() {
+    if (isEditModeSaving) {
+      return;
+    }
 
     if (!editMode) {
-      saveCurrentPageChanges(false);
+      editMode = true;
+      applyEditMode(true);
+      refreshModuleValidationState();
+      return;
+    }
+
+    isEditModeSaving = true;
+    try {
+      await saveCurrentPageChanges({
+        syncToDatabase: true,
+        enforceModuleValidation: false,
+        requireNameCheck: false,
+        source: 'validation_save_changes',
+      });
+      editMode = false;
+      applyEditMode(false);
+      refreshModuleValidationState();
+    } catch (err) {
+      console.error('Save changes failed:', err);
+      alert('Save Changes a echoue. La page va rester editable pour que tu ne perdes rien.');
+    } finally {
+      isEditModeSaving = false;
     }
   }
 
   function setupActions() {
+    var prevPageBtn = document.getElementById('prevPageBtn');
+    var nextPageBtn = document.getElementById('nextPageBtn');
     var validateBtn = document.querySelector('.btn-validate');
     var rejectBtn = document.querySelector('.btn-reject');
+
+    if (prevPageBtn) {
+      prevPageBtn.addEventListener('click', function (evt) {
+        evt.preventDefault();
+        changePage(-1);
+      });
+    }
+
+    if (nextPageBtn) {
+      nextPageBtn.addEventListener('click', function (evt) {
+        evt.preventDefault();
+        changePage(1);
+      });
+    }
 
     if (validateBtn) {
       validateBtn.addEventListener('click', function () {
@@ -2487,8 +3186,9 @@
     }
 
     if (rejectBtn) {
-      rejectBtn.addEventListener('click', function () {
-        alert('Document rejected. Upload a corrected scan from Digitization.');
+      rejectBtn.addEventListener('click', async function (evt) {
+        evt.preventDefault();
+        await rejectCurrentRecord();
       });
     }
 
@@ -2499,6 +3199,13 @@
       });
     }
 
+    if (removeModuleBtn) {
+      removeModuleBtn.addEventListener('click', function (evt) {
+        evt.preventDefault();
+        removeModuleColumn();
+      });
+    }
+
     if (addMatiereBtn) {
       addMatiereBtn.addEventListener('click', function (evt) {
         evt.preventDefault();
@@ -2506,24 +3213,57 @@
       });
     }
 
+    if (editBtn) {
+      editBtn.addEventListener('click', function (evt) {
+        evt.preventDefault();
+        toggleEditMode();
+      });
+    }
+
     window.addEventListener('resize', syncTableActionsWidth);
 
-    function onValidationEditableInput() {
+  function onValidationEditableInput(evt) {
+      var target = evt && evt.target ? evt.target : null;
+      var field = target && target.dataset ? String(target.dataset.field || '') : '';
+      if (target && target.dataset && target.dataset.editable === '1') {
+        target.dataset.valueSource = 'manual';
+      }
+      persistCurrentPageEditsLocally();
       refreshModuleValidationState();
+      requestAutosave('field-input', true);
+    }
+
+    function onValidationEditableFocusOut(evt) {
+      var target = evt && evt.target ? evt.target : null;
+      if (!target || !target.dataset || target.dataset.editable !== '1') {
+        return;
+      }
+      var field = String(target.dataset.field || '');
+      if (!field) {
+        return;
+      }
+      persistCurrentPageEditsLocally();
+      refreshModuleValidationState();
+      requestAutosave('field-blur', true);
     }
 
     if (tableBody) {
       tableBody.addEventListener('input', onValidationEditableInput);
+      tableBody.addEventListener('focusout', onValidationEditableFocusOut);
     }
     if (tableHead) {
       tableHead.addEventListener('input', onValidationEditableInput);
+      tableHead.addEventListener('focusout', onValidationEditableFocusOut);
     }
 
     [metaYear, metaLevel, metaSpec, metaTitle].forEach(function (el) {
       if (!el) {
         return;
       }
-      el.addEventListener('input', syncSharedMetaFromInputsToRecord);
+      el.addEventListener('input', function () {
+        syncSharedMetaFromInputsToRecord();
+        requestAutosave('meta-input', false);
+      });
     });
   }
 
@@ -2544,7 +3284,47 @@
     }, { passive: false });
   }
 
+  function setupRouteLeaveAutosave() {
+    var links = Array.prototype.slice.call(document.querySelectorAll('a[href]'));
+    links.forEach(function (link) {
+      link.addEventListener('click', async function (evt) {
+        if (evt.defaultPrevented) {
+          return;
+        }
+        if (evt.button !== 0 || evt.metaKey || evt.ctrlKey || evt.shiftKey || evt.altKey) {
+          return;
+        }
+        var href = link.getAttribute('href');
+        if (!href || href[0] === '#' || /^javascript:/i.test(href)) {
+          return;
+        }
+        evt.preventDefault();
+        try {
+          syncCurrentPageDataToRecord({ allowEmptyStudents: true });
+          saveCurrentRecordLocally();
+          await requestAutosave('route-leave', true);
+        } catch (_err) {
+          // Keep navigation working even if save fails.
+        }
+        window.location.href = href;
+      });
+    });
+  }
+
   async function init() {
+    window.addEventListener('beforeunload', function () {
+      syncCurrentPageDataToRecord({ allowEmptyStudents: true });
+      saveCurrentRecordLocally();
+    });
+
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'hidden') {
+        syncCurrentPageDataToRecord({ allowEmptyStudents: true });
+        saveCurrentRecordLocally();
+        requestAutosave('visibility-hidden', true);
+      }
+    });
+
     document.addEventListener('click', closeActiveSuggestionDropdown);
     if (previewCard) {
       previewCard.addEventListener('wheel', function (evt) {
@@ -2564,9 +3344,18 @@
           return;
         }
         previewDragging = true;
+        previewSuppressClick = false;
         previewDragStartX = evt.clientX;
         previewDragStartY = evt.clientY;
         updatePreviewZoomDisplay();
+      });
+
+      previewCard.addEventListener('click', function () {
+        if (previewSuppressClick) {
+          previewSuppressClick = false;
+          return;
+        }
+        openPreviewModal();
       });
 
       document.addEventListener('mousemove', function (evt) {
@@ -2575,6 +3364,9 @@
         }
         var dx = evt.clientX - previewDragStartX;
         var dy = evt.clientY - previewDragStartY;
+        if (Math.abs(dx) > 1 || Math.abs(dy) > 1) {
+          previewSuppressClick = true;
+        }
         previewDragStartX = evt.clientX;
         previewDragStartY = evt.clientY;
         panPreview(dx, dy);
@@ -2588,10 +3380,31 @@
         updatePreviewZoomDisplay();
       });
     }
+
+    if (previewModal) {
+      previewModal.addEventListener('click', function (evt) {
+        if (evt.target === previewModal) {
+          closePreviewModal();
+        }
+      });
+    }
+
+    if (previewModalClose) {
+      previewModalClose.addEventListener('click', function () {
+        closePreviewModal();
+      });
+    }
+
+    document.addEventListener('keydown', function (evt) {
+      if (evt.key === 'Escape' && previewModalOpen) {
+        closePreviewModal();
+      }
+    });
     setDate();
     setupSidebar();
     setupActions();
     setupQueueScroll();
+    setupRouteLeaveAutosave();
     await loadRecords();
     applyRecordSelectionFromQuery();
     renderQueue();
@@ -2602,6 +3415,8 @@
   window.setActive = setActive;
   window.adjustPreviewZoom = adjustPreviewZoom;
   window.resetPreviewZoom = resetPreviewZoom;
+  window.rotatePreview = rotatePreview;
+  window.resetPreviewRotation = resetPreviewRotation;
 
   init();
 })();

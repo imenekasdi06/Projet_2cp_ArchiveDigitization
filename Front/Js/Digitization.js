@@ -203,6 +203,7 @@
     var processedPercent = getCompletionPercent(totalPages, okPages, failedPages);
     var isCompleted = failedPages === 0 && totalPages > 0 && okPages >= totalPages;
     var explicitError = String(record && record.error || '').trim();
+    var derivedFailureMessage = buildPartialFailureMessage(okPages, totalPages, explicitError);
 
     return {
       id: (record.id || nextId()),
@@ -211,7 +212,7 @@
       uploadedAt: toUploadedDate(),
       status: isCompleted ? 'completed' : 'failed',
       progress: Math.max(0, Math.min(100, processedPercent)),
-      error: isCompleted ? null : (explicitError || ('Only ' + okPages + '/' + totalPages + ' pages processed.')),
+      error: isCompleted ? null : derivedFailureMessage,
       source: 'upload',
       operationId: null,
       extractionSummary: {
@@ -309,6 +310,27 @@
     }
 
     return 1;
+  }
+
+  function extractFirstFailureError(extraction) {
+    var pages = extraction && Array.isArray(extraction.pages) ? extraction.pages : [];
+    for (var i = 0; i < pages.length; i += 1) {
+      var page = pages[i] || {};
+      if (String(page.status || '').toLowerCase() !== 'failed') {
+        continue;
+      }
+      var err = String(page.error || '').trim();
+      if (err) {
+        return err;
+      }
+    }
+    return '';
+  }
+
+  function buildPartialFailureMessage(processedPages, totalPages, detail) {
+    var base = 'Only ' + processedPages + '/' + totalPages + ' pages processed. Please review failed pages in Validation.';
+    var extra = String(detail || '').trim();
+    return extra ? (base + ' Reason: ' + extra) : base;
   }
 
   function fileMetaText(doc) {
@@ -765,9 +787,10 @@
             patch.operationId = null;
             stopProgress(docId);
           } else if (progress.status === 'completed') {
+            var failureDetail = String((doc && doc.extractionSummary && doc.extractionSummary.failureDetail) || '').trim();
             patch.status = failedPages > 0 ? 'failed' : 'completed';
             patch.error = failedPages > 0
-              ? ('Only ' + processedPages + '/' + totalPages + ' pages processed. Please review failed pages in Validation.')
+              ? buildPartialFailureMessage(processedPages, totalPages, failureDetail)
               : null;
             patch.progress = 100;
             patch.operationId = null;
@@ -896,9 +919,10 @@
 
         var isFullyCompleted = (failedPages === 0) && (totalPages > 0) && (processedPages >= totalPages);
         var status = isFullyCompleted ? 'completed' : 'failed';
+        var failureDetail = extractFirstFailureError(extraction);
         var errorMessage = isFullyCompleted
           ? null
-          : ('Only ' + processedPages + '/' + totalPages + ' pages processed. Please review failed pages in Validation.');
+          : buildPartialFailureMessage(processedPages, totalPages, failureDetail);
 
         setDocumentState(uploadItem.doc.id, {
           id: backendRecordId,
@@ -911,6 +935,7 @@
             totalPages: totalPages,
             okPages: processedPages,
             failedPages: failedPages,
+            failureDetail: failureDetail || null,
             batchId: response.batch_id || null,
           }
         });
@@ -996,6 +1021,7 @@
         var processedPages = Number(progress.processed_pages || extraction.ok_pages || 0);
         var failedPages = Number(progress.failed_pages || extraction.failed_pages || 0);
         var isFullyCompleted = failedPages === 0 && totalPages > 0 && processedPages >= totalPages;
+        var failureDetail = extractFirstFailureError(extraction);
 
         setDocumentState(doc.id, {
           id: recordId,
@@ -1003,11 +1029,12 @@
           progress: 100,
           status: isFullyCompleted ? 'completed' : 'failed',
           operationId: null,
-          error: isFullyCompleted ? null : ('Only ' + processedPages + '/' + totalPages + ' pages processed. Please review failed pages in Validation.'),
+          error: isFullyCompleted ? null : buildPartialFailureMessage(processedPages, totalPages, failureDetail),
           extractionSummary: {
             totalPages: totalPages,
             okPages: processedPages,
             failedPages: failedPages,
+            failureDetail: failureDetail || null,
             batchId: response.batch_id || null,
           }
         });

@@ -2,6 +2,8 @@ google-genai
 pdf2image
 Pillow
 SQLAlchemy
+psycopg[binary]
+alembic
 fastapi
 uvicorn
 python-multipart

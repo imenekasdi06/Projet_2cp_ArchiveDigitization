@@ -41,6 +41,13 @@ Install dependencies:
 pip install -r requirements1.txt
 ```
 
+Database setup (PostgreSQL full cutover):
+- Set `DATABASE_URL` before launching the API.
+- Apply migrations: `alembic upgrade head`
+- If migrating old local data from SQLite/JSONL, run:
+	- `python scripts/migrate_sqlite_to_postgres.py`
+- Full guide: `POSTGRESQL_CUTOVER.md`
+
 Run API server:
 ```cmd
 uvicorn src.Backend.api:app --reload
@@ -59,8 +66,8 @@ Endpoints:
 - `GET /matricules/pending/conflicts` (fetch only conflict cases for manual review)
 
 Database startup behavior:
-- On API startup, the backend initializes tables and applies a SQLite migration for `matiere` uniqueness.
-- `matiere` uniqueness is now based on `(code, title, coefficient)`.
+- On API startup, the backend initializes PostgreSQL tables.
+- If `pending_matricules.jsonl` or `matricule_conflicts.jsonl` legacy files exist and SQL tables are empty, data is bootstrapped automatically once.
 
 Batch behavior for verification workflow:
 - Every request gets a `batch_id`.
@@ -301,6 +308,35 @@ Response contains:
 - `updates` (cases to apply / applied)
 - `conflicts` (manual intervention needed)
 - `unchanged` (no match yet or already aligned)
+
+## Branch database merge workflow (team-safe)
+When two branches both changed `src/Database/database.db` and `tmp/pending_matricules.jsonl`, do not resolve conflicts manually.
+
+Use:
+```cmd
+python scripts/merge_branch_data.py ^
+  --base-db path\to\branchA\database.db ^
+  --incoming-db path\to\branchB\database.db ^
+  --output-db tmp\merged\database.db ^
+  --base-pending path\to\branchA\pending_matricules.jsonl ^
+  --incoming-pending path\to\branchB\pending_matricules.jsonl ^
+  --output-pending tmp\merged\pending_matricules.jsonl ^
+  --report-file tmp\merged\merge_report.json
+```
+Optional conflict policy:
+- add `--prefer-incoming` to let incoming DB values win when both sides have different non-empty values for the same logical row.
+
+What this script does:
+- Merges relational tables in FK-safe order and remaps IDs across all child tables.
+- Upserts by logical unique keys (for example matricule, programme code, formation composite key).
+- Treats `annee_universitaire` uniqueness as `(annee, date_debut, date_fin)` so same label can exist across different academic years.
+- Preserves links (`inscription -> inscription_periode -> resultat`) without FK breakage.
+- Produces a JSON report with detected data conflicts and FK check results.
+- Merges pending matricule files and collapses duplicate pending cases for the same identity/year.
+
+Important save logic updates:
+- SQLite foreign keys are now forced `ON` for every app DB connection (`src/services/database.py`).
+- Pending matricule append now deduplicates existing open identity cases and reuses the existing temporary matricule (`src/services/matricule_service.py`).
 
 ## Notes
 - If you get a Poppler error, install Poppler and add it to PATH.

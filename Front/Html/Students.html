@@ -118,6 +118,16 @@
       <span class="nav-label">Database</span>
     </div>
     </a>
+    <a href="MatriculeConflicts.html" style="text-decoration:none;">
+    <div class="nav-item" onclick="setActive(this)">
+      <svg fill="none" stroke="#266FA3" stroke-width="1.8" viewBox="0 0 24 24">
+        <path d="M12 9v4"/>
+        <path d="M12 17h.01"/>
+        <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+      </svg>
+      <span class="nav-label">Matricule Conflicts</span>
+    </div>
+    </a>
     </nav>
 
     <div class="sidebar-user">
@@ -282,6 +292,7 @@
                     <div class="year-title year-title-select">
                       <span>Academic Year:</span>
                       <span id="academicYearValue" class="year-dropdown-value">N/A</span>
+                      <span class="year-level-inline">| Level: <span id="academicYearLevelValue">N/A</span></span>
                       <select id="academicYearSelect" class="year-dropdown" aria-label="Academic Year">
                         <option value="">N/A</option>
                       </select>

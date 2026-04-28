@@ -6,7 +6,7 @@ This project integrates:
 
 1. A browser frontend (Digitization + Validation pages)
 2. A FastAPI backend (upload, extraction, progress, completed records, save verified students)
-3. A SQLite database (current write path focused on `etudiant` table)
+3. A PostgreSQL database (shared team source of truth)
 4. A file-based extraction artifact layer in `tmp/` used as the bridge between long-running AI extraction and UI state
 
 The intent is:
@@ -38,14 +38,15 @@ The intent is:
 ### Database schema
 
 - SQLAlchemy models: `src/Database/models.py`
-- SQLite file (default): `src/Database/database.db`
+- PostgreSQL via `DATABASE_URL`
+- Migrations managed by Alembic (`alembic/`)
 
 ### File artifact storage used by integration
 
 - Uploaded PDFs: `tmp/uploads/<batch_id>/<file_token>/<filename>.pdf`
 - Extraction run folders: `tmp/extractions/<pdf_stem>_<timestamp>/...`
 - Completed extraction index files: `tmp/completed_extractions/<batch_id>.json`
-- Pending temporary-matricule review: `tmp/pending_matricules.jsonl`
+- Pending and conflict matricule records are now stored in SQL tables (`pending_matricule`, `matricule_conflict`)
 
 ---
 

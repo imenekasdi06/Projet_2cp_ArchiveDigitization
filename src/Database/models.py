@@ -7,6 +7,7 @@ from sqlalchemy import (
 	ForeignKey,
 	Index,
 	Integer,
+	JSON,
 	String,
 	Text,
 	text,
@@ -23,13 +24,22 @@ class AnneeUniversitaire(Base):
 	__table_args__ = (CheckConstraint("date_fin > date_debut", name="ck_annee_dates"),)
 
 	id = Column(Integer, primary_key=True, autoincrement=True)
-	annee = Column(String, nullable=False, unique=True)
+	annee = Column(String, nullable=False)
 	date_debut = Column(Date, nullable=False)
 	date_fin = Column(Date, nullable=False)
 	created_at = Column(DateTime, server_default=func.current_timestamp())
 	updated_at = Column(DateTime, server_default=func.current_timestamp())
 
 	formations = relationship("Formation", back_populates="annee_universitaire")
+
+
+Index(
+	"ux_annee_universitaire_label_dates",
+	AnneeUniversitaire.annee,
+	AnneeUniversitaire.date_debut,
+	AnneeUniversitaire.date_fin,
+	unique=True,
+)
 
 
 class Programme(Base):
@@ -73,6 +83,17 @@ class Etudiant(Base):
 	inscriptions = relationship("Inscription", back_populates="etudiant")
 	recherche_logs = relationship("RechercheNameLog", back_populates="etudiant")
 	variations = relationship("VariationNom", back_populates="etudiant")
+	pending_cases = relationship("PendingMatriculeCase", back_populates="student")
+	conflicts_as_candidate = relationship(
+		"MatriculeConflictCase",
+		back_populates="candidate_student",
+		foreign_keys="MatriculeConflictCase.candidate_student_id",
+	)
+	conflicts_as_owner = relationship(
+		"MatriculeConflictCase",
+		back_populates="owner_student",
+		foreign_keys="MatriculeConflictCase.owner_student_id",
+	)
 
 
 class Formation(Base):
@@ -189,6 +210,9 @@ class Inscription(Base):
 	rachat = Column(Integer, default=0)
 	rattrapage = Column(Integer, default=0)
 	rang = Column(Integer)
+	niveau = Column(Integer)
+	academic_year_start = Column(Integer)
+	academic_year_end = Column(Integer)
 	decisionJury = Column(String)
 	observation = Column(Text)
 	date_inscription = Column(DateTime, server_default=func.current_timestamp())
@@ -299,10 +323,76 @@ class VariationNom(Base):
 	etudiant = relationship("Etudiant", back_populates="variations")
 
 
+class PendingMatriculeCase(Base):
+	__tablename__ = "pending_matricule"
+
+	id = Column(Integer, primary_key=True, autoincrement=True)
+	case_id = Column(String, nullable=False, unique=True)
+	status = Column(String, nullable=False, server_default=text("'pending'"))
+	student_id = Column(Integer, ForeignKey("etudiant.id", ondelete="SET NULL"), nullable=True)
+	nom = Column(String, nullable=False)
+	prenom = Column(String, nullable=False)
+	annee_univ = Column(String)
+	generated_matricule = Column(String, nullable=False)
+	source = Column(JSON, nullable=False, server_default=text("'{}'::json"))
+	alternative_generated_matricules = Column(JSON, nullable=False, server_default=text("'[]'::json"))
+	merged_duplicate_case_ids = Column(JSON, nullable=False, server_default=text("'[]'::json"))
+	resolved_matricule = Column(String)
+	created_at = Column(DateTime, server_default=func.current_timestamp())
+	resolved_at = Column(DateTime)
+
+	student = relationship("Etudiant", back_populates="pending_cases")
+
+
+class MatriculeConflictCase(Base):
+	__tablename__ = "matricule_conflict"
+
+	id = Column(Integer, primary_key=True, autoincrement=True)
+	conflict_id = Column(String, nullable=False, unique=True)
+	created_at = Column(DateTime, server_default=func.current_timestamp())
+	status = Column(String, nullable=False, server_default=text("'open'"))
+	reason = Column(String, nullable=False)
+	provided_matricule = Column(String, nullable=False)
+	candidate_student_id = Column(Integer, ForeignKey("etudiant.id", ondelete="SET NULL"), nullable=True)
+	owner_student_id = Column(Integer, ForeignKey("etudiant.id", ondelete="SET NULL"), nullable=True)
+	candidate_student_snapshot = Column(JSON, nullable=False, server_default=text("'{}'::json"))
+	owner_student_snapshot = Column(JSON, nullable=False, server_default=text("'{}'::json"))
+	context = Column(JSON, nullable=False, server_default=text("'{}'::json"))
+	resolution = Column(JSON)
+	resolved_at = Column(DateTime)
+
+	candidate_student = relationship(
+		"Etudiant",
+		back_populates="conflicts_as_candidate",
+		foreign_keys=[candidate_student_id],
+	)
+	owner_student = relationship(
+		"Etudiant",
+		back_populates="conflicts_as_owner",
+		foreign_keys=[owner_student_id],
+	)
+
+
 Index("idx_variation_etudiant", VariationNom.etudiant_id)
 Index("idx_variation_variation", VariationNom.variation)
 Index("idx_variation_frequence", VariationNom.frequence.desc())
 Index("ux_variation_nom_etudiant_variation", VariationNom.etudiant_id, VariationNom.variation, unique=True)
+
+
+Index("idx_pending_matricule_status", PendingMatriculeCase.status)
+Index("idx_pending_matricule_student", PendingMatriculeCase.student_id)
+Index("idx_pending_matricule_generated", PendingMatriculeCase.generated_matricule)
+Index(
+	"idx_pending_matricule_identity",
+	text("LOWER(nom)"),
+	text("LOWER(prenom)"),
+	text("COALESCE(LOWER(annee_univ), '')"),
+)
+
+Index("idx_matricule_conflict_status", MatriculeConflictCase.status)
+Index("idx_matricule_conflict_provided", MatriculeConflictCase.provided_matricule)
+Index("idx_matricule_conflict_candidate", MatriculeConflictCase.candidate_student_id)
+Index("idx_matricule_conflict_owner", MatriculeConflictCase.owner_student_id)
 
 
 Index("idx_etudiant_nom", Etudiant.nom)
@@ -311,12 +401,7 @@ Index("idx_etudiant_nom_prenom", Etudiant.nom, Etudiant.prenom)
 Index("idx_etudiant_matricule_prefix", Etudiant.matricule)
 Index("idx_etudiant_matricule_lower", text("LOWER(matricule)"))
 Index("idx_etudiant_matricule_normalise", Etudiant.matricule_normalise)
-Index("idx_etudiant_matricule_suffix", text("SUBSTR(matricule, -4)"))
-Index(
-	"idx_etudiant_matricule_numeric",
-	text("CAST(CASE WHEN matricule GLOB '[0-9]*' THEN matricule ELSE NULL END AS INTEGER)"),
-	sqlite_where=text("matricule GLOB '[0-9]*'"),
-)
+Index("idx_etudiant_matricule_suffix", text("RIGHT(matricule, 4)"))
 Index("idx_etudiant_matricule_nom", Etudiant.matricule, Etudiant.nom)
 Index("idx_etudiant_matricule_prenom", Etudiant.matricule, Etudiant.prenom)
 Index("idx_etudiant_nom_soundex", Etudiant.nom_soundex)

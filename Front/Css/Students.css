@@ -688,6 +688,15 @@ color: rgba(72, 93, 114, 1);
     white-space: nowrap;
   }
 
+  .year-level-inline {
+    font-family: 'DM Sans', sans-serif;
+    font-size: 14px;
+    font-weight: 700;
+    color: #334155;
+    letter-spacing: 0;
+    white-space: nowrap;
+  }
+
   .year-dropdown {
     position: absolute;
     inset: -10px -36px -10px -2px;
