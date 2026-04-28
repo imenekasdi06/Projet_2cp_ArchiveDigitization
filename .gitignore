@@ -1,6 +1,34 @@
-# .gitignore
+# ── Secrets & credentials ─────────────────────────────────────────────────────
+# The env.env file contains PREMIUM_KEY — never commit it.
+env.env
 .env
 *.env
+ 
+# ── Runtime logs (contains permission-denied key suffixes) ────────────────────
+logs/
+ 
+# ── Extracted data (may contain student PII) ─────────────────────────────────
+tmp/extractions/
+tmp/uploads/
+tmp/completed_extractions/
+tmp/*.jsonl
 
+# ── Local DB artifacts (PostgreSQL is source of truth) ──────────────────────
+src/Database/database.db
+src/Database/*.db
+ 
+# ── Python ────────────────────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+dist/
+build/
+*.egg-info/
+ 
+# ── IDE ───────────────────────────────────────────────────────────────────────
+.vscode/
+.idea/
 # Office temporary lock files
 ~$*.xlsx
