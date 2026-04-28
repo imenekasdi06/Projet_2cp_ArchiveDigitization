@@ -29,6 +29,7 @@ def _database_url() -> str:
     if not url:
         raise RuntimeError(
             "DATABASE_URL is required for Alembic migrations. "
+            "Create env.env locally (copy env.example -> env.env) OR set DATABASE_URL in your shell before running Alembic. "
             "Example: postgresql+psycopg://user:password@host:5432/projet"
         )
     return url

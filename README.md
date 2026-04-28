@@ -42,11 +42,18 @@ pip install -r requirements1.txt
 ```
 
 Database setup (PostgreSQL full cutover):
-- Set `DATABASE_URL` before launching the API.
+- Create a local `env.env` (recommended): copy `env.example` -> `env.env` and set `DATABASE_URL`.
+	- Note: `env.env` is intentionally ignored by git (see `.gitignore`), so every teammate must create it locally.
+- Or set `DATABASE_URL` in the same terminal/session before launching the API.
 - Apply migrations: `alembic upgrade head`
 - If migrating old local data from SQLite/JSONL, run:
 	- `python scripts/migrate_sqlite_to_postgres.py`
 - Full guide: `POSTGRESQL_CUTOVER.md`
+
+Quick connectivity check:
+```cmd
+python scripts/diagnose_db_connection.py
+```
 
 Run API server:
 ```cmd

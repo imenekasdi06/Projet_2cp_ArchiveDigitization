@@ -29,6 +29,8 @@ def get_database_url() -> str:
     if not url:
         raise RuntimeError(
             "DATABASE_URL is required for PostgreSQL cutover. "
+            "This repo loads it from env.env (which is gitignored), so each developer must create env.env locally "
+            "(copy env.example -> env.env) OR set DATABASE_URL in the environment before launching the API. "
             "Example: postgresql+psycopg://user:password@host:5432/projet"
         )
     if url.lower().startswith("sqlite"):
