@@ -373,7 +373,7 @@ class ApiKeyPool:
     def __init__(self, api_keys: list[str], cooldown_seconds: int = DEFAULT_KEY_COOLDOWN_SECONDS):
         cleaned = [k.strip() for k in api_keys if k and k.strip()]
         if not cleaned:
-            raise ValueError("No API keys provided. Set PREMIUM_KEY in env.env")
+            raise ValueError("No API keys provided. Set PREMIUM_KEY or GEMINI_API_KEYS in env.env")
         self._states = [_ApiKeyState(key=k, client=genai.Client(api_key=k)) for k in cleaned]
         self._cooldown_seconds = cooldown_seconds
         self._cursor = 0
@@ -381,22 +381,24 @@ class ApiKeyPool:
 
     @classmethod
     def from_environment(cls, cooldown_seconds: int = DEFAULT_KEY_COOLDOWN_SECONDS) -> "ApiKeyPool":
-        """Load the single premium API key from PREMIUM_KEY in env.env.
-
-        The key is read once at call time and never stored anywhere except
-        inside genai.Client objects held in memory.  It is never logged,
-        never included in API responses, and never written to any file
-        (only the last-4-character suffix is written to the permission-denied
-        report, which lives in PROJECT_ROOT/logs/ — outside the /tmp static
-        route).
+        """Load API keys from environment with priority:
+        1) PREMIUM_KEY
+        2) GEMINI_API_KEYS (comma-separated)
         """
-        key = os.getenv("PREMIUM_KEY", "").strip()
-        if not key:
-            raise ValueError(
-                "PREMIUM_KEY is not set or empty in env.env. "
-                "Add the line:  PREMIUM_KEY=your_key_here"
-            )
-        return cls([key], cooldown_seconds=cooldown_seconds)
+        premium_key = os.getenv("PREMIUM_KEY", "").strip()
+        if premium_key:
+            return cls([premium_key], cooldown_seconds=cooldown_seconds)
+
+        keys_csv = os.getenv("GEMINI_API_KEYS", "").strip()
+        if keys_csv:
+            keys = [item.strip() for item in keys_csv.split(",") if item.strip()]
+            if keys:
+                return cls(keys, cooldown_seconds=cooldown_seconds)
+
+        raise ValueError(
+            "No API keys provided in env.env. "
+            "Set PREMIUM_KEY, or set GEMINI_API_KEYS=key1,key2,..."
+        )
 
     def acquire(self) -> _ApiKeyState:
         now = time.time()
