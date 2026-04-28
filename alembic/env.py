@@ -5,7 +5,7 @@ from logging.config import fileConfig
 from pathlib import Path
 
 from alembic import context
-from dotenv import load_dotenv
+from dotenv import dotenv_values, load_dotenv
 from sqlalchemy import engine_from_config, pool
 
 from src.Database.models import Base
@@ -25,7 +25,14 @@ target_metadata = Base.metadata
 
 
 def _database_url() -> str:
-    url = os.getenv("DATABASE_URL", "").strip()
+    file_url = ""
+    if ENV_FILE.exists():
+        try:
+            file_url = str(dotenv_values(ENV_FILE).get("DATABASE_URL") or "").strip()
+        except Exception:
+            file_url = ""
+
+    url = file_url or os.getenv("DATABASE_URL", "").strip()
     if not url:
         raise RuntimeError(
             "DATABASE_URL is required for Alembic migrations. "

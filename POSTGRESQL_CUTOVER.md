@@ -13,6 +13,12 @@ Using a shared PostgreSQL instance removes the main merge-conflict source from G
 
 Set `DATABASE_URL` before starting the backend or running migrations.
 
+Recommended (team-friendly):
+- Copy `env.example` -> `env.env`
+- Set `DATABASE_URL=...` in `env.env`
+
+Note: `env.env` is intentionally gitignored so secrets are not committed.
+
 PowerShell (current session):
 
 ```powershell
@@ -36,7 +42,13 @@ pip install -r requirements1.txt
 ## 4) Apply schema migrations
 
 ```powershell
-alembic upgrade head
+python -m alembic upgrade head
+```
+
+Quick connectivity check:
+
+```powershell
+python scripts/diagnose_db_connection.py
 ```
 
 ## 5) Migrate existing local data (SQLite + JSONL)
@@ -53,7 +65,7 @@ If `DATABASE_URL` is not set, pass `--postgres-url` explicitly.
 ## 6) Run backend
 
 ```powershell
-uvicorn src.Backend.api:app --reload
+python -m uvicorn src.Backend.api:app --reload
 ```
 
 ## 7) Team recommendations (private setup)

@@ -7,8 +7,9 @@ from pathlib import Path
 from typing import Any, Iterator
 from uuid import uuid4
 
-from dotenv import load_dotenv
-from sqlalchemy import create_engine
+from dotenv import dotenv_values, load_dotenv
+from sqlalchemy import create_engine, text
+from sqlalchemy.engine.url import make_url
 from sqlalchemy.orm import Session, sessionmaker
 
 from src.Database.models import Base, MatriculeConflictCase, PendingMatriculeCase
@@ -24,8 +25,43 @@ LEGACY_PENDING_FILE = PROJECT_ROOT / "tmp" / "pending_matricules.jsonl"
 LEGACY_CONFLICTS_FILE = PROJECT_ROOT / "tmp" / "matricule_conflicts.jsonl"
 
 
+def _sanitize_database_url(url: str) -> str:
+    raw = str(url or "").strip()
+    if not raw:
+        return ""
+    try:
+        return make_url(raw).render_as_string(hide_password=True)
+    except Exception:
+        return "<invalid DATABASE_URL>"
+
+
+def _read_database_url_from_env_file() -> str:
+    if not ENV_FILE.exists():
+        return ""
+    try:
+        values = dotenv_values(ENV_FILE)
+    except Exception:
+        return ""
+    return str(values.get("DATABASE_URL") or "").strip()
+
+
 def get_database_url() -> str:
-    url = os.getenv("DATABASE_URL", "").strip()
+    # IMPORTANT: In this repo, env.env is the local source of truth.
+    # Some developers may have an old DATABASE_URL set in their OS env.
+    # If env.env contains DATABASE_URL, we always prefer it.
+    file_url = _read_database_url_from_env_file()
+    env_url = os.getenv("DATABASE_URL", "").strip()
+
+    if file_url:
+        if env_url and env_url != file_url:
+            logger.warning(
+                "DATABASE_URL differs between OS environment and env.env; using env.env value (%s).",
+                _sanitize_database_url(file_url),
+            )
+        url = file_url
+    else:
+        url = env_url
+
     if not url:
         raise RuntimeError(
             "DATABASE_URL is required for PostgreSQL cutover. "
@@ -174,6 +210,17 @@ def _bootstrap_conflicts_from_legacy_file(session: Session) -> int:
 
 
 def init_database() -> None:
+    try:
+        with engine.connect() as conn:
+            conn.execute(text("select 1"))
+    except Exception as exc:
+        logger.exception(
+            "Database connection failed (DATABASE_URL=%s): %s",
+            _sanitize_database_url(get_database_url()),
+            exc,
+        )
+        raise
+
     Base.metadata.create_all(bind=engine)
 
     with get_session() as session:
