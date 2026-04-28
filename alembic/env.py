@@ -49,13 +49,18 @@ def run_migrations_offline() -> None:
 
 def run_migrations_online() -> None:
     section = config.get_section(config.config_ini_section) or {}
-    section["sqlalchemy.url"] = _database_url()
+    db_url = _database_url()
+    section["sqlalchemy.url"] = db_url
+    connect_args = {}
+    if "pooler.supabase.com" in db_url:
+        connect_args["prepare_threshold"] = None
 
     connectable = engine_from_config(
         section,
         prefix="sqlalchemy.",
         poolclass=pool.NullPool,
         future=True,
+        connect_args=connect_args,
     )
 
     with connectable.connect() as connection:

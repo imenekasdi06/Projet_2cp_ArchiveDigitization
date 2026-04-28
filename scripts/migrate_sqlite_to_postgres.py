@@ -244,7 +244,10 @@ def main() -> None:
     conflicts_path = Path(args.conflicts_jsonl).resolve()
 
     sqlite_conn = _connect_sqlite(sqlite_path)
-    pg_engine = create_engine(postgres_url, future=True, pool_pre_ping=True)
+    connect_args: dict[str, Any] = {}
+    if "pooler.supabase.com" in postgres_url:
+        connect_args["prepare_threshold"] = None
+    pg_engine = create_engine(postgres_url, future=True, pool_pre_ping=True, connect_args=connect_args)
 
     try:
         Base.metadata.create_all(bind=pg_engine)

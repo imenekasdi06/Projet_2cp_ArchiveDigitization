@@ -60,11 +60,11 @@ Known non-module columns by year/period:
 
 ### 1977-1978 tables (RELEVE ANNUEL FINAL, CYCLE LONG):
 The table contains these columns in order:
- NOM et PRENOM N° matricule  | [SEMESTER] | [S/G] | MAT | FOR | PLI | GES | ANG | STR | ...moyennes...
+ NOM et PRENOM NÂ° matricule  | [SEMESTER] | [S/G] | MAT | FOR | PLI | GES | ANG | STR | ...moyennes...
 
 - [SEMESTER] = "Semestre d'inscription" or semester indicator ? NOT a module grade
   Values are typically: "1" or "2" (which semester the student attended)
-- [S/G] = "Effectif / Unité" or sous-groupe indicator ? NOT a module grade  
+- [S/G] = "Effectif / UnitÃ©" or sous-groupe indicator ? NOT a module grade  
   Values are typically small integers like "1", "2", "3"
 
 These two columns appear BEFORE the actual module grades.
@@ -73,7 +73,7 @@ Extract them separately into the student's `metadata` field, NOT into `modules`.
 If you encounter columns with values that are always small integers (1-3) and do not 
 correspond to any known module code, treat them as metadata columns, not module grades.
 
--N° matricule : Can be found as a number next to nom et prenom , or null if not found
+-NÂ° matricule : Can be found as a number next to nom et prenom , or null if not found
 
 ### General rule for ALL years:
 If a column header does not match a known subject abbreviation (MAT, FOR, FBR, PLI, 
@@ -91,7 +91,7 @@ Else if you can't find "decisionFinaleDuConseil ,decisionDeJuin , summary.decisi
 
 ---
 
-## STRUCTURE 1 — Cover page:
+## STRUCTURE 1 â€” Cover page:
 Used when the page is a cover/title page with a section code and no student grade data.
 {
     "type": "cover",
@@ -106,7 +106,7 @@ Used when the page is a cover/title page with a section code and no student grad
 
 ---
 
-## STRUCTURE 2 — Results announcement page (admis / éliminé / non admis lists):
+## STRUCTURE 2 â€” Results announcement page (admis / Ã©liminÃ© / non admis lists):
 Used when the page contains named lists of admitted or eliminated students (not a grade table).
 {
     "type": "resultats_annonce",
@@ -125,7 +125,7 @@ Used when the page contains named lists of admitted or eliminated students (not 
 
 ---
 
-## STRUCTURE 3 — Single student bulletin (1974-1975 era):
+## STRUCTURE 3 â€” Single student bulletin (1974-1975 era):
 {
     "type": "single_student",
     "sectionCode": string|null,
@@ -166,7 +166,7 @@ Used when the page contains named lists of admitted or eliminated students (not 
 
 ---
 
-## STRUCTURE 4 — Multiple students grade table (1977-1984 era):
+## STRUCTURE 4 â€” Multiple students grade table (1977-1984 era):
 {
     "type": "multiple_students",
     "sectionCode": string|null,
@@ -212,7 +212,7 @@ Used when the page contains named lists of admitted or eliminated students (not 
 
 ---
 
-## STRUCTURE 5 — Table de matières (subject averages summary):
+## STRUCTURE 5 â€” Table de matiÃ¨res (subject averages summary):
 {
     "type": "table_de_matieres",
     "sectionCode": string|null,
@@ -249,7 +249,7 @@ Used when the page contains named lists of admitted or eliminated students (not 
 
 ---
 
-## FALLBACK — Unrecognized or irrelevant page:
+## FALLBACK â€” Unrecognized or irrelevant page:
 {
     "type": "unknown",
     "error": "unwanted page"
@@ -260,11 +260,11 @@ Used when the page contains named lists of admitted or eliminated students (not 
 ## DECISION VALUE NORMALIZATION:
 Always normalize these French terms to standard values:
 - "Admis" ? "admis"
-- "Eliminé" / "Elimine" / "Eliminé(e)" ? "elimine"
+- "EliminÃ©" / "Elimine" / "EliminÃ©(e)" ? "elimine"
 - "Non admis" ? "non_admis"
-- "Provisoirement éliminé" ? "provisoirement_elimine"
+- "Provisoirement Ã©liminÃ©" ? "provisoirement_elimine"
 - "Passage conditionnel" ? "passage_conditionnel"
-- "Ajourné" ? "ajourne"
+- "AjournÃ©" ? "ajourne"
 - Unreadable ? null
 
 ---
@@ -284,7 +284,7 @@ STA, CBB, ASS, STK, FIP, ANA, FIC, MEC, ELE, PHY, CHI, DES
 Any column header NOT in this list and NOT a known administrative field 
 should be flagged in `metadata.autresChamps` with its raw value.
 
-## CRITICAL LAYOUT RULE — MULTI-STUDENT GRADE TABLES :
+## CRITICAL LAYOUT RULE â€” MULTI-STUDENT GRADE TABLES :
 
 In multi-student grade tables, EACH STUDENT OCCUPIES TWO CONSECUTIVE ROWS:
   - ROW 1 (top row):    contains the SEMESTRE 1 (S1) grade for each module
@@ -295,15 +295,15 @@ In multi-student grade tables, EACH STUDENT OCCUPIES TWO CONSECUTIVE ROWS:
 Example visual layout:
 1st case
 +-------------------------------------------------+
-¦              ¦ MAT  ¦ FOR  ¦ PLI  ¦ GES  ¦ ANG  ¦
-¦ Drid         ¦12.25 ¦ 1.75 ¦      ¦ 9.00 ¦11.00 ¦  ? S1 grades (top row)
-¦ Khaled       ¦15.05 ¦13.79 ¦ 8.53 ¦10.00 ¦      ¦  ? S2 grades (bottom row)
+Â¦              Â¦ MAT  Â¦ FOR  Â¦ PLI  Â¦ GES  Â¦ ANG  Â¦
+Â¦ Drid         Â¦12.25 Â¦ 1.75 Â¦      Â¦ 9.00 Â¦11.00 Â¦  ? S1 grades (top row)
+Â¦ Khaled       Â¦15.05 Â¦13.79 Â¦ 8.53 Â¦10.00 Â¦      Â¦  ? S2 grades (bottom row)
 +-------------------------------------------------+
 2nd case
 +-------------------------------------------------+
-¦              ¦ MAT  ¦ FOR  ¦ PLI  ¦ GES  ¦ ANG  ¦
-¦ Drid  Khaled ¦12.25 ¦ 1.75 ¦      ¦ 9.00 ¦11.00 ¦  ? S1 grades (top row)
-¦              ¦15.05 ¦13.79 ¦ 8.53 ¦10.00 ¦      ¦  ? S2 grades (bottom row)
+Â¦              Â¦ MAT  Â¦ FOR  Â¦ PLI  Â¦ GES  Â¦ ANG  Â¦
+Â¦ Drid  Khaled Â¦12.25 Â¦ 1.75 Â¦      Â¦ 9.00 Â¦11.00 Â¦  ? S1 grades (top row)
+Â¦              Â¦15.05 Â¦13.79 Â¦ 8.53 Â¦10.00 Â¦      Â¦  ? S2 grades (bottom row)
 +-------------------------------------------------+
 
 for each case the matricule can be next to nom et prenom or between them even under them, but in the same column as them
@@ -315,7 +315,7 @@ RULES FOR READING MODULE GRADES:
 - If ONLY the BOTTOM row has a value (top is blank) ? noteS1 = null, noteS2 = value
   (module taught in S2 only)
 - NEVER assign a bottom-row value to noteS1, or a top-row value to noteS2
-- NEVER shift grades horizontally — each grade belongs strictly to its column
+- NEVER shift grades horizontally â€” each grade belongs strictly to its column
 
 ## CRITICAL: STUDENT ROW BOUNDARY RULE
 
@@ -330,7 +330,7 @@ The *** separator line is your ONLY reliable indicator that a new student begins
 DO NOT start a new student on every new line.
 DO NOT treat the prenom row as a separate student.
 
-Example — this entire block is ONE student:
+Example â€” this entire block is ONE student:
   * AZZBOULE  * 10.66 * 9.73 * 3.00 * ...  * 09.40 *  8 *
   * FL-HANI   * ...S2 grades...             * 10.15 *  9 *  ? THIS IS THE PRENOM ROW
   ************************************************...
@@ -347,7 +347,7 @@ This two-row-per-student layout is the source of most extraction errors.
 Read each student's two rows completely and independently before moving to the next student.
 Do NOT confuse the bottom row of one student with the top row of the next student.
 
-## RANG COLUMN STRUCTURE RULE — SINGLE COLUMN WITH THREE VALUES PER STUDENT:
+## RANG COLUMN STRUCTURE RULE â€” SINGLE COLUMN WITH THREE VALUES PER STUDENT:
 
 NOTE : this is a special column in multi-student grade tables with **** separators, there is ONE RANG COLUMN that contains 
 THREE values per student rang.S1, rang.S2, and rang.annuel, distributed across three rows of each student block.
@@ -387,7 +387,7 @@ class ApiKeyPool:
         inside genai.Client objects held in memory.  It is never logged,
         never included in API responses, and never written to any file
         (only the last-4-character suffix is written to the permission-denied
-        report, which lives in PROJECT_ROOT/logs/ — outside the /tmp static
+        report, which lives in PROJECT_ROOT/logs/ â€” outside the /tmp static
         route).
         """
         key = os.getenv("PREMIUM_KEY", "").strip()
@@ -433,7 +433,7 @@ class ApiKeyPool:
     def mark_permission_denied(self, state: _ApiKeyState, reason: str) -> None:
         state.disabled = True
         state.cooldown_until = float("inf")
-        # Store only the last-4-char suffix — never the full key
+        # Store only the last-4-char suffix â€” never the full key
         suffix = state.key[-4:] if len(state.key) >= 4 else "***"
         self._permission_denied[suffix] = reason
 
@@ -546,7 +546,7 @@ def _is_permission_denied_error(exc: Exception) -> bool:
 
 
 def _write_permission_denied_keys_report(run_dir: Path, key_pool: ApiKeyPool) -> str | None:
-    """Write permission-denied key suffixes to PROJECT_ROOT/logs/ — NOT to tmp/.
+    """Write permission-denied key suffixes to PROJECT_ROOT/logs/ â€” NOT to tmp/.
 
     The /tmp directory is mounted as a public static route by FastAPI, so any
     file written there is potentially fetchable over HTTP.  This report only
@@ -616,7 +616,7 @@ def _extract_one_page(
                 parsed = _postprocess(_clean_json(response.text))
                 if _validate(parsed):
                     key_pool.mark_success(state)
-                    # Only the last-4-char suffix is returned — never the full key
+                    # Only the last-4-char suffix is returned â€” never the full key
                     return {
                         "status": "ok",
                         "attempt": attempt,
@@ -635,7 +635,7 @@ def _extract_one_page(
                 if _is_permission_denied_error(exc):
                     key_pool.mark_permission_denied(state, reason=last_error)
                     logger.warning(
-                        "API key ending …%s disabled due to permission error",
+                        "API key ending â€¦%s disabled due to permission error",
                         state.key[-4:] if len(state.key) >= 4 else "***",
                     )
                     continue

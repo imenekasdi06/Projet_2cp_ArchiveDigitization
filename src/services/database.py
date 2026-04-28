@@ -38,7 +38,12 @@ def get_database_url() -> str:
 
 def create_database_engine(database_url: str | None = None):
     target_url = (database_url or get_database_url()).strip()
-    return create_engine(target_url, future=True, pool_pre_ping=True)
+    connect_args: dict[str, Any] = {}
+    # Supabase pooler (PgBouncer transaction mode) is incompatible with
+    # psycopg prepared statements across pooled transactions.
+    if "pooler.supabase.com" in target_url:
+        connect_args["prepare_threshold"] = None
+    return create_engine(target_url, future=True, pool_pre_ping=True, connect_args=connect_args)
 
 
 def create_session_factory(db_engine):
