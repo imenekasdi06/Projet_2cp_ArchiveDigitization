@@ -1,23 +1,24 @@
-# ── Secrets & credentials ─────────────────────────────────────────────────────
-# The env.env file contains PREMIUM_KEY — never commit it.
+﻿# Secrets and credentials
 env.env
+.env_temp
 .env
 *.env
- 
-# ── Runtime logs (contains permission-denied key suffixes) ────────────────────
+
+# Runtime logs
 logs/
- 
-# ── Extracted data (may contain student PII) ─────────────────────────────────
+
+# Runtime data and generated outputs (may contain PII)
 tmp/extractions/
 tmp/uploads/
 tmp/completed_extractions/
+tmp/exports/
 tmp/*.jsonl
 
-# ── Local DB artifacts (PostgreSQL is source of truth) ──────────────────────
+# Local DB artifacts (PostgreSQL is source of truth)
 src/Database/database.db
 src/Database/*.db
- 
-# ── Python ────────────────────────────────────────────────────────────────────
+
+# Python
 __pycache__/
 *.py[cod]
 *.pyo
@@ -26,7 +27,13 @@ venv/
 dist/
 build/
 *.egg-info/
- 
-# ── IDE ───────────────────────────────────────────────────────────────────────
+
+# IDE
 .vscode/
 .idea/
+
+# Office temporary lock files
+~$*.xlsx
+
+# Generated spreadsheet artifacts
+*.xlsx
