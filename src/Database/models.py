@@ -12,6 +12,7 @@ from sqlalchemy import (
 	Text,
 	text,
 )
+from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import declarative_base, relationship
 from sqlalchemy.sql import func
 
@@ -23,7 +24,7 @@ class AnneeUniversitaire(Base):
 	__tablename__ = "annee_universitaire"
 	__table_args__ = (CheckConstraint("date_fin > date_debut", name="ck_annee_dates"),)
 
-	id = Column(Integer, primary_key=True, autoincrement=True)
+	id = Column(UUID(as_uuid=True), primary_key=True, server_default=text("uuid_generate_v4()"))
 	annee = Column(String, nullable=False)
 	date_debut = Column(Date, nullable=False)
 	date_fin = Column(Date, nullable=False)
@@ -45,7 +46,7 @@ Index(
 class Programme(Base):
 	__tablename__ = "programme"
 
-	id = Column(Integer, primary_key=True, autoincrement=True)
+	id = Column(UUID(as_uuid=True), primary_key=True, server_default=text("uuid_generate_v4()"))
 	code = Column(String, nullable=False, unique=True)
 	titre = Column(String, nullable=False)
 	doctorat = Column(Integer, default=0)
@@ -62,7 +63,7 @@ class Etudiant(Base):
 		CheckConstraint("sexe IN ('M', 'F', 'Autre')", name="ck_etudiant_sexe"),
 	)
 
-	id = Column(Integer, primary_key=True, autoincrement=True)
+	id = Column(UUID(as_uuid=True), primary_key=True, server_default=text("uuid_generate_v4()"))
 	nom = Column(String, nullable=False)
 	prenom = Column(String, nullable=False)
 	matricule = Column(String, nullable=False, unique=True)
@@ -105,10 +106,10 @@ class Formation(Base):
 		CheckConstraint("annee_univ_id IS NOT NULL", name="ck_formation_annee_nn"),
 	)
 
-	id = Column(Integer, primary_key=True, autoincrement=True)
-	programme_id = Column(Integer, ForeignKey("programme.id", ondelete="RESTRICT"), nullable=False)
+	id = Column(UUID(as_uuid=True), primary_key=True, server_default=text("uuid_generate_v4()"))
+	programme_id = Column(UUID(as_uuid=True), ForeignKey("programme.id", ondelete="RESTRICT"), nullable=False)
 	annee_univ_id = Column(
-		Integer,
+		UUID(as_uuid=True),
 		ForeignKey("annee_universitaire.id", ondelete="RESTRICT"),
 		nullable=False,
 	)
@@ -127,9 +128,9 @@ Index("ux_formation_programme_annee", Formation.programme_id, Formation.annee_un
 class Groupe(Base):
 	__tablename__ = "groupe"
 
-	id = Column(Integer, primary_key=True, autoincrement=True)
+	id = Column(UUID(as_uuid=True), primary_key=True, server_default=text("uuid_generate_v4()"))
 	code = Column(String, nullable=False)
-	formation_id = Column(Integer, ForeignKey("formation.id", ondelete="CASCADE"), nullable=False)
+	formation_id = Column(UUID(as_uuid=True), ForeignKey("formation.id", ondelete="CASCADE"), nullable=False)
 	created_at = Column(DateTime, server_default=func.current_timestamp())
 	updated_at = Column(DateTime, server_default=func.current_timestamp())
 
@@ -146,7 +147,7 @@ class Matiere(Base):
 	__tablename__ = "matiere"
 	__table_args__ = (CheckConstraint("coefficient > 0", name="ck_matiere_coefficient"),)
 
-	id = Column(Integer, primary_key=True, autoincrement=True)
+	id = Column(UUID(as_uuid=True), primary_key=True, server_default=text("uuid_generate_v4()"))
 	code = Column(String, nullable=False)
 	title = Column(String, nullable=False)
 	coefficient = Column(Float, nullable=False)
@@ -163,10 +164,10 @@ Index("ux_matiere_code_title_coefficient", Matiere.code, Matiere.title, Matiere.
 class PeriodeProgramme(Base):
 	__tablename__ = "periode_programme"
 
-	id = Column(Integer, primary_key=True, autoincrement=True)
+	id = Column(UUID(as_uuid=True), primary_key=True, server_default=text("uuid_generate_v4()"))
 	libelle = Column(String, nullable=False)
 	ordre = Column(Integer, nullable=False)
-	programme_id = Column(Integer, ForeignKey("programme.id", ondelete="CASCADE"), nullable=False)
+	programme_id = Column(UUID(as_uuid=True), ForeignKey("programme.id", ondelete="CASCADE"), nullable=False)
 	created_at = Column(DateTime, server_default=func.current_timestamp())
 	updated_at = Column(DateTime, server_default=func.current_timestamp())
 
@@ -182,9 +183,9 @@ Index("ux_periode_programme_libelle_programme", PeriodeProgramme.libelle, Period
 class Module(Base):
 	__tablename__ = "module"
 
-	id = Column(Integer, primary_key=True, autoincrement=True)
-	matiere_id = Column(Integer, ForeignKey("matiere.id", ondelete="RESTRICT"), nullable=False)
-	periode_id = Column(Integer, ForeignKey("periode_programme.id", ondelete="CASCADE"), nullable=False)
+	id = Column(UUID(as_uuid=True), primary_key=True, server_default=text("uuid_generate_v4()"))
+	matiere_id = Column(UUID(as_uuid=True), ForeignKey("matiere.id", ondelete="RESTRICT"), nullable=False)
+	periode_id = Column(UUID(as_uuid=True), ForeignKey("periode_programme.id", ondelete="CASCADE"), nullable=False)
 	coefficient = Column(Float)
 	created_at = Column(DateTime, server_default=func.current_timestamp())
 	updated_at = Column(DateTime, server_default=func.current_timestamp())
@@ -202,10 +203,10 @@ Index("ux_module_matiere_periode", Module.matiere_id, Module.periode_id, unique=
 class Inscription(Base):
 	__tablename__ = "inscription"
 
-	id = Column(Integer, primary_key=True, autoincrement=True)
-	etudiant_id = Column(Integer, ForeignKey("etudiant.id", ondelete="CASCADE"), nullable=False)
-	formation_id = Column(Integer, ForeignKey("formation.id", ondelete="RESTRICT"), nullable=False)
-	groupe_id = Column(Integer, ForeignKey("groupe.id", ondelete="RESTRICT"), nullable=False)
+	id = Column(UUID(as_uuid=True), primary_key=True, server_default=text("uuid_generate_v4()"))
+	etudiant_id = Column(UUID(as_uuid=True), ForeignKey("etudiant.id", ondelete="CASCADE"), nullable=False)
+	formation_id = Column(UUID(as_uuid=True), ForeignKey("formation.id", ondelete="RESTRICT"), nullable=False)
+	groupe_id = Column(UUID(as_uuid=True), ForeignKey("groupe.id", ondelete="RESTRICT"), nullable=False)
 	moy = Column(Float)
 	rachat = Column(Integer, default=0)
 	rattrapage = Column(Integer, default=0)
@@ -234,10 +235,10 @@ Index("ux_inscription_etudiant_formation", Inscription.etudiant_id, Inscription.
 class InscriptionPeriode(Base):
 	__tablename__ = "inscription_periode"
 
-	id = Column(Integer, primary_key=True, autoincrement=True)
-	inscription_id = Column(Integer, ForeignKey("inscription.id", ondelete="CASCADE"), nullable=False)
-	periodepgm_id = Column(Integer, ForeignKey("periode_programme.id", ondelete="RESTRICT"), nullable=False)
-	groupe_id = Column(Integer, ForeignKey("groupe.id", ondelete="RESTRICT"), nullable=False)
+	id = Column(UUID(as_uuid=True), primary_key=True, server_default=text("uuid_generate_v4()"))
+	inscription_id = Column(UUID(as_uuid=True), ForeignKey("inscription.id", ondelete="CASCADE"), nullable=False)
+	periodepgm_id = Column(UUID(as_uuid=True), ForeignKey("periode_programme.id", ondelete="RESTRICT"), nullable=False)
+	groupe_id = Column(UUID(as_uuid=True), ForeignKey("groupe.id", ondelete="RESTRICT"), nullable=False)
 	moy = Column(Float)
 	created_at = Column(DateTime, server_default=func.current_timestamp())
 	updated_at = Column(DateTime, server_default=func.current_timestamp())
@@ -267,13 +268,13 @@ class Resultat(Base):
 		CheckConstraint("note_exam >= 0 AND note_exam <= 20", name="ck_resultat_note_exam"),
 	)
 
-	id = Column(Integer, primary_key=True, autoincrement=True)
+	id = Column(UUID(as_uuid=True), primary_key=True, server_default=text("uuid_generate_v4()"))
 	inscriptionPer_id = Column(
-		Integer,
+		UUID(as_uuid=True),
 		ForeignKey("inscription_periode.id", ondelete="CASCADE"),
 		nullable=False,
 	)
-	module_id = Column(Integer, ForeignKey("module.id", ondelete="RESTRICT"), nullable=False)
+	module_id = Column(UUID(as_uuid=True), ForeignKey("module.id", ondelete="RESTRICT"), nullable=False)
 	moy = Column(Float)
 	note_cc = Column(Float)
 	note_exam = Column(Float)
@@ -292,8 +293,8 @@ Index("ux_resultat_inscriptionper_module", Resultat.inscriptionPer_id, Resultat.
 class RechercheNameLog(Base):
 	__tablename__ = "recherche_name_log"
 
-	id = Column(Integer, primary_key=True, autoincrement=True)
-	etudiant_id = Column(Integer, ForeignKey("etudiant.id", ondelete="SET NULL"), nullable=True)
+	id = Column(UUID(as_uuid=True), primary_key=True, server_default=text("uuid_generate_v4()"))
+	etudiant_id = Column(UUID(as_uuid=True), ForeignKey("etudiant.id", ondelete="SET NULL"), nullable=True)
 	terme_recherche = Column(String, nullable=False)
 	terme_normalise = Column(String)
 	type_recherche = Column(String)
@@ -312,8 +313,8 @@ Index("idx_recherche_log_terme", RechercheNameLog.terme_normalise)
 class VariationNom(Base):
 	__tablename__ = "variation_nom"
 
-	id = Column(Integer, primary_key=True, autoincrement=True)
-	etudiant_id = Column(Integer, ForeignKey("etudiant.id", ondelete="CASCADE"), nullable=False)
+	id = Column(UUID(as_uuid=True), primary_key=True, server_default=text("uuid_generate_v4()"))
+	etudiant_id = Column(UUID(as_uuid=True), ForeignKey("etudiant.id", ondelete="CASCADE"), nullable=False)
 	nom_canonique = Column(String, nullable=False)
 	variation = Column(String, nullable=False)
 	frequence = Column(Integer, default=1)
@@ -326,10 +327,10 @@ class VariationNom(Base):
 class PendingMatriculeCase(Base):
 	__tablename__ = "pending_matricule"
 
-	id = Column(Integer, primary_key=True, autoincrement=True)
+	id = Column(UUID(as_uuid=True), primary_key=True, server_default=text("uuid_generate_v4()"))
 	case_id = Column(String, nullable=False, unique=True)
 	status = Column(String, nullable=False, server_default=text("'pending'"))
-	student_id = Column(Integer, ForeignKey("etudiant.id", ondelete="SET NULL"), nullable=True)
+	student_id = Column(UUID(as_uuid=True), ForeignKey("etudiant.id", ondelete="SET NULL"), nullable=True)
 	nom = Column(String, nullable=False)
 	prenom = Column(String, nullable=False)
 	annee_univ = Column(String)
@@ -347,14 +348,14 @@ class PendingMatriculeCase(Base):
 class MatriculeConflictCase(Base):
 	__tablename__ = "matricule_conflict"
 
-	id = Column(Integer, primary_key=True, autoincrement=True)
+	id = Column(UUID(as_uuid=True), primary_key=True, server_default=text("uuid_generate_v4()"))
 	conflict_id = Column(String, nullable=False, unique=True)
 	created_at = Column(DateTime, server_default=func.current_timestamp())
 	status = Column(String, nullable=False, server_default=text("'open'"))
 	reason = Column(String, nullable=False)
 	provided_matricule = Column(String, nullable=False)
-	candidate_student_id = Column(Integer, ForeignKey("etudiant.id", ondelete="SET NULL"), nullable=True)
-	owner_student_id = Column(Integer, ForeignKey("etudiant.id", ondelete="SET NULL"), nullable=True)
+	candidate_student_id = Column(UUID(as_uuid=True), ForeignKey("etudiant.id", ondelete="SET NULL"), nullable=True)
+	owner_student_id = Column(UUID(as_uuid=True), ForeignKey("etudiant.id", ondelete="SET NULL"), nullable=True)
 	candidate_student_snapshot = Column(JSON, nullable=False, server_default=text("'{}'::json"))
 	owner_student_snapshot = Column(JSON, nullable=False, server_default=text("'{}'::json"))
 	context = Column(JSON, nullable=False, server_default=text("'{}'::json"))
@@ -413,4 +414,7 @@ Index("idx_etudiant_prenom_trigram", Etudiant.prenom_trigram)
 
 
 def init_db(engine):
-	Base.metadata.create_all(bind=engine)
+	with engine.begin() as connection:
+		if connection.dialect.name == "postgresql":
+			connection.execute(text('CREATE EXTENSION IF NOT EXISTS "uuid-ossp"'))
+		Base.metadata.create_all(bind=connection)

@@ -4,6 +4,7 @@ import re
 from dataclasses import dataclass
 from datetime import date
 from typing import Any
+from uuid import UUID
 
 from sqlalchemy.orm import Session
 
@@ -32,6 +33,20 @@ def _clean_text(value: Any) -> str:
     if value is None:
         return ""
     return str(value).strip()
+
+
+def _parse_uuid(value: Any) -> UUID | None:
+    if isinstance(value, UUID):
+        return value
+    if value is None:
+        return None
+    raw = str(value).strip()
+    if not raw:
+        return None
+    try:
+        return UUID(raw)
+    except (TypeError, ValueError):
+        return None
 
 
 def _to_float(value: Any) -> float | None:
@@ -500,7 +515,9 @@ def _upsert_etudiant_from_payload(
 
     existing: Etudiant | None = None
     if matched_id is not None:
-        existing = db.query(Etudiant).filter(Etudiant.id == int(matched_id)).first()
+        matched_uuid = _parse_uuid(matched_id)
+        if matched_uuid is not None:
+            existing = db.query(Etudiant).filter(Etudiant.id == matched_uuid).first()
 
     if existing is None:
         existing = find_student_by_identity(
@@ -518,7 +535,7 @@ def _upsert_etudiant_from_payload(
         existing.prenom = prenom
         if matricule and existing.matricule != matricule:
             owner = db.query(Etudiant).filter(Etudiant.matricule == matricule).first()
-            if owner is None or int(owner.id) == int(existing.id):
+            if owner is None or owner.id == existing.id:
                 existing.matricule = matricule
         if student_payload.get("sexe") is not None:
             existing.sexe = student_payload.get("sexe")

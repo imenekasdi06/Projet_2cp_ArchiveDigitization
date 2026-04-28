@@ -5,9 +5,9 @@ from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Iterator
-from uuid import uuid4
+from uuid import UUID, uuid4
 
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, text
 from sqlalchemy.orm import Session, sessionmaker
 
 from src.Database.models import Base, MatriculeConflictCase, PendingMatriculeCase
@@ -76,11 +76,16 @@ def _load_jsonl_rows(file_path: Path) -> list[dict[str, Any]]:
     return rows
 
 
-def _safe_int(value: Any) -> int | None:
+def _safe_uuid(value: Any) -> UUID | None:
+    if isinstance(value, UUID):
+        return value
     if value is None:
         return None
+    raw = str(value).strip()
+    if not raw:
+        return None
     try:
-        return int(value)
+        return UUID(raw)
     except (TypeError, ValueError):
         return None
 
@@ -111,7 +116,7 @@ def _bootstrap_pending_cases_from_legacy_file(session: Session) -> int:
             PendingMatriculeCase(
                 case_id=str(row.get("case_id") or uuid4().hex),
                 status=str(row.get("status") or "pending"),
-                student_id=_safe_int(row.get("student_id")),
+                student_id=_safe_uuid(row.get("student_id")),
                 nom=str(row.get("nom") or "").strip(),
                 prenom=str(row.get("prenom") or "").strip(),
                 annee_univ=(str(row.get("annee_univ")).strip() if row.get("annee_univ") is not None else None),
@@ -147,8 +152,8 @@ def _bootstrap_conflicts_from_legacy_file(session: Session) -> int:
                 status=str(row.get("status") or "open"),
                 reason=str(row.get("reason") or "unknown"),
                 provided_matricule=str(row.get("provided_matricule") or "").strip(),
-                candidate_student_id=_safe_int(row.get("candidate_student_id")),
-                owner_student_id=_safe_int(row.get("owner_student_id")),
+                candidate_student_id=_safe_uuid(row.get("candidate_student_id")),
+                owner_student_id=_safe_uuid(row.get("owner_student_id")),
                 candidate_student_snapshot=_safe_dict(row.get("candidate_student")),
                 owner_student_snapshot=_safe_dict(row.get("owner_student")),
                 context=_safe_dict(row.get("context")),
@@ -163,7 +168,9 @@ def _bootstrap_conflicts_from_legacy_file(session: Session) -> int:
 
 
 def init_database() -> None:
-    Base.metadata.create_all(bind=engine)
+    with engine.begin() as connection:
+        connection.execute(text('CREATE EXTENSION IF NOT EXISTS "uuid-ossp"'))
+        Base.metadata.create_all(bind=connection)
 
     with get_session() as session:
         pending_inserted = _bootstrap_pending_cases_from_legacy_file(session)

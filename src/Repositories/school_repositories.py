@@ -1,3 +1,5 @@
+from uuid import UUID
+
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
@@ -53,8 +55,8 @@ class InscriptionRepository(BaseRepository[Inscription]):
     def get_by_etudiant_and_formation(
         self,
         db: Session,
-        etudiant_id: int,
-        formation_id: int,
+        etudiant_id: UUID,
+        formation_id: UUID,
     ) -> Inscription | None:
         return (
             db.query(Inscription)

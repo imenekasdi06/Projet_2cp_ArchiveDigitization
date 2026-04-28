@@ -4,7 +4,7 @@ import re
 from datetime import datetime
 from pathlib import Path
 from typing import Any
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from sqlalchemy import func
 from sqlalchemy.orm import Session
@@ -34,12 +34,26 @@ def _to_iso_z(value: datetime | None) -> str | None:
     return value.isoformat().replace("+00:00", "Z")
 
 
+def _as_uuid(value: Any) -> UUID | None:
+    if isinstance(value, UUID):
+        return value
+    if value is None:
+        return None
+    raw = str(value).strip()
+    if not raw:
+        return None
+    try:
+        return UUID(raw)
+    except (TypeError, ValueError):
+        return None
+
+
 def _serialize_pending_case(case: PendingMatriculeCase) -> dict[str, Any]:
     return {
         "case_id": case.case_id,
         "created_at": _to_iso_z(case.created_at),
         "status": case.status,
-        "student_id": int(case.student_id) if case.student_id is not None else None,
+        "student_id": str(case.student_id) if case.student_id is not None else None,
         "nom": case.nom,
         "prenom": case.prenom,
         "annee_univ": case.annee_univ,
@@ -59,8 +73,8 @@ def _serialize_conflict_case(conflict: MatriculeConflictCase) -> dict[str, Any]:
         "status": conflict.status,
         "reason": conflict.reason,
         "provided_matricule": conflict.provided_matricule,
-        "candidate_student_id": int(conflict.candidate_student_id) if conflict.candidate_student_id is not None else None,
-        "owner_student_id": int(conflict.owner_student_id) if conflict.owner_student_id is not None else None,
+        "candidate_student_id": str(conflict.candidate_student_id) if conflict.candidate_student_id is not None else None,
+        "owner_student_id": str(conflict.owner_student_id) if conflict.owner_student_id is not None else None,
         "candidate_student": conflict.candidate_student_snapshot or {},
         "owner_student": conflict.owner_student_snapshot or {},
         "context": conflict.context or {},
@@ -246,7 +260,7 @@ def append_pending_matricule_case(
     prenom: str,
     generated_matricule: str,
     annee_univ: str | None,
-    student_id: int | None = None,
+    student_id: UUID | str | None = None,
     source: dict[str, Any] | None = None,
     pending_file: str | Path = PENDING_MATRICULES_FILE,
 ) -> dict[str, Any]:
@@ -273,8 +287,10 @@ def append_pending_matricule_case(
         changed = False
 
         if student_id is not None and existing.student_id is None:
-            existing.student_id = int(student_id)
-            changed = True
+            parsed_student_id = _as_uuid(student_id)
+            if parsed_student_id is not None:
+                existing.student_id = parsed_student_id
+                changed = True
 
         if source and isinstance(source, dict):
             current_source = existing.source if isinstance(existing.source, dict) else {}
@@ -303,7 +319,7 @@ def append_pending_matricule_case(
     record = PendingMatriculeCase(
         case_id=uuid4().hex,
         status="pending",
-        student_id=student_id,
+        student_id=_as_uuid(student_id),
         nom=nom,
         prenom=prenom,
         annee_univ=annee_univ,
@@ -319,7 +335,7 @@ def _student_snapshot(student: Etudiant | None) -> dict[str, Any] | None:
     if not student:
         return None
     return {
-        "student_id": int(student.id),
+        "student_id": str(student.id),
         "nom": student.nom,
         "prenom": student.prenom,
         "matricule": student.matricule,
@@ -360,8 +376,8 @@ def append_matricule_conflict_case(
         .filter(
             MatriculeConflictCase.status == "open",
             MatriculeConflictCase.provided_matricule == str(provided_matricule or "").strip(),
-            MatriculeConflictCase.candidate_student_id == int(candidate_student.id),
-            MatriculeConflictCase.owner_student_id == int(owner_student.id),
+            MatriculeConflictCase.candidate_student_id == candidate_student.id,
+            MatriculeConflictCase.owner_student_id == owner_student.id,
         )
         .first()
     )
@@ -373,8 +389,8 @@ def append_matricule_conflict_case(
         status="open",
         reason=reason,
         provided_matricule=str(provided_matricule or "").strip(),
-        candidate_student_id=int(candidate_student.id),
-        owner_student_id=int(owner_student.id),
+        candidate_student_id=candidate_student.id,
+        owner_student_id=owner_student.id,
         candidate_student_snapshot=_student_snapshot(candidate_student) or {},
         owner_student_snapshot=_student_snapshot(owner_student) or {},
         context=context or {},
@@ -474,7 +490,7 @@ def resolve_student_matricule(
                 "source": "provided_conflict",
                 "needs_review": True,
                 "pending_case": None,
-                "matched_student_id": int(matched_student.id),
+                "matched_student_id": str(matched_student.id),
                 "conflict": conflict,
             }
 
@@ -483,7 +499,7 @@ def resolve_student_matricule(
             "source": "provided",
             "needs_review": False,
             "pending_case": None,
-            "matched_student_id": int(matched_student.id) if matched_student else (int(owner.id) if owner else None),
+            "matched_student_id": str(matched_student.id) if matched_student else (str(owner.id) if owner else None),
             "conflict": None,
         }
 
@@ -499,7 +515,7 @@ def resolve_student_matricule(
             "source": "history",
             "needs_review": False,
             "pending_case": None,
-            "matched_student_id": int(matched_student.id) if matched_student else None,
+            "matched_student_id": str(matched_student.id) if matched_student else None,
             "conflict": None,
         }
 
@@ -525,7 +541,7 @@ def resolve_student_matricule(
         "source": "generated_temporary",
         "needs_review": True,
         "pending_case": pending,
-        "matched_student_id": int(matched_student.id) if matched_student else None,
+        "matched_student_id": str(matched_student.id) if matched_student else None,
         "conflict": None,
     }
 
@@ -547,7 +563,7 @@ def convert_temporary_matricule_to_permanent(
 
     if not temporary_cleaned.upper().startswith("TMP-"):
         return {
-            "student_id": student.id,
+            "student_id": str(student.id),
             "old_matricule": temporary_cleaned,
             "new_matricule": temporary_cleaned,
             "changed": False,
@@ -566,7 +582,7 @@ def convert_temporary_matricule_to_permanent(
 
     if new_matricule == temporary_cleaned:
         return {
-            "student_id": student.id,
+            "student_id": str(student.id),
             "old_matricule": temporary_cleaned,
             "new_matricule": new_matricule,
             "changed": False,
@@ -577,19 +593,27 @@ def convert_temporary_matricule_to_permanent(
     db.flush()
 
     return {
-        "student_id": student.id,
+        "student_id": str(student.id),
         "old_matricule": temporary_cleaned,
         "new_matricule": new_matricule,
         "changed": True,
     }
 
 
-def _collect_student_level_year_data(db: Session, *, student_id: int) -> list[dict[str, Any]]:
+def _collect_student_level_year_data(
+    db: Session,
+    *,
+    student_id: UUID | str,
+) -> list[dict[str, Any]]:
+    student_uuid = _as_uuid(student_id)
+    if student_uuid is None:
+        raise ValueError("Student id is required")
+
     inscriptions = (
         db.query(Inscription)
         .join(Formation, Formation.id == Inscription.formation_id)
         .join(AnneeUniversitaire, AnneeUniversitaire.id == Formation.annee_univ_id)
-        .filter(Inscription.etudiant_id == student_id)
+        .filter(Inscription.etudiant_id == student_uuid)
         .all()
     )
 
@@ -611,7 +635,7 @@ def _collect_student_level_year_data(db: Session, *, student_id: int) -> list[di
 
         rows.append(
             {
-                "inscription_id": int(inscription.id),
+                "inscription_id": str(inscription.id),
                 "level": int(level) if level is not None else None,
                 "start_year": int(start_year) if start_year is not None else None,
                 "end_year": int(end_year) if end_year is not None else None,
@@ -621,15 +645,19 @@ def _collect_student_level_year_data(db: Session, *, student_id: int) -> list[di
     return rows
 
 
-def maybe_generate_permanent_matricule(db: Session, *, student_id: int) -> dict[str, Any]:
-    student = db.query(Etudiant).filter(Etudiant.id == student_id).first()
+def maybe_generate_permanent_matricule(db: Session, *, student_id: UUID | str) -> dict[str, Any]:
+    student_uuid = _as_uuid(student_id)
+    if student_uuid is None:
+        raise ValueError("Student id is required")
+
+    student = db.query(Etudiant).filter(Etudiant.id == student_uuid).first()
     if not student:
         raise ValueError("Student not found")
 
     if not _is_temporary_matricule(student.matricule):
         return {
             "changed": False,
-            "student_id": int(student.id),
+            "student_id": str(student.id),
             "reason": "student_not_temporary",
             "matricule": student.matricule,
         }
@@ -640,7 +668,7 @@ def maybe_generate_permanent_matricule(db: Session, *, student_id: int) -> dict[
     if not required_levels.issubset(levels):
         return {
             "changed": False,
-            "student_id": int(student.id),
+            "student_id": str(student.id),
             "reason": "missing_levels",
             "levels_found": sorted(int(item) for item in levels if item is not None),
             "matricule": student.matricule,
@@ -654,7 +682,7 @@ def maybe_generate_permanent_matricule(db: Session, *, student_id: int) -> dict[
     if not level_one_starts:
         return {
             "changed": False,
-            "student_id": int(student.id),
+            "student_id": str(student.id),
             "reason": "missing_level_one_year",
             "matricule": student.matricule,
         }
@@ -669,7 +697,7 @@ def maybe_generate_permanent_matricule(db: Session, *, student_id: int) -> dict[
 
     return {
         "changed": True,
-        "student_id": int(student.id),
+        "student_id": str(student.id),
         "old_matricule": old_matricule,
         "new_matricule": new_matricule,
         "yy": yy,
@@ -681,11 +709,15 @@ def maybe_generate_permanent_matricule(db: Session, *, student_id: int) -> dict[
 def apply_provided_matricule(
     db: Session,
     *,
-    student_id: int,
+    student_id: UUID | str,
     provided_matricule: str,
     context: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    student = db.query(Etudiant).filter(Etudiant.id == student_id).first()
+    student_uuid = _as_uuid(student_id)
+    if student_uuid is None:
+        raise ValueError("Student id is required")
+
+    student = db.query(Etudiant).filter(Etudiant.id == student_uuid).first()
     if not student:
         raise ValueError("Student not found")
 
@@ -693,7 +725,7 @@ def apply_provided_matricule(
     if not value:
         return {
             "changed": False,
-            "student_id": int(student.id),
+            "student_id": str(student.id),
             "reason": "empty_provided_matricule",
             "matricule": student.matricule,
             "conflict": None,
@@ -711,7 +743,7 @@ def apply_provided_matricule(
         )
         return {
             "changed": False,
-            "student_id": int(student.id),
+            "student_id": str(student.id),
             "reason": "conflict",
             "matricule": student.matricule,
             "conflict": conflict,
@@ -720,7 +752,7 @@ def apply_provided_matricule(
     if student.matricule == value:
         return {
             "changed": False,
-            "student_id": int(student.id),
+            "student_id": str(student.id),
             "reason": "already_set",
             "matricule": student.matricule,
             "conflict": None,
@@ -731,7 +763,7 @@ def apply_provided_matricule(
     db.flush()
     return {
         "changed": True,
-        "student_id": int(student.id),
+        "student_id": str(student.id),
         "old_matricule": old_matricule,
         "new_matricule": value,
         "reason": "provided_matricule_applied",
@@ -742,7 +774,7 @@ def apply_provided_matricule(
 def apply_matricule_lifecycle_rules(
     db: Session,
     *,
-    student_id: int,
+    student_id: UUID | str,
     provided_matricule: str | None,
     context: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
@@ -767,10 +799,14 @@ def apply_matricule_lifecycle_rules(
 def choose_student_matricule(
     db: Session,
     *,
-    student_id: int,
+    student_id: UUID | str,
     selected_matricule: str,
 ) -> dict[str, Any]:
-    student = db.query(Etudiant).filter(Etudiant.id == student_id).first()
+    student_uuid = _as_uuid(student_id)
+    if student_uuid is None:
+        raise ValueError("Student id is required")
+
+    student = db.query(Etudiant).filter(Etudiant.id == student_uuid).first()
     if not student:
         raise ValueError("Student not found")
 
@@ -786,7 +822,7 @@ def choose_student_matricule(
     student.matricule = matricule
     db.flush()
     return {
-        "student_id": int(student.id),
+        "student_id": str(student.id),
         "old_matricule": old_matricule,
         "new_matricule": matricule,
         "changed": old_matricule != matricule,
@@ -796,14 +832,18 @@ def choose_student_matricule(
 def merge_students(
     db: Session,
     *,
-    source_student_id: int,
-    target_student_id: int,
+    source_student_id: UUID | str,
+    target_student_id: UUID | str,
 ) -> dict[str, Any]:
-    if source_student_id == target_student_id:
+    source_uuid = _as_uuid(source_student_id)
+    target_uuid = _as_uuid(target_student_id)
+    if source_uuid is None or target_uuid is None:
+        raise ValueError("source_student_id and target_student_id are required")
+    if source_uuid == target_uuid:
         raise ValueError("source_student_id and target_student_id must be different")
 
-    source = db.query(Etudiant).filter(Etudiant.id == source_student_id).first()
-    target = db.query(Etudiant).filter(Etudiant.id == target_student_id).first()
+    source = db.query(Etudiant).filter(Etudiant.id == source_uuid).first()
+    target = db.query(Etudiant).filter(Etudiant.id == target_uuid).first()
     if not source or not target:
         raise ValueError("Source or target student not found")
 
@@ -817,7 +857,21 @@ def merge_students(
     source_inscriptions = db.query(Inscription).filter(Inscription.etudiant_id == source.id).all()
     for source_inscription in source_inscriptions:
         target_inscription = (
-            db.query(Inscription)
+def _collect_student_level_year_data(
+    db: Session,
+    *,
+    student_id: UUID | str,
+) -> list[dict[str, Any]]:
+    student_uuid = _as_uuid(student_id)
+    if student_uuid is None:
+        raise ValueError("Student id is required")
+    inscriptions = (
+        db.query(Inscription)
+        .join(Formation, Formation.id == Inscription.formation_id)
+        .join(AnneeUniversitaire, AnneeUniversitaire.id == Formation.annee_univ_id)
+        .filter(Inscription.etudiant_id == student_uuid)
+        .all()
+    )
             .filter(
                 Inscription.etudiant_id == target.id,
                 Inscription.formation_id == source_inscription.formation_id,
@@ -941,8 +995,8 @@ def merge_students(
     db.flush()
 
     return {
-        "source_student_id": int(source_student_id),
-        "target_student_id": int(target_student_id),
+        "source_student_id": str(source_uuid),
+        "target_student_id": str(target_uuid),
         "moved_inscriptions": moved_inscriptions,
         "merged_inscriptions": merged_inscriptions,
         "moved_periods": moved_periods,
@@ -1069,8 +1123,8 @@ def apply_pending_matricule_reconciliation(
                 {
                     "case_id": case_id,
                     "reason": "real_matricule_already_assigned",
-                    "temporary_student_id": temp_student.id,
-                    "existing_student_id": existing_real.id,
+                    "temporary_student_id": str(temp_student.id),
+                    "existing_student_id": str(existing_real.id),
                     "temporary_matricule": temporary_matricule,
                     "found_matricule": found_matricule,
                 }
@@ -1079,7 +1133,7 @@ def apply_pending_matricule_reconciliation(
 
         update_item = {
             "case_id": case_id,
-            "student_id": temp_student.id,
+            "student_id": str(temp_student.id),
             "temporary_matricule": temporary_matricule,
             "new_matricule": found_matricule,
         }

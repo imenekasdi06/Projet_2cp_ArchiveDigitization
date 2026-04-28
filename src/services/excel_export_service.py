@@ -149,7 +149,7 @@ def export_matieres_excel(
     expected_programme_code = str(programme_code).strip().lower() if programme_code else None
     use_result_scoping = bool(expected_programme_code or academic_year or annee_etude)
 
-    allowed_module_ids: set[int] | None = None
+    allowed_module_ids: set[str] | None = None
     if use_result_scoping:
         scoped_inscriptions = (
             db.query(Inscription)
@@ -181,7 +181,7 @@ def export_matieres_excel(
             for periode in inscription.periodes or []:
                 for resultat in periode.resultats or []:
                     if resultat.module_id is not None:
-                        allowed_module_ids.add(int(resultat.module_id))
+                        allowed_module_ids.add(str(resultat.module_id))
 
     rows: list[list[Any]] = []
     matieres = (
@@ -199,7 +199,7 @@ def export_matieres_excel(
         programme_pairs: set[tuple[str, str]] = set()
         for module in matiere.modules or []:
             if allowed_module_ids is not None:
-                module_id = int(module.id) if module.id is not None else None
+                module_id = str(module.id) if module.id is not None else None
                 if module_id is None or module_id not in allowed_module_ids:
                     continue
 
@@ -628,7 +628,7 @@ def export_etudiants_excel(
             .all()
         )
 
-        etudiant_by_id: dict[int, Etudiant] = {}
+        etudiant_by_id: dict[str, Etudiant] = {}
         for inscription in inscriptions:
             etudiant: Etudiant | None = inscription.etudiant
             formation: Formation | None = inscription.formation
@@ -645,11 +645,11 @@ def export_etudiants_excel(
                 continue
 
             if etudiant is not None and etudiant.id is not None:
-                etudiant_by_id[int(etudiant.id)] = etudiant
+                etudiant_by_id[str(etudiant.id)] = etudiant
 
         etudiants = sorted(
             etudiant_by_id.values(),
-            key=lambda item: (str(item.nom or ""), str(item.prenom or ""), int(item.id or 0)),
+            key=lambda item: (str(item.nom or ""), str(item.prenom or ""), str(item.id or "")),
         )
     else:
         etudiants = db.query(Etudiant).order_by(Etudiant.nom.asc(), Etudiant.prenom.asc(), Etudiant.id.asc()).all()
@@ -766,7 +766,7 @@ def export_moyenne_semestrielle_s1_excel(
         if not s1_periods:
             continue
 
-        s1_periods.sort(key=lambda item: int(item.id or 0))
+        s1_periods.sort(key=lambda item: str(item.id or ""))
         selected_s1 = next((p for p in s1_periods if p.moy is not None), s1_periods[-1])
 
         moy = float(selected_s1.moy) if selected_s1.moy is not None else None
@@ -863,7 +863,7 @@ def export_moyenne_semestrielle_s2_excel(
         if not s2_periods:
             continue
 
-        s2_periods.sort(key=lambda item: int(item.id or 0))
+        s2_periods.sort(key=lambda item: str(item.id or ""))
         selected_s2 = next((p for p in s2_periods if p.moy is not None), s2_periods[-1])
 
         moy = float(selected_s2.moy) if selected_s2.moy is not None else None

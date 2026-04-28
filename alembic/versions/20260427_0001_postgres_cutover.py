@@ -20,6 +20,7 @@ depends_on = None
 
 def upgrade() -> None:
     bind = op.get_bind()
+    op.execute('CREATE EXTENSION IF NOT EXISTS "uuid-ossp"')
     Base.metadata.create_all(bind=bind)
 
 

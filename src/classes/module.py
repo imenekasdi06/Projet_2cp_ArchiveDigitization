@@ -4,9 +4,9 @@ from datetime import datetime
 
 @dataclass(slots=True)
 class Module:
-    id: int | None = None
-    matiere_id: int | None = None
-    periode_id: int | None = None
+    id: str | None = None
+    matiere_id: str | None = None
+    periode_id: str | None = None
     coefficient: float | None = None
     created_at: datetime | None = None
     updated_at: datetime | None = None

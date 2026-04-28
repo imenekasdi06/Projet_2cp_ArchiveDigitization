@@ -11,7 +11,7 @@ from datetime import datetime
 from datetime import date
 from pathlib import Path
 from typing import Any
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from fastapi import Body, FastAPI, File, Form, HTTPException, Query, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
@@ -153,7 +153,7 @@ def _build_students_main_row(student: Etudiant) -> dict[str, Any]:
     valid_inscriptions.sort(
         key=lambda item: (
             item.formation.annee_universitaire.date_fin or date.min,
-            int(item.id or 0),
+            str(item.id or ""),
         )
     )
 
@@ -193,7 +193,7 @@ def _build_students_main_row(student: Etudiant) -> dict[str, Any]:
         group_code = str(last_inscription.groupe.code if last_inscription.groupe else "").strip() or "N/A"
 
     return {
-        "student_id": int(student.id),
+        "student_id": str(student.id),
         "matricule": student.matricule,
         "last_name": student.nom,
         "first_name": student.prenom,
@@ -228,7 +228,7 @@ def _build_student_profile(student: Etudiant, academic_year: str | None = None) 
     valid_inscriptions.sort(
         key=lambda item: (
             item.formation.annee_universitaire.date_fin or date.min,
-            int(item.id or 0),
+            str(item.id or ""),
         )
     )
 
@@ -352,7 +352,7 @@ def _build_student_profile(student: Etudiant, academic_year: str | None = None) 
     )
 
     return {
-        "student_id": int(student.id),
+        "student_id": str(student.id),
         "matricule": student.matricule,
         "last_name": student.nom,
         "first_name": student.prenom,
@@ -385,6 +385,20 @@ def _parse_date(value: str | None) -> date | None:
     return datetime.strptime(value, "%Y-%m-%d").date()
 
 
+def _parse_uuid(value: Any) -> UUID | None:
+    if isinstance(value, UUID):
+        return value
+    if value is None:
+        return None
+    raw = str(value).strip()
+    if not raw:
+        return None
+    try:
+        return UUID(raw)
+    except (TypeError, ValueError):
+        return None
+
+
 def _db_writes_enabled() -> bool:
     raw = os.getenv("ALLOW_DB_WRITES", "true").strip().lower()
     return raw in {"1", "true", "yes", "on"}
@@ -402,7 +416,7 @@ def _as_bool(value: Any) -> bool:
 
 def _serialize_programme(programme: Programme) -> dict[str, Any]:
     return {
-        "id": int(programme.id),
+        "id": str(programme.id),
         "code": programme.code,
         "title": programme.titre,
         "doctorat": bool(programme.doctorat),
@@ -424,7 +438,7 @@ def _serialize_matiere(matiere: Matiere) -> dict[str, Any]:
         }
     )
     return {
-        "id": int(matiere.id),
+        "id": str(matiere.id),
         "code": matiere.code,
         "title": matiere.title,
         "coefficient": float(matiere.coefficient),
@@ -612,7 +626,7 @@ def _simple_student_suggestions(
     rows = q.order_by(Etudiant.nom.asc(), Etudiant.prenom.asc()).limit(max(1, min(limit, 20))).all()
     suggestions = [
         {
-            "student_id": int(row.id),
+            "student_id": str(row.id),
             "full_name": f"{row.nom} {row.prenom}".strip(),
             "nom": row.nom,
             "prenom": row.prenom,
@@ -1525,7 +1539,10 @@ async def list_students(
 
 
 @app.get("/students/{student_id}")
-async def get_student(student_id: int) -> dict:
+async def get_student(student_id: str) -> dict:
+    student_uuid = _parse_uuid(student_id)
+    if student_uuid is None:
+        raise HTTPException(status_code=400, detail="student_id must be a valid UUID")
     with get_session() as db:
         student = (
             db.query(Etudiant)
@@ -1538,7 +1555,7 @@ async def get_student(student_id: int) -> dict:
                 .selectinload(Formation.annee_universitaire),
                 selectinload(Etudiant.inscriptions).selectinload(Inscription.groupe),
             )
-            .filter(Etudiant.id == student_id)
+            .filter(Etudiant.id == student_uuid)
             .first()
         )
 
@@ -1551,7 +1568,10 @@ async def get_student(student_id: int) -> dict:
 
 
 @app.get("/students/{student_id}/profile")
-async def get_student_profile(student_id: int, academic_year: str | None = Query(default=None)) -> dict:
+async def get_student_profile(student_id: str, academic_year: str | None = Query(default=None)) -> dict:
+    student_uuid = _parse_uuid(student_id)
+    if student_uuid is None:
+        raise HTTPException(status_code=400, detail="student_id must be a valid UUID")
     with get_session() as db:
         student = (
             db.query(Etudiant)
@@ -1572,7 +1592,7 @@ async def get_student_profile(student_id: int, academic_year: str | None = Query
                 .selectinload(Resultat.module)
                 .selectinload(Module.matiere),
             )
-            .filter(Etudiant.id == student_id)
+            .filter(Etudiant.id == student_uuid)
             .first()
         )
 
@@ -1632,7 +1652,9 @@ async def save_verified_students(payload: dict = Body(...)) -> dict:
                 matched_id = matricule_info.get("matched_student_id")
                 existing = None
                 if matched_id is not None:
-                    existing = db.query(Etudiant).filter(Etudiant.id == int(matched_id)).first()
+                    matched_uuid = _parse_uuid(matched_id)
+                    if matched_uuid is not None:
+                        existing = db.query(Etudiant).filter(Etudiant.id == matched_uuid).first()
                 if existing is None and matricule:
                     existing = db.query(Etudiant).filter(Etudiant.matricule == matricule).first()
 
@@ -1641,7 +1663,7 @@ async def save_verified_students(payload: dict = Body(...)) -> dict:
                     existing.prenom = prenom
                     if matricule and existing.matricule != matricule:
                         owner = db.query(Etudiant).filter(Etudiant.matricule == matricule).first()
-                        if owner is None or int(owner.id) == int(existing.id):
+                        if owner is None or owner.id == existing.id:
                             existing.matricule = matricule
                     apply_student_search_keys(existing)
                     if item.get("sexe") is not None:
@@ -1685,7 +1707,7 @@ async def save_verified_students(payload: dict = Body(...)) -> dict:
                     "index": index,
                     "status": "ok",
                     "action": action,
-                    "student_id": student_id,
+                    "student_id": str(student_id),
                     "nom": nom,
                     "prenom": prenom,
                     "matricule": final_matricule,
@@ -1799,8 +1821,19 @@ async def get_matricule_conflicts(status: str = Query(default="open")) -> dict:
             candidate_id = row.get("candidate_student_id")
             owner_id = row.get("owner_student_id")
 
-            candidate_student = db.query(Etudiant).filter(Etudiant.id == candidate_id).first() if candidate_id else None
-            owner_student = db.query(Etudiant).filter(Etudiant.id == owner_id).first() if owner_id else None
+            candidate_uuid = _parse_uuid(candidate_id)
+            owner_uuid = _parse_uuid(owner_id)
+
+            candidate_student = (
+                db.query(Etudiant).filter(Etudiant.id == candidate_uuid).first()
+                if candidate_uuid
+                else None
+            )
+            owner_student = (
+                db.query(Etudiant).filter(Etudiant.id == owner_uuid).first()
+                if owner_uuid
+                else None
+            )
 
             enriched.append(
                 {
@@ -1826,6 +1859,9 @@ async def get_matricule_conflict_detail(conflict_id: str) -> dict:
         candidate_id = conflict.get("candidate_student_id")
         owner_id = conflict.get("owner_student_id")
 
+        candidate_uuid = _parse_uuid(candidate_id)
+        owner_uuid = _parse_uuid(owner_id)
+
         candidate_student = (
             db.query(Etudiant)
             .options(
@@ -1845,9 +1881,9 @@ async def get_matricule_conflict_detail(conflict_id: str) -> dict:
                 .selectinload(Resultat.module)
                 .selectinload(Module.matiere),
             )
-            .filter(Etudiant.id == candidate_id)
+            .filter(Etudiant.id == candidate_uuid)
             .first()
-            if candidate_id
+            if candidate_uuid
             else None
         )
 
@@ -1870,9 +1906,9 @@ async def get_matricule_conflict_detail(conflict_id: str) -> dict:
                 .selectinload(Resultat.module)
                 .selectinload(Module.matiere),
             )
-            .filter(Etudiant.id == owner_id)
+            .filter(Etudiant.id == owner_uuid)
             .first()
-            if owner_id
+            if owner_uuid
             else None
         )
 
@@ -1891,7 +1927,7 @@ async def resolve_matricule_conflict_choose(conflict_id: str, payload: dict = Bo
             detail="Database writes are disabled for testing. Set ALLOW_DB_WRITES=true to enable this endpoint.",
         )
 
-    target_student_id = int(payload.get("target_student_id") or 0)
+    target_student_id = _parse_uuid(payload.get("target_student_id"))
     selected_matricule = str(payload.get("selected_matricule") or "").strip()
     if not target_student_id:
         raise HTTPException(status_code=400, detail="target_student_id is required")
@@ -1916,7 +1952,7 @@ async def resolve_matricule_conflict_choose(conflict_id: str, payload: dict = Bo
             conflict_id,
             resolution={
                 "type": "choose_matricule",
-                "target_student_id": target_student_id,
+                "target_student_id": str(target_student_id),
                 "selected_matricule": selected_matricule,
                 "result": result,
             },
@@ -1944,11 +1980,11 @@ async def resolve_matricule_conflict_merge(conflict_id: str, payload: dict = Bod
         if str(conflict.get("status") or "").lower() != "open":
             raise HTTPException(status_code=409, detail="Matricule conflict is already resolved")
 
-        default_source_id = int(conflict.get("candidate_student_id") or 0)
-        default_target_id = int(conflict.get("owner_student_id") or 0)
+        default_source_id = _parse_uuid(conflict.get("candidate_student_id"))
+        default_target_id = _parse_uuid(conflict.get("owner_student_id"))
 
-        source_student_id = int(payload.get("source_student_id") or default_source_id)
-        target_student_id = int(payload.get("target_student_id") or default_target_id)
+        source_student_id = _parse_uuid(payload.get("source_student_id") or default_source_id)
+        target_student_id = _parse_uuid(payload.get("target_student_id") or default_target_id)
         selected_matricule = str(payload.get("selected_matricule") or "").strip() or None
 
         if not source_student_id or not target_student_id:
@@ -1975,8 +2011,8 @@ async def resolve_matricule_conflict_merge(conflict_id: str, payload: dict = Bod
             conflict_id,
             resolution={
                 "type": "merge",
-                "source_student_id": source_student_id,
-                "target_student_id": target_student_id,
+                "source_student_id": str(source_student_id),
+                "target_student_id": str(target_student_id),
                 "selected_matricule": selected_matricule,
                 "merge_result": merge_result,
                 "choose_result": choose_result,
@@ -2042,14 +2078,14 @@ async def suggest_students(payload: dict = Body(...)) -> dict:
 
 @app.post("/students/suggestions/confirm")
 async def confirm_student_suggestion(payload: dict = Body(...)) -> dict:
-    selected_student_id = payload.get("selected_student_id")
+    selected_student_id = _parse_uuid(payload.get("selected_student_id"))
     searched_nom = (payload.get("searched_nom") or "").strip()
     searched_prenom = (payload.get("searched_prenom") or "").strip()
     searched_matricule = (payload.get("searched_matricule") or "").strip() or None
     result_count = int(payload.get("result_count") or 0)
 
-    if not isinstance(selected_student_id, int):
-        raise HTTPException(status_code=400, detail="selected_student_id must be an integer")
+    if selected_student_id is None:
+        raise HTTPException(status_code=400, detail="selected_student_id must be a valid UUID")
     if not searched_nom and not searched_prenom and not searched_matricule:
         raise HTTPException(
             status_code=400,
@@ -2251,7 +2287,10 @@ async def create_programme(payload: dict = Body(...)) -> dict:
 
 
 @app.put("/database/programmes/{programme_id}")
-async def update_programme(programme_id: int, payload: dict = Body(...)) -> dict:
+async def update_programme(programme_id: str, payload: dict = Body(...)) -> dict:
+    programme_uuid = _parse_uuid(programme_id)
+    if programme_uuid is None:
+        raise HTTPException(status_code=400, detail="programme_id must be a valid UUID")
     code = str(payload.get("code") or "").strip().upper()
     title = str(payload.get("title") or "").strip()
     doctorat = _as_bool(payload.get("doctorat"))
@@ -2264,13 +2303,13 @@ async def update_programme(programme_id: int, payload: dict = Body(...)) -> dict
             programme = (
                 db.query(Programme)
                 .options(selectinload(Programme.formations), selectinload(Programme.periodes))
-                .filter(Programme.id == programme_id)
+                .filter(Programme.id == programme_uuid)
                 .first()
             )
             if not programme:
                 raise HTTPException(status_code=404, detail="Programme not found")
 
-            duplicate = db.query(Programme).filter(Programme.code == code, Programme.id != programme_id).first()
+            duplicate = db.query(Programme).filter(Programme.code == code, Programme.id != programme_uuid).first()
             if duplicate:
                 raise HTTPException(status_code=409, detail="Another programme already uses this code")
 
@@ -2287,12 +2326,15 @@ async def update_programme(programme_id: int, payload: dict = Body(...)) -> dict
 
 
 @app.delete("/database/programmes/{programme_id}")
-async def delete_programme(programme_id: int) -> dict:
+async def delete_programme(programme_id: str) -> dict:
+    programme_uuid = _parse_uuid(programme_id)
+    if programme_uuid is None:
+        raise HTTPException(status_code=400, detail="programme_id must be a valid UUID")
     with get_session() as db:
         programme = (
             db.query(Programme)
             .options(selectinload(Programme.formations), selectinload(Programme.periodes))
-            .filter(Programme.id == programme_id)
+            .filter(Programme.id == programme_uuid)
             .first()
         )
         if not programme:
@@ -2306,7 +2348,7 @@ async def delete_programme(programme_id: int) -> dict:
 
         db.delete(programme)
 
-    return {"status": "ok", "deleted_id": programme_id}
+    return {"status": "ok", "deleted_id": str(programme_uuid)}
 
 
 @app.get("/database/matieres")
@@ -2367,7 +2409,10 @@ async def create_matiere(payload: dict = Body(...)) -> dict:
 
 
 @app.put("/database/matieres/{matiere_id}")
-async def update_matiere(matiere_id: int, payload: dict = Body(...)) -> dict:
+async def update_matiere(matiere_id: str, payload: dict = Body(...)) -> dict:
+    matiere_uuid = _parse_uuid(matiere_id)
+    if matiere_uuid is None:
+        raise HTTPException(status_code=400, detail="matiere_id must be a valid UUID")
     code = str(payload.get("code") or "").strip().upper()
     title = str(payload.get("title") or "").strip()
     coefficient_raw = payload.get("coefficient")
@@ -2388,7 +2433,7 @@ async def update_matiere(matiere_id: int, payload: dict = Body(...)) -> dict:
             matiere = (
                 db.query(Matiere)
                 .options(selectinload(Matiere.modules).selectinload(Module.periode))
-                .filter(Matiere.id == matiere_id)
+                .filter(Matiere.id == matiere_uuid)
                 .first()
             )
             if not matiere:
@@ -2397,7 +2442,7 @@ async def update_matiere(matiere_id: int, payload: dict = Body(...)) -> dict:
             duplicate = (
                 db.query(Matiere)
                 .filter(
-                    Matiere.id != matiere_id,
+                    Matiere.id != matiere_uuid,
                     Matiere.code == code,
                     Matiere.title == title,
                     Matiere.coefficient == coefficient,
@@ -2420,12 +2465,15 @@ async def update_matiere(matiere_id: int, payload: dict = Body(...)) -> dict:
 
 
 @app.delete("/database/matieres/{matiere_id}")
-async def delete_matiere(matiere_id: int) -> dict:
+async def delete_matiere(matiere_id: str) -> dict:
+    matiere_uuid = _parse_uuid(matiere_id)
+    if matiere_uuid is None:
+        raise HTTPException(status_code=400, detail="matiere_id must be a valid UUID")
     with get_session() as db:
         matiere = (
             db.query(Matiere)
             .options(selectinload(Matiere.modules))
-            .filter(Matiere.id == matiere_id)
+            .filter(Matiere.id == matiere_uuid)
             .first()
         )
         if not matiere:
@@ -2439,7 +2487,7 @@ async def delete_matiere(matiere_id: int) -> dict:
 
         db.delete(matiere)
 
-    return {"status": "ok", "deleted_id": matiere_id}
+    return {"status": "ok", "deleted_id": str(matiere_uuid)}
 
 
 @app.post("/exports/matieres")

@@ -4,7 +4,7 @@ from datetime import date, datetime
 
 @dataclass(slots=True)
 class AnneeUniversitaire:
-    id: int | None = None
+    id: str | None = None
     annee: str = ""
     date_debut: date | None = None
     date_fin: date | None = None

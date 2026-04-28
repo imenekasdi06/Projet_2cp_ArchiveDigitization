@@ -7,7 +7,7 @@ import sqlite3
 from datetime import datetime
 from pathlib import Path
 from typing import Any
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from sqlalchemy import create_engine, text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
@@ -81,6 +81,13 @@ def _safe_int(value: Any) -> int | None:
         return None
 
 
+def _map_uuid(value: Any, id_map: dict[int, UUID]) -> UUID | None:
+    raw = _safe_int(value)
+    if raw is None:
+        return None
+    return id_map.get(raw)
+
+
 def _parse_datetime(value: Any) -> datetime | None:
     raw = str(value or "").strip()
     if not raw:
@@ -100,12 +107,61 @@ def _truncate_target(conn, table_names: list[str]) -> None:
     conn.execute(text(f"TRUNCATE TABLE {names} RESTART IDENTITY CASCADE"))
 
 
-def _copy_core_tables(sqlite_conn: sqlite3.Connection, pg_conn) -> dict[str, int]:
+def _build_uuid_maps(sqlite_conn: sqlite3.Connection) -> dict[str, dict[int, UUID]]:
+    id_maps: dict[str, dict[int, UUID]] = {}
+    for table_name in CORE_TABLE_ORDER:
+        rows = sqlite_conn.execute(f"SELECT id FROM {table_name} ORDER BY id").fetchall()
+        id_maps[table_name] = {row["id"]: uuid4() for row in rows}
+    return id_maps
+
+
+def _remap_core_row(
+    table_name: str,
+    row: sqlite3.Row,
+    id_maps: dict[str, dict[int, UUID]],
+) -> dict[str, Any]:
+    payload = dict(row)
+    payload["id"] = id_maps[table_name][payload["id"]]
+
+    if table_name == "formation":
+        payload["programme_id"] = id_maps["programme"][payload["programme_id"]]
+        payload["annee_univ_id"] = id_maps["annee_universitaire"][payload["annee_univ_id"]]
+    elif table_name == "groupe":
+        payload["formation_id"] = id_maps["formation"][payload["formation_id"]]
+    elif table_name == "periode_programme":
+        payload["programme_id"] = id_maps["programme"][payload["programme_id"]]
+    elif table_name == "module":
+        payload["matiere_id"] = id_maps["matiere"][payload["matiere_id"]]
+        payload["periode_id"] = id_maps["periode_programme"][payload["periode_id"]]
+    elif table_name == "inscription":
+        payload["etudiant_id"] = id_maps["etudiant"][payload["etudiant_id"]]
+        payload["formation_id"] = id_maps["formation"][payload["formation_id"]]
+        payload["groupe_id"] = id_maps["groupe"][payload["groupe_id"]]
+    elif table_name == "inscription_periode":
+        payload["inscription_id"] = id_maps["inscription"][payload["inscription_id"]]
+        payload["periodepgm_id"] = id_maps["periode_programme"][payload["periodepgm_id"]]
+        payload["groupe_id"] = id_maps["groupe"][payload["groupe_id"]]
+    elif table_name == "resultat":
+        payload["inscriptionPer_id"] = id_maps["inscription_periode"][payload["inscriptionPer_id"]]
+        payload["module_id"] = id_maps["module"][payload["module_id"]]
+    elif table_name == "variation_nom":
+        payload["etudiant_id"] = id_maps["etudiant"][payload["etudiant_id"]]
+    elif table_name == "recherche_name_log":
+        payload["etudiant_id"] = _map_uuid(payload.get("etudiant_id"), id_maps["etudiant"])
+
+    return payload
+
+
+def _copy_core_tables(
+    sqlite_conn: sqlite3.Connection,
+    pg_conn,
+    id_maps: dict[str, dict[int, UUID]],
+) -> dict[str, int]:
     counts: dict[str, int] = {}
 
     for table_name in CORE_TABLE_ORDER:
         sqlite_rows = sqlite_conn.execute(f"SELECT * FROM {table_name} ORDER BY id").fetchall()
-        payload = [dict(row) for row in sqlite_rows]
+        payload = [_remap_core_row(table_name, row, id_maps) for row in sqlite_rows]
         if payload:
             pg_conn.execute(Base.metadata.tables[table_name].insert(), payload)
         counts[table_name] = len(payload)
@@ -113,7 +169,11 @@ def _copy_core_tables(sqlite_conn: sqlite3.Connection, pg_conn) -> dict[str, int
     return counts
 
 
-def _copy_pending_cases(pending_jsonl: Path, pg_conn) -> int:
+def _copy_pending_cases(
+    pending_jsonl: Path,
+    pg_conn,
+    id_maps: dict[str, dict[int, UUID]],
+) -> int:
     rows = _read_jsonl(pending_jsonl)
     if not rows:
         return 0
@@ -124,7 +184,7 @@ def _copy_pending_cases(pending_jsonl: Path, pg_conn) -> int:
             {
                 "case_id": str(row.get("case_id") or uuid4().hex),
                 "status": str(row.get("status") or "pending"),
-                "student_id": _safe_int(row.get("student_id")),
+                "student_id": _map_uuid(row.get("student_id"), id_maps["etudiant"]),
                 "nom": str(row.get("nom") or "").strip(),
                 "prenom": str(row.get("prenom") or "").strip(),
                 "annee_univ": (str(row.get("annee_univ")).strip() if row.get("annee_univ") is not None else None),
@@ -145,7 +205,11 @@ def _copy_pending_cases(pending_jsonl: Path, pg_conn) -> int:
     return sum(1 for _ in result)
 
 
-def _copy_conflicts(conflicts_jsonl: Path, pg_conn) -> int:
+def _copy_conflicts(
+    conflicts_jsonl: Path,
+    pg_conn,
+    id_maps: dict[str, dict[int, UUID]],
+) -> int:
     rows = _read_jsonl(conflicts_jsonl)
     if not rows:
         return 0
@@ -159,8 +223,14 @@ def _copy_conflicts(conflicts_jsonl: Path, pg_conn) -> int:
                 "status": str(row.get("status") or "open"),
                 "reason": str(row.get("reason") or "unknown"),
                 "provided_matricule": str(row.get("provided_matricule") or "").strip(),
-                "candidate_student_id": _safe_int(row.get("candidate_student_id")),
-                "owner_student_id": _safe_int(row.get("owner_student_id")),
+                "candidate_student_id": _map_uuid(
+                    row.get("candidate_student_id"),
+                    id_maps["etudiant"],
+                ),
+                "owner_student_id": _map_uuid(
+                    row.get("owner_student_id"),
+                    id_maps["etudiant"],
+                ),
                 "candidate_student_snapshot": _safe_dict(row.get("candidate_student")),
                 "owner_student_snapshot": _safe_dict(row.get("owner_student")),
                 "context": _safe_dict(row.get("context")),
@@ -177,16 +247,7 @@ def _copy_conflicts(conflicts_jsonl: Path, pg_conn) -> int:
 
 
 def _reset_sequences(pg_conn) -> None:
-    all_tables = CORE_TABLE_ORDER + EXTRA_TABLES
-    for table_name in all_tables:
-        sql = f"""
-        SELECT setval(
-            pg_get_serial_sequence('{table_name}', 'id'),
-            COALESCE((SELECT MAX(id) FROM {table_name}), 1),
-            (SELECT COUNT(*) > 0 FROM {table_name})
-        )
-        """
-        pg_conn.execute(text(sql))
+    return
 
 
 def _build_args() -> argparse.Namespace:
@@ -242,15 +303,17 @@ def main() -> None:
     pg_engine = create_engine(postgres_url, future=True, pool_pre_ping=True)
 
     try:
-        Base.metadata.create_all(bind=pg_engine)
-
         with pg_engine.begin() as pg_conn:
+            pg_conn.execute(text('CREATE EXTENSION IF NOT EXISTS "uuid-ossp"'))
+            Base.metadata.create_all(bind=pg_conn)
+
             if not args.no_truncate:
                 _truncate_target(pg_conn, list(reversed(CORE_TABLE_ORDER + EXTRA_TABLES)))
 
-            core_counts = _copy_core_tables(sqlite_conn, pg_conn)
-            pending_count = _copy_pending_cases(pending_path, pg_conn)
-            conflict_count = _copy_conflicts(conflicts_path, pg_conn)
+            id_maps = _build_uuid_maps(sqlite_conn)
+            core_counts = _copy_core_tables(sqlite_conn, pg_conn, id_maps)
+            pending_count = _copy_pending_cases(pending_path, pg_conn, id_maps)
+            conflict_count = _copy_conflicts(conflicts_path, pg_conn, id_maps)
             _reset_sequences(pg_conn)
 
         print("Migration completed successfully.")
