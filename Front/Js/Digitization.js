@@ -3,6 +3,8 @@
   var MAX_FILE_BYTES = 100 * 1024 * 1024;
   var BACKEND_CHECK_TIMEOUT = 1800;
   var EXTRACTION_TIMEOUT_MS = 20 * 60 * 1000;
+  var EXTRACTION_REQUEST_MAX_RETRIES = 5;
+  var EXTRACTION_RETRY_BASE_DELAY_MS = 2500;
   var STALE_PROCESSING_HOURS = 12;
   var DOCUMENTS_STORAGE_KEY = 'digitizationDocuments';
   var COMPLETED_EXTRACTIONS_STORAGE_KEY = 'completedExtractions';
@@ -710,6 +712,68 @@
     });
   }
 
+  function sleep(ms) {
+    return new Promise(function (resolve) {
+      setTimeout(resolve, ms);
+    });
+  }
+
+  function isRetryableExtractionRequestError(err) {
+    var message = String((err && err.message) || '').toLowerCase();
+    if (!message) {
+      return false;
+    }
+
+    return (
+      message.indexOf('timed out') !== -1 ||
+      message.indexOf('timeout') !== -1 ||
+      message.indexOf('taking too long') !== -1 ||
+      message.indexOf('failed to fetch') !== -1 ||
+      message.indexOf('networkerror') !== -1 ||
+      message.indexOf('backend request failed') !== -1 ||
+      message.indexOf('temporary sync issue') !== -1
+    );
+  }
+
+  async function runExtractionRequestWithRetries(requestFactory, options) {
+    var opts = options || {};
+    var maxAttempts = Math.max(1, Number(opts.maxAttempts || EXTRACTION_REQUEST_MAX_RETRIES));
+    var baseDelayMs = Math.max(250, Number(opts.baseDelayMs || EXTRACTION_RETRY_BASE_DELAY_MS));
+    var onRetry = typeof opts.onRetry === 'function' ? opts.onRetry : null;
+    var lastError = null;
+
+    for (var attempt = 1; attempt <= maxAttempts; attempt += 1) {
+      try {
+        return await requestFactory(attempt, maxAttempts);
+      } catch (err) {
+        lastError = err;
+        var retryable = isRetryableExtractionRequestError(err);
+        if (!retryable || attempt >= maxAttempts) {
+          throw err;
+        }
+
+        var waitMs = Math.min(baseDelayMs * Math.pow(2, attempt - 1), 15000);
+        if (onRetry) {
+          try {
+            onRetry({
+              attempt: attempt,
+              nextAttempt: attempt + 1,
+              maxAttempts: maxAttempts,
+              error: err,
+              waitMs: waitMs,
+            });
+          } catch (_onRetryErr) {
+            // Ignore retry callback errors.
+          }
+        }
+
+        await sleep(waitMs);
+      }
+    }
+
+    throw lastError || new Error('Extraction failed.');
+  }
+
   function stopProgress(docId) {
     if (progressIntervals[docId]) {
       clearInterval(progressIntervals[docId]);
@@ -885,20 +949,60 @@
       setDocumentState(uploadItem.doc.id, { operationId: operationId });
       startProgressLoop(uploadItem.doc.id, operationId);
 
-      var response = await withTimeout(
-        api.extractPdf(uploadItem.file, operationId),
-        EXTRACTION_TIMEOUT_MS,
-        'Extraction is taking too long. Please retry this file.'
-      );
-
-      var results = Array.isArray(response.results) ? response.results : [];
-      var result = results[0] || null;
-
-      if (!result) {
+      var response = null;
+      try {
+        response = await runExtractionRequestWithRetries(
+          function (attempt, maxAttempts) {
+            return withTimeout(
+              api.extractPdf(uploadItem.file, operationId),
+              EXTRACTION_TIMEOUT_MS,
+              'Extraction is taking too long (attempt ' + attempt + '/' + maxAttempts + ').'
+            );
+          },
+          {
+            maxAttempts: EXTRACTION_REQUEST_MAX_RETRIES,
+            onRetry: function (meta) {
+              setDocumentState(uploadItem.doc.id, {
+                status: 'processing',
+                operationId: operationId,
+                error: 'Extraction is taking longer than expected. Retrying (' + meta.nextAttempt + '/' + meta.maxAttempts + ')...',
+              });
+              showToast(
+                'Extraction retry ' + meta.nextAttempt + '/' + meta.maxAttempts + ' for ' + uploadItem.doc.name + '.',
+                'info'
+              );
+            },
+          }
+        );
+      } catch (err) {
+        stopProgress(uploadItem.doc.id);
         setDocumentState(uploadItem.doc.id, {
           status: 'failed',
           progress: 0,
+          operationId: null,
+          error: (err && err.message) || 'Extraction failed after retries.',
+        });
+        return { response: null, uploadItem: uploadItem, result: null, error: err };
+      }
+
+      var results = Array.isArray(response.results) ? response.results : [];
+      var result = results[0] || null;
+      var backendRecordId = response.batch_id ? (String(response.batch_id) + '::' + uploadItem.doc.name) : uploadItem.doc.id;
+
+      if (!result) {
+        setDocumentState(uploadItem.doc.id, {
+          id: backendRecordId,
+          status: 'failed',
+          progress: 0,
+          operationId: null,
           error: 'No extraction result for this file.',
+          extractionSummary: {
+            totalPages: 0,
+            okPages: 0,
+            failedPages: 0,
+            failureDetail: 'No extraction result for this file.',
+            batchId: response.batch_id || null,
+          }
         });
         return { response: response, uploadItem: uploadItem, result: null };
       }
@@ -907,7 +1011,6 @@
         stopProgress(uploadItem.doc.id);
         var extraction = result.extraction || {};
         var progress = result.processing_progress || {};
-        var backendRecordId = response.batch_id ? (String(response.batch_id) + '::' + uploadItem.doc.name) : uploadItem.doc.id;
         var totalPages = Number(extraction.total_pages || progress.total_pages || 0);
         var processedPages = Number(progress.processed_pages || extraction.ok_pages || 0);
         var failedPages = Number(progress.failed_pages || extraction.failed_pages || 0);
@@ -953,11 +1056,26 @@
         }
       } else {
         stopProgress(uploadItem.doc.id);
+        var failedExtraction = result.extraction || {};
+        var failedProgress = result.processing_progress || {};
+        var failedTotalPages = Number(failedExtraction.total_pages || failedProgress.total_pages || 0);
+        var failedOkPages = Number(failedProgress.processed_pages || failedExtraction.ok_pages || 0);
+        var failedPagesCount = Number(failedProgress.failed_pages || failedExtraction.failed_pages || 0);
+        var failureDetail = result.error || extractFirstFailureError(failedExtraction) || 'Extraction failed.';
+
         setDocumentState(uploadItem.doc.id, {
+          id: backendRecordId,
           status: 'failed',
           progress: 0,
           operationId: null,
-          error: result.error || 'Extraction failed.',
+          error: failureDetail,
+          extractionSummary: {
+            totalPages: failedTotalPages,
+            okPages: failedOkPages,
+            failedPages: failedPagesCount,
+            failureDetail: failureDetail,
+            batchId: response.batch_id || null,
+          }
         });
       }
 
@@ -973,7 +1091,21 @@
   }
 
   async function reprocessDocument(doc) {
-    var recordId = resolveRecordIdForDocument(doc);
+    var targetDoc = doc;
+    var recordId = resolveRecordIdForDocument(targetDoc);
+
+    if (!recordId || recordId.indexOf('::') === -1) {
+      await hydrateCompletedExtractionsIntoDocuments();
+      var refreshed = documents.find(function (item) {
+        return String(item.id || '').trim() === String(targetDoc && targetDoc.id || '').trim()
+          || String(item.name || '').trim().toLowerCase() === String(targetDoc && targetDoc.name || '').trim().toLowerCase();
+      });
+      if (refreshed) {
+        targetDoc = refreshed;
+        recordId = resolveRecordIdForDocument(targetDoc);
+      }
+    }
+
     if (!recordId || recordId.indexOf('::') === -1) {
       showToast('This document cannot be re-processed automatically. Please re-upload the PDF file.', 'info');
       if (fileInput) {
@@ -982,50 +1114,65 @@
       return;
     }
 
-    var operationId = 'op_reprocess_' + doc.id + '_' + Date.now();
-    setDocumentState(doc.id, {
+    var operationId = 'op_reprocess_' + targetDoc.id + '_' + Date.now();
+    setDocumentState(targetDoc.id, {
       status: 'processing',
       progress: 1,
       operationId: operationId,
       error: null,
     });
-    startProgressLoop(doc.id, operationId);
+    startProgressLoop(targetDoc.id, operationId);
 
     try {
-      var response = await withTimeout(
-        api.reprocessExtraction({
-          record_id: recordId,
-          operation_id: operationId,
-        }),
-        EXTRACTION_TIMEOUT_MS,
-        'Re-process is taking too long. It will continue in background.'
+      var response = await runExtractionRequestWithRetries(
+        function (attempt, maxAttempts) {
+          return withTimeout(
+            api.reprocessExtraction({
+              record_id: recordId,
+              operation_id: operationId,
+            }),
+            EXTRACTION_TIMEOUT_MS,
+            'Re-process is taking too long (attempt ' + attempt + '/' + maxAttempts + ').'
+          );
+        },
+        {
+          maxAttempts: EXTRACTION_REQUEST_MAX_RETRIES,
+          onRetry: function (meta) {
+            setDocumentState(targetDoc.id, {
+              status: 'processing',
+              operationId: operationId,
+              error: 'Re-process is taking longer than expected. Retrying (' + meta.nextAttempt + '/' + meta.maxAttempts + ')...',
+            });
+            showToast('Re-process retry ' + meta.nextAttempt + '/' + meta.maxAttempts + '.', 'info');
+          },
+        }
       );
 
       var results = Array.isArray(response.results) ? response.results : [];
       var result = results[0] || null;
       if (!result) {
-        setDocumentState(doc.id, {
+        setDocumentState(targetDoc.id, {
           status: 'failed',
           progress: 0,
           error: 'No extraction result returned by re-process.',
         });
-        stopProgress(doc.id);
+        stopProgress(targetDoc.id);
         return;
       }
 
       if (result.status === 'ok') {
-        stopProgress(doc.id);
+        stopProgress(targetDoc.id);
         var extraction = result.extraction || {};
         var progress = result.processing_progress || {};
-        var totalPages = Number(extraction.total_pages || progress.total_pages || doc.pages || 0);
+        var totalPages = Number(extraction.total_pages || progress.total_pages || targetDoc.pages || 0);
         var processedPages = Number(progress.processed_pages || extraction.ok_pages || 0);
         var failedPages = Number(progress.failed_pages || extraction.failed_pages || 0);
         var isFullyCompleted = failedPages === 0 && totalPages > 0 && processedPages >= totalPages;
         var failureDetail = extractFirstFailureError(extraction);
 
-        setDocumentState(doc.id, {
+        setDocumentState(targetDoc.id, {
           id: recordId,
-          pages: Math.max(1, totalPages || doc.pages || 1),
+          pages: Math.max(1, totalPages || targetDoc.pages || 1),
           progress: 100,
           status: isFullyCompleted ? 'completed' : 'failed',
           operationId: null,
@@ -1040,7 +1187,7 @@
         });
         showToast(isFullyCompleted ? 'Re-process completed successfully.' : 'Re-process completed with failed pages.', isFullyCompleted ? 'success' : 'info');
       } else if (result.status === 'processing') {
-        setDocumentState(doc.id, {
+        setDocumentState(targetDoc.id, {
           status: 'processing',
           operationId: operationId,
           error: result.error || 'Re-process is still running in background.',
@@ -1049,8 +1196,8 @@
           showToast(result.error, 'info');
         }
       } else {
-        stopProgress(doc.id);
-        setDocumentState(doc.id, {
+        stopProgress(targetDoc.id);
+        setDocumentState(targetDoc.id, {
           status: 'failed',
           progress: 0,
           operationId: null,
@@ -1058,10 +1205,10 @@
         });
       }
 
-      persistCompletedExtractions(response, [{ doc: doc, file: { name: doc.name } }], [result]);
+      persistCompletedExtractions(response, [{ doc: targetDoc, file: { name: targetDoc.name } }], [result]);
     } catch (err) {
-      stopProgress(doc.id);
-      setDocumentState(doc.id, {
+      stopProgress(targetDoc.id);
+      setDocumentState(targetDoc.id, {
         status: 'failed',
         progress: 0,
         operationId: null,
@@ -1127,21 +1274,28 @@
 
       uploadItems.forEach(function (uploadItem, index) {
         var result = results[index] || null;
-        if (!result || !result.extraction) {
+        if (!result) {
           return;
         }
 
         var extraction = result.extraction || {};
+        var progress = result.processing_progress || {};
         var fileName = uploadItem.file && uploadItem.file.name ? uploadItem.file.name : uploadItem.doc.name;
+        var totalPages = Number(extraction.total_pages || progress.total_pages || 0);
+        var okPages = Number(extraction.ok_pages || progress.processed_pages || 0);
+        var failedPages = Number(extraction.failed_pages || progress.failed_pages || 0);
+        var firstFailure = extractFirstFailureError(extraction);
+
         additions.push({
           id: (batchId || 'batch_local') + '::' + fileName,
           batch_id: batchId,
           file_name: fileName,
           processed_at: new Date().toISOString(),
-          status: result.status || 'ok',
-          total_pages: Number(extraction.total_pages || 0),
-          ok_pages: Number(extraction.ok_pages || 0),
-          failed_pages: Number(extraction.failed_pages || 0),
+          status: result.status || 'failed',
+          error: result.error || firstFailure || null,
+          total_pages: totalPages,
+          ok_pages: okPages,
+          failed_pages: failedPages,
           pages: Array.isArray(extraction.pages) ? extraction.pages : [],
         });
       });
