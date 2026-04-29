@@ -1324,24 +1324,13 @@
     var student = studentObj || {};
     var metadata = student && student.metadata && typeof student.metadata === 'object' ? student.metadata : {};
     var candidates = [
+      student.section_group,
+      student.sousGroupe,
       metadata.sousGroupe,
       metadata.sous_groupe,
-      metadata.group,
-      student.sousGroupe,
-      student.section_group,
-      student.sectionGroup,
-      student.group_number,
-      student.groupNumber,
-      student.group,
-      student.groupe,
-      student.sg,
     ];
     for (var i = 0; i < candidates.length; i += 1) {
-      var value = candidates[i];
-      if (value == null) {
-        continue;
-      }
-      var text = String(value).trim();
+      var text = String(candidates[i] == null ? '' : candidates[i]).trim();
       if (text) {
         return text;
       }
@@ -3556,26 +3545,23 @@
       if (resultType === 'multiple_students') {
         result.students = (Array.isArray(result.students) ? result.students : []).map(function (studentItem) {
           var item = studentItem || {};
-          var groupCode = String(
-            getStudentGroupValue(item) ||
-            item.section_group ||
-            item.group ||
-            ((item.metadata && item.metadata.sousGroupe) || '')
-          ).trim();
+          var groupCode = String(item.section_group == null ? '' : item.section_group).trim();
           var metadata = item.metadata && typeof item.metadata === 'object' ? item.metadata : {};
-          metadata.sousGroupe = groupCode || '1';
+          if (groupCode) {
+            metadata.sousGroupe = groupCode;
+          }
           item.metadata = metadata;
-          item.group = groupCode || '1';
-          item.section_group = groupCode || null;
           return item;
         });
       } else if (resultType === 'single_student') {
         var firstStudent = Array.isArray(result.students) && result.students.length ? result.students[0] : null;
-        var singleGroupCode = firstStudent ? String(getStudentGroupValue(firstStudent) || '').trim() : '';
+        var singleGroupCode = firstStudent ? String(firstStudent.section_group == null ? '' : firstStudent.section_group).trim() : '';
         if (!result.student || typeof result.student !== 'object') {
           result.student = {};
         }
-        result.student.group = singleGroupCode || String(result.student.group || '1').trim() || '1';
+        if (singleGroupCode) {
+          result.student.group = singleGroupCode;
+        }
       }
     }
 
