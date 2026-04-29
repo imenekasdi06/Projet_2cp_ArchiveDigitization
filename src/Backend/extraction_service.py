@@ -373,7 +373,7 @@ class ApiKeyPool:
     def __init__(self, api_keys: list[str], cooldown_seconds: int = DEFAULT_KEY_COOLDOWN_SECONDS):
         cleaned = [k.strip() for k in api_keys if k and k.strip()]
         if not cleaned:
-            raise ValueError("No API keys provided. Set PREMIUM_KEY in env.env")
+            raise ValueError("No API keys provided. Set PREMIUM_KEY or GEMINI_API_KEYS in env.env")
         self._states = [_ApiKeyState(key=k, client=genai.Client(api_key=k)) for k in cleaned]
         self._cooldown_seconds = cooldown_seconds
         self._cursor = 0
@@ -381,7 +381,7 @@ class ApiKeyPool:
 
     @classmethod
     def from_environment(cls, cooldown_seconds: int = DEFAULT_KEY_COOLDOWN_SECONDS) -> "ApiKeyPool":
-        """Load the single premium API key from PREMIUM_KEY in env.env.
+        """Prefer PREMIUM_KEY, otherwise use GEMINI_API_KEYS from env.env.
 
         The key is read once at call time and never stored anywhere except
         inside genai.Client objects held in memory.  It is never logged,
@@ -391,12 +391,23 @@ class ApiKeyPool:
         route).
         """
         key = os.getenv("PREMIUM_KEY", "").strip()
-        if not key:
+        if key:
+            return cls([key], cooldown_seconds=cooldown_seconds)
+
+        raw_keys = os.getenv("GEMINI_API_KEYS", "").strip()
+        if not raw_keys:
             raise ValueError(
-                "PREMIUM_KEY is not set or empty in env.env. "
-                "Add the line:  PREMIUM_KEY=your_key_here"
+                "PREMIUM_KEY is not set and GEMINI_API_KEYS is empty in env.env. "
+                "Add PREMIUM_KEY=your_key_here or GEMINI_API_KEYS=key1,key2"
             )
-        return cls([key], cooldown_seconds=cooldown_seconds)
+
+        keys = [k.strip() for k in re.split(r"[,;\n]+", raw_keys) if k.strip()]
+        if not keys:
+            raise ValueError(
+                "GEMINI_API_KEYS is set but contains no usable keys. "
+                "Use a comma-separated list: GEMINI_API_KEYS=key1,key2"
+            )
+        return cls(keys, cooldown_seconds=cooldown_seconds)
 
     def acquire(self) -> _ApiKeyState:
         now = time.time()
