@@ -857,21 +857,7 @@ def merge_students(
     source_inscriptions = db.query(Inscription).filter(Inscription.etudiant_id == source.id).all()
     for source_inscription in source_inscriptions:
         target_inscription = (
-def _collect_student_level_year_data(
-    db: Session,
-    *,
-    student_id: UUID | str,
-) -> list[dict[str, Any]]:
-    student_uuid = _as_uuid(student_id)
-    if student_uuid is None:
-        raise ValueError("Student id is required")
-    inscriptions = (
-        db.query(Inscription)
-        .join(Formation, Formation.id == Inscription.formation_id)
-        .join(AnneeUniversitaire, AnneeUniversitaire.id == Formation.annee_univ_id)
-        .filter(Inscription.etudiant_id == student_uuid)
-        .all()
-    )
+            db.query(Inscription)
             .filter(
                 Inscription.etudiant_id == target.id,
                 Inscription.formation_id == source_inscription.formation_id,
