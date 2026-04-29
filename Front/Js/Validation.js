@@ -21,8 +21,11 @@
   var editBtnLabel = document.getElementById('editBtnLabel');
   var editBanner = document.getElementById('editBanner');
   var tableActions = document.getElementById('tableActions');
+  var addStudentBtn = document.getElementById('addStudentBtn');
+  var removeStudentBtn = document.getElementById('removeStudentBtn');
   var addModuleBtn = document.getElementById('addModuleBtn');
   var removeModuleBtn = document.getElementById('removeModuleBtn');
+  var removeMatiereBtn = document.getElementById('removeMatiereBtn');
   var addMatiereBtn = document.getElementById('addMatiereBtn');
   var previewCard = document.querySelector('.pdf-placeholder');
   var previewSurface = document.getElementById('previewSurface');
@@ -1274,11 +1277,20 @@
 
   function updateEditControlsForPage(pageType) {
     var isMatieres = pageType === 'table_de_matieres';
+    if (addStudentBtn) {
+      addStudentBtn.style.display = editMode && !isMatieres ? 'inline-flex' : 'none';
+    }
+    if (removeStudentBtn) {
+      removeStudentBtn.style.display = editMode && !isMatieres ? 'inline-flex' : 'none';
+    }
     if (addModuleBtn) {
       addModuleBtn.style.display = editMode && !isMatieres ? 'inline-flex' : 'none';
     }
     if (removeModuleBtn) {
       removeModuleBtn.style.display = editMode && !isMatieres ? 'inline-flex' : 'none';
+    }
+    if (removeMatiereBtn) {
+      removeMatiereBtn.style.display = editMode && isMatieres ? 'inline-flex' : 'none';
     }
     if (addMatiereBtn) {
       addMatiereBtn.style.display = editMode && isMatieres ? 'inline-flex' : 'none';
@@ -1453,6 +1465,173 @@
     syncTableActionsWidth();
     refreshModuleValidationState();
     requestAutosave('add-matiere', false);
+  }
+
+  function removeMatiereRow() {
+    if (!editMode) {
+      return;
+    }
+    var page = getCurrentPage();
+    if (!page || !page.result || String(page.result.type || '') !== 'table_de_matieres') {
+      return;
+    }
+
+    var rows = Array.prototype.slice.call(tableBody.querySelectorAll('tr[data-matiere-index]'));
+    if (!rows.length) {
+      return;
+    }
+
+    var row = rows[rows.length - 1];
+    if (row && row.parentNode === tableBody) {
+      tableBody.removeChild(row);
+    }
+
+    applyEditMode(true);
+    syncTableActionsWidth();
+    refreshModuleValidationState();
+    requestAutosave('remove-matiere', false);
+  }
+
+  function appendEmptyStudentRows(studentIndex, moduleCount) {
+    var rowS1 = document.createElement('tr');
+    rowS1.dataset.studentIndex = String(studentIndex);
+    rowS1.dataset.sem = 'S1';
+
+    var nomCell = createEditableCell('', 'nom');
+    nomCell.rowSpan = 2;
+    nomCell.style.verticalAlign = 'middle';
+
+    var prenomCell = createEditableCell('', 'prenom');
+    prenomCell.rowSpan = 2;
+    prenomCell.style.verticalAlign = 'middle';
+
+    var matriculeCell = createEditableCell('', 'matricule');
+    matriculeCell.rowSpan = 2;
+    matriculeCell.style.verticalAlign = 'middle';
+
+    rowS1.appendChild(nomCell);
+    rowS1.appendChild(prenomCell);
+    rowS1.appendChild(matriculeCell);
+    rowS1.appendChild(createEditableCell('S1', 'period', 'cell-sem'));
+
+    for (var moduleIndex = 0; moduleIndex < moduleCount; moduleIndex += 1) {
+      rowS1.appendChild(createEditableCell('', 'module_' + moduleIndex + '_s1'));
+    }
+
+    var avgS1Cell = createEditableCell('', 'avg_s1', 'cell-avg');
+    var rankS1Cell = createEditableCell('', 'rank_s1', 'cell-rank');
+    var annualAvgCell = createEditableCell('', 'annual_avg', 'cell-annual-avg');
+    annualAvgCell.rowSpan = 2;
+    var annualRankCell = createEditableCell('', 'annual_rank', 'cell-annual-rank');
+    annualRankCell.rowSpan = 2;
+    var juneDecisionCell = createEditableCell('', 'decision_june');
+    juneDecisionCell.rowSpan = 2;
+    var stageCell = createEditableCell('', 'stage');
+    stageCell.rowSpan = 2;
+    var finalDecisionCell = createEditableCell('', 'decision_finale');
+    finalDecisionCell.rowSpan = 2;
+    var diplomaCell = createEditableCell('', 'diploma');
+    diplomaCell.rowSpan = 2;
+
+    rowS1.appendChild(avgS1Cell);
+    rowS1.appendChild(rankS1Cell);
+    rowS1.appendChild(annualAvgCell);
+    rowS1.appendChild(annualRankCell);
+    rowS1.appendChild(juneDecisionCell);
+    rowS1.appendChild(stageCell);
+    rowS1.appendChild(finalDecisionCell);
+    rowS1.appendChild(diplomaCell);
+
+    var rowS2 = document.createElement('tr');
+    rowS2.dataset.studentIndex = String(studentIndex);
+    rowS2.dataset.sem = 'S2';
+    rowS2.appendChild(createEditableCell('S2', 'period', 'cell-sem'));
+
+    for (var moduleIndexS2 = 0; moduleIndexS2 < moduleCount; moduleIndexS2 += 1) {
+      rowS2.appendChild(createEditableCell('', 'module_' + moduleIndexS2 + '_s2'));
+    }
+
+    var avgS2Cell = createEditableCell('', 'avg_s2', 'cell-avg');
+    var rankS2Cell = createEditableCell('', 'rank_s2', 'cell-rank');
+    rowS2.appendChild(avgS2Cell);
+    rowS2.appendChild(rankS2Cell);
+
+    tableBody.appendChild(rowS1);
+    tableBody.appendChild(rowS2);
+  }
+
+  function addStudentRows() {
+    if (!editMode) {
+      return;
+    }
+    var page = getCurrentPage();
+    if (!page || !page.result || String(page.result.type || '') === 'table_de_matieres') {
+      return;
+    }
+
+    var placeholder = tableBody.querySelector('tr:not([data-student-index]) td[colspan]');
+    if (placeholder && placeholder.parentNode) {
+      tableBody.innerHTML = '';
+    }
+
+    var studentRows = Array.prototype.slice.call(tableBody.querySelectorAll('tr[data-student-index]'));
+    var maxStudentIndex = -1;
+    studentRows.forEach(function (row) {
+      var parsed = Number(row.dataset.studentIndex);
+      if (Number.isFinite(parsed) && parsed > maxStudentIndex) {
+        maxStudentIndex = parsed;
+      }
+    });
+
+    var nextStudentIndex = maxStudentIndex + 1;
+    var moduleCount = collectModuleDefinitionsFromHeader().length;
+    appendEmptyStudentRows(nextStudentIndex, moduleCount);
+
+    applyEditMode(true);
+    syncTableActionsWidth();
+    refreshModuleValidationState();
+    requestAutosave('add-student', false);
+  }
+
+  function removeStudentRows() {
+    if (!editMode) {
+      return;
+    }
+    var page = getCurrentPage();
+    if (!page || !page.result || String(page.result.type || '') === 'table_de_matieres') {
+      return;
+    }
+
+    var studentRows = Array.prototype.slice.call(tableBody.querySelectorAll('tr[data-student-index]'));
+    if (!studentRows.length) {
+      return;
+    }
+
+    var maxStudentIndex = null;
+    studentRows.forEach(function (row) {
+      var parsed = Number(row.dataset.studentIndex);
+      if (!Number.isFinite(parsed)) {
+        return;
+      }
+      if (maxStudentIndex == null || parsed > maxStudentIndex) {
+        maxStudentIndex = parsed;
+      }
+    });
+
+    if (maxStudentIndex == null) {
+      return;
+    }
+
+    tableBody.querySelectorAll('tr[data-student-index="' + maxStudentIndex + '"]').forEach(function (row) {
+      if (row.parentNode === tableBody) {
+        tableBody.removeChild(row);
+      }
+    });
+
+    applyEditMode(true);
+    syncTableActionsWidth();
+    refreshModuleValidationState();
+    requestAutosave('remove-student', false);
   }
 
   function addModuleColumn() {
@@ -3389,6 +3568,20 @@
       });
     }
 
+    if (addStudentBtn) {
+      addStudentBtn.addEventListener('click', function (evt) {
+        evt.preventDefault();
+        addStudentRows();
+      });
+    }
+
+    if (removeStudentBtn) {
+      removeStudentBtn.addEventListener('click', function (evt) {
+        evt.preventDefault();
+        removeStudentRows();
+      });
+    }
+
     if (addModuleBtn) {
       addModuleBtn.addEventListener('click', function (evt) {
         evt.preventDefault();
@@ -3400,6 +3593,13 @@
       removeModuleBtn.addEventListener('click', function (evt) {
         evt.preventDefault();
         removeModuleColumn();
+      });
+    }
+
+    if (removeMatiereBtn) {
+      removeMatiereBtn.addEventListener('click', function (evt) {
+        evt.preventDefault();
+        removeMatiereRow();
       });
     }
 
