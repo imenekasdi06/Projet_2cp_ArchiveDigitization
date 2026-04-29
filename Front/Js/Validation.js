@@ -1004,7 +1004,7 @@
         nom: split.nom,
         prenom: split.prenom,
         matricule: student.matricule || null,
-        section_group: getStudentGroupValue(student) || getStudentGroupValue(result),
+        section_group: getStudentGroupValue(student),
         modules: (Array.isArray(result.modules) ? result.modules : []).map(function (module) {
           return {
             code: module.code || module.name || module.module || '',
@@ -1070,7 +1070,7 @@
           nom: student.nom || '',
           prenom: student.prenom || '',
           matricule: student.matricule || null,
-          section_group: getStudentGroupValue(student) || getStudentGroupValue(result),
+          section_group: getStudentGroupValue(student),
           modules: (Array.isArray(student.modules) ? student.modules : []).map(function (module) {
             return {
               code: module.code || module.name || module.module || '',
@@ -1116,7 +1116,7 @@
           nom: student.nom || '',
           prenom: student.prenom || '',
           matricule: null,
-          section_group: getStudentGroupValue(student) || getStudentGroupValue(result),
+          section_group: getStudentGroupValue(student),
           modules: [],
           decision: student.decision || null,
           avg_s1: null,
@@ -1334,7 +1334,6 @@
       student.groupNumber,
       student.group,
       student.groupe,
-      student.section,
       student.sg,
     ];
     for (var i = 0; i < candidates.length; i += 1) {
