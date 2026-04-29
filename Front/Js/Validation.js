@@ -55,6 +55,8 @@
   var previewImageUrl = null;
   var previewModalOpen = false;
   var currentPageType = 'unknown';
+  var moduleDragSourceIndex = null;
+  var moduleDragTargetIndex = null;
   var moduleValidationHighlightCount = 0;
   var moduleValidationIssuesByPageKey = {};
   var autosaveDebounceMs = 350;
@@ -1002,6 +1004,7 @@
         nom: split.nom,
         prenom: split.prenom,
         matricule: student.matricule || null,
+        section_group: getStudentGroupValue(student) || getStudentGroupValue(result),
         modules: (Array.isArray(result.modules) ? result.modules : []).map(function (module) {
           return {
             code: module.code || module.name || module.module || '',
@@ -1067,6 +1070,7 @@
           nom: student.nom || '',
           prenom: student.prenom || '',
           matricule: student.matricule || null,
+          section_group: getStudentGroupValue(student) || getStudentGroupValue(result),
           modules: (Array.isArray(student.modules) ? student.modules : []).map(function (module) {
             return {
               code: module.code || module.name || module.module || '',
@@ -1112,6 +1116,7 @@
           nom: student.nom || '',
           prenom: student.prenom || '',
           matricule: null,
+          section_group: getStudentGroupValue(student) || getStudentGroupValue(result),
           modules: [],
           decision: student.decision || null,
           avg_s1: null,
@@ -1224,6 +1229,7 @@
     th.style.color = '#085454';
     th.style.minWidth = '52px';
     th.style.fontSize = '9.5px';
+    th.draggable = false;
     th.dataset.moduleIndex = String(index);
     th.dataset.moduleCoefficient = moduleDef && moduleDef.coefficient != null ? String(moduleDef.coefficient) : '';
 
@@ -1275,6 +1281,222 @@
     });
   }
 
+  function getModuleIndexFromTarget(target) {
+    var node = target;
+    if (node && node.nodeType === 3) {
+      node = node.parentElement;
+    }
+    if (!node || typeof node.closest !== 'function') {
+      return null;
+    }
+
+    var moduleHeader = node.closest('th[data-module-index], .module-label[data-module-index]');
+    if (moduleHeader && moduleHeader.dataset) {
+      var index = Number(moduleHeader.dataset.moduleIndex);
+      if (Number.isInteger(index) && index >= 0) {
+        return index;
+      }
+    }
+
+    var bodyCell = node.closest('td[data-field]');
+    if (!bodyCell || !bodyCell.dataset) {
+      return null;
+    }
+    var field = String(bodyCell.dataset.field || '');
+    var match = field.match(/^module_(\d+)_(s1|s2)$/i);
+    if (!match) {
+      return null;
+    }
+    return Number(match[1]);
+  }
+
+  function reindexModuleHeaderDatasets() {
+    getModuleHeaderCells().forEach(function (cell, index) {
+      cell.dataset.moduleIndex = String(index);
+      var label = cell.querySelector('.module-label');
+      if (label) {
+        label.dataset.moduleIndex = String(index);
+      }
+    });
+  }
+
+  function getStudentGroupValue(studentObj) {
+    var student = studentObj || {};
+    var metadata = student && student.metadata && typeof student.metadata === 'object' ? student.metadata : {};
+    var candidates = [
+      metadata.sousGroupe,
+      metadata.sous_groupe,
+      metadata.group,
+      student.sousGroupe,
+      student.section_group,
+      student.sectionGroup,
+      student.group_number,
+      student.groupNumber,
+      student.group,
+      student.groupe,
+      student.section,
+      student.sg,
+    ];
+    for (var i = 0; i < candidates.length; i += 1) {
+      var value = candidates[i];
+      if (value == null) {
+        continue;
+      }
+      var text = String(value).trim();
+      if (text) {
+        return text;
+      }
+    }
+    return '';
+  }
+
+  function reorderArrayOneStep(items, fromIndex, toIndex) {
+    var list = Array.isArray(items) ? items.slice() : [];
+    if (fromIndex < 0 || fromIndex >= list.length || toIndex < 0 || toIndex >= list.length || fromIndex === toIndex) {
+      return list;
+    }
+    var moved = list.splice(fromIndex, 1)[0];
+    list.splice(toIndex, 0, moved);
+    return list;
+  }
+
+  function moveModuleColumn(fromIndex, toIndex) {
+    if (!editMode) {
+      return;
+    }
+    var page = getCurrentPage();
+    if (!page || !page.result || String(page.result.type || '') === 'table_de_matieres') {
+      return;
+    }
+
+    var moduleDefs = collectModuleDefinitionsFromHeader();
+    var moduleCount = moduleDefs.length;
+    if (moduleCount < 2) {
+      return;
+    }
+
+    var from = Number(fromIndex);
+    var to = Number(toIndex);
+    if (!Number.isInteger(from) || !Number.isInteger(to)) {
+      return;
+    }
+    if (from < 0 || from >= moduleCount || to < 0 || to >= moduleCount || from === to) {
+      return;
+    }
+
+    persistCurrentPageEditsLocally();
+
+    var reorderedDefs = reorderArrayOneStep(collectModuleDefinitionsFromHeader(), from, to);
+    page.result.modules = toResultModules(reorderedDefs);
+
+    var rows = Array.prototype.slice.call(tableBody.querySelectorAll('tr[data-student-index]'));
+    rows.forEach(function (row) {
+      var sem = String(row.dataset.sem || '').toLowerCase();
+      if (!sem) {
+        return;
+      }
+      var moduleCells = [];
+      for (var i = 0; i < moduleCount; i += 1) {
+        moduleCells.push(row.querySelector('td[data-field="module_' + i + '_' + sem + '"]'));
+      }
+      if (!moduleCells.every(function (cell) { return !!cell; })) {
+        return;
+      }
+      var reorderedCells = reorderArrayOneStep(moduleCells, from, to);
+      var anchor = row.querySelector('td[data-field="avg_s1"], td[data-field="avg_s2"]');
+      reorderedCells.forEach(function (cell, index) {
+        cell.dataset.field = 'module_' + index + '_' + sem;
+        row.insertBefore(cell, anchor || null);
+      });
+    });
+
+    var topRow = tableHead ? tableHead.querySelector('tr') : null;
+    var subRow = tableHead ? tableHead.querySelector('tr:nth-child(2)') : null;
+    if (topRow && subRow) {
+      var topModuleHeaders = Array.prototype.slice.call(topRow.querySelectorAll('th[data-module-index]'));
+      var subCells = Array.prototype.slice.call(subRow.querySelectorAll('th'));
+      var subModuleHeaders = subCells.slice(5, 5 + moduleCount);
+      var reorderedTop = reorderArrayOneStep(topModuleHeaders, from, to);
+      var reorderedSub = reorderArrayOneStep(subModuleHeaders, from, to);
+      var topAnchor = topRow.children[3 + moduleCount] || null;
+      var subAnchor = subRow.children[5 + moduleCount] || null;
+
+      reorderedTop.forEach(function (cell) {
+        topRow.insertBefore(cell, topAnchor);
+      });
+      reorderedSub.forEach(function (cell) {
+        subRow.insertBefore(cell, subAnchor);
+      });
+    }
+
+    reindexModuleHeaderDatasets();
+    persistCurrentPageEditsLocally();
+    syncTableActionsWidth();
+    refreshModuleValidationState();
+    requestAutosave('move-module-column', false);
+  }
+
+  function onModuleHeaderDragStart(evt) {
+    if (!editMode) {
+      return;
+    }
+    var index = getModuleIndexFromTarget(evt.target);
+    if (index == null) {
+      return;
+    }
+    moduleDragSourceIndex = index;
+    moduleDragTargetIndex = index;
+    if (evt.dataTransfer) {
+      evt.dataTransfer.effectAllowed = 'move';
+      evt.dataTransfer.setData('text/plain', String(index));
+    }
+  }
+
+  function onModuleHeaderDragOver(evt) {
+    if (!editMode || moduleDragSourceIndex == null) {
+      return;
+    }
+    var index = getModuleIndexFromTarget(evt.target);
+    if (index == null) {
+      return;
+    }
+    moduleDragTargetIndex = index;
+    evt.preventDefault();
+    if (evt.dataTransfer) {
+      evt.dataTransfer.dropEffect = 'move';
+    }
+  }
+
+  function onModuleHeaderDrop(evt) {
+    if (!editMode) {
+      return;
+    }
+    evt.preventDefault();
+    var source = moduleDragSourceIndex;
+    var target = moduleDragTargetIndex;
+    if (source == null) {
+      if (evt.dataTransfer) {
+        var raw = evt.dataTransfer.getData('text/plain');
+        var parsed = Number(raw);
+        if (Number.isInteger(parsed)) {
+          source = parsed;
+        }
+      }
+    }
+    if (target == null) {
+      target = getModuleIndexFromTarget(evt.target);
+    }
+    if (source == null || target == null || source === target) {
+      return;
+    }
+    moveModuleColumn(source, target);
+  }
+
+  function onModuleHeaderDragEnd() {
+    moduleDragSourceIndex = null;
+    moduleDragTargetIndex = null;
+  }
+
   function updateEditControlsForPage(pageType) {
     var isMatieres = pageType === 'table_de_matieres';
     if (addStudentBtn) {
@@ -1298,6 +1520,10 @@
     if (tableActions) {
       tableActions.classList.toggle('visible', editMode);
     }
+    var draggable = editMode && !isMatieres;
+    getModuleHeaderCells().forEach(function (cell) {
+      cell.draggable = draggable;
+    });
   }
 
   function syncTableActionsWidth() {
@@ -1319,6 +1545,7 @@
     var topRow = document.createElement('tr');
     appendHeadCell(topRow, 'th-group', 'Student Information', { colSpan: 3, style: { color: '#5F049C' } });
     appendHeadCell(topRow, 'th-group', 'Period', { style: { color: '#07A1A1' } });
+    appendHeadCell(topRow, 'th-group', 'S/G', { style: { color: '#0A3A81', minWidth: '50px' } });
 
     modules.forEach(function (moduleDef, moduleIndex) {
       topRow.appendChild(buildModuleHeaderCell(moduleDef, moduleIndex));
@@ -1340,6 +1567,7 @@
     appendHeadCell(subRow, 'th-sub', 'Last Name', { style: { color: '#0F5E9E' } });
     appendHeadCell(subRow, 'th-sub', 'First Name', { style: { color: '#0A3A81' } });
     appendHeadCell(subRow, 'th-sub', 'Matricule', { style: { color: '#840A94' } });
+    appendHeadCell(subRow, 'th-sub', '');
     appendHeadCell(subRow, 'th-sub', '');
     modules.forEach(function () {
       appendHeadCell(subRow, 'th-sub', '');
@@ -1513,6 +1741,10 @@
     rowS1.appendChild(prenomCell);
     rowS1.appendChild(matriculeCell);
     rowS1.appendChild(createEditableCell('S1', 'period', 'cell-sem'));
+    var sectionGroupCell = createEditableCell('', 'section_group');
+    sectionGroupCell.rowSpan = 2;
+    sectionGroupCell.style.verticalAlign = 'middle';
+    rowS1.appendChild(sectionGroupCell);
 
     for (var moduleIndex = 0; moduleIndex < moduleCount; moduleIndex += 1) {
       rowS1.appendChild(createEditableCell('', 'module_' + moduleIndex + '_s1'));
@@ -1657,13 +1889,13 @@
       return;
     }
 
-    var insertIndexTop = 2 + newIndex;
+    var insertIndexTop = 3 + newIndex;
     var moduleTh = buildModuleHeaderCell(newDef, newIndex);
     topRow.insertBefore(moduleTh, topRow.children[insertIndexTop] || null);
 
     var subTh = document.createElement('th');
     subTh.className = 'th-sub';
-    var insertIndexSub = 4 + newIndex;
+    var insertIndexSub = 5 + newIndex;
     subRow.insertBefore(subTh, subRow.children[insertIndexSub] || null);
 
     tableBody.querySelectorAll('tr[data-student-index]').forEach(function (row) {
@@ -1708,11 +1940,11 @@
       return;
     }
 
-    if (topRow.children.length > 2 + removeIndex) {
-      topRow.removeChild(topRow.children[2 + removeIndex]);
+    if (topRow.children.length > 3 + removeIndex) {
+      topRow.removeChild(topRow.children[3 + removeIndex]);
     }
-    if (subRow.children.length > 4 + removeIndex) {
-      subRow.removeChild(subRow.children[4 + removeIndex]);
+    if (subRow.children.length > 5 + removeIndex) {
+      subRow.removeChild(subRow.children[5 + removeIndex]);
     }
 
     tableBody.querySelectorAll('tr[data-student-index]').forEach(function (row) {
@@ -1734,7 +1966,7 @@
   }
 
   function getTableColumnCount(moduleCount) {
-    return 12 + Number(moduleCount || 0);
+    return 13 + Number(moduleCount || 0);
   }
 
   function formatModuleList(rawModules, expectedLength) {
@@ -2178,6 +2410,10 @@
       rowS1.appendChild(prenomCell);
       rowS1.appendChild(matriculeCell);
       rowS1.appendChild(createEditableCell('S1', 'period', 'cell-sem'));
+      var sectionGroupCell = createEditableCell(getStudentGroupValue(student), 'section_group');
+      sectionGroupCell.rowSpan = 2;
+      sectionGroupCell.style.verticalAlign = 'middle';
+      rowS1.appendChild(sectionGroupCell);
 
       modules.forEach(function (module, moduleIndex) {
         var moduleS1Cell = createEditableCell(formatOptionalRawValue(module.s1, module.s1ExplicitEmpty), 'module_' + moduleIndex + '_s1');
@@ -2246,6 +2482,8 @@
   }
 
   function renderSelectedPage() {
+    moduleDragSourceIndex = null;
+    moduleDragTargetIndex = null;
     renderPreview();
     try {
       renderMetadata();
@@ -2640,6 +2878,7 @@
           nom: '',
           prenom: '',
           matricule: null,
+          section_group: '',
           is_first_year: false,
           avg_s1: null,
           avg_s2: null,
@@ -2665,6 +2904,7 @@
         if (field === 'nom') student.nom = value;
         if (field === 'prenom') student.prenom = value;
         if (field === 'matricule') student.matricule = value || null;
+        if (field === 'section_group') student.section_group = value || '';
         if (field === 'avg_s1') {
           var parsedAvgS1 = parseOptionalAcademicCell(value);
           student.avg_s1 = parsedAvgS1.value;
@@ -2741,6 +2981,7 @@
 
     return Object.keys(studentsByIndex).map(function (key) {
       var student = studentsByIndex[key];
+      var groupCode = String(student.section_group || '').trim();
       var modules = moduleDefs.map(function (def, index) {
         var entry = student.modules[index] || {};
         return {
@@ -2760,6 +3001,9 @@
         nom: student.nom,
         prenom: student.prenom,
         matricule: student.matricule,
+        section_group: groupCode || null,
+        group: groupCode || null,
+        metadata: groupCode ? { sousGroupe: groupCode } : {},
         is_first_year: false,
         avg_s1: student.avg_s1,
         avg_s2: student.avg_s2,
@@ -3308,6 +3552,32 @@
     var students = collectStudentsFromTable();
     if (students.length || opts.allowEmptyStudents === true) {
       result.students = students;
+
+      var resultType = String(result.type || '').toLowerCase();
+      if (resultType === 'multiple_students') {
+        result.students = (Array.isArray(result.students) ? result.students : []).map(function (studentItem) {
+          var item = studentItem || {};
+          var groupCode = String(
+            getStudentGroupValue(item) ||
+            item.section_group ||
+            item.group ||
+            ((item.metadata && item.metadata.sousGroupe) || '')
+          ).trim();
+          var metadata = item.metadata && typeof item.metadata === 'object' ? item.metadata : {};
+          metadata.sousGroupe = groupCode || '1';
+          item.metadata = metadata;
+          item.group = groupCode || '1';
+          item.section_group = groupCode || null;
+          return item;
+        });
+      } else if (resultType === 'single_student') {
+        var firstStudent = Array.isArray(result.students) && result.students.length ? result.students[0] : null;
+        var singleGroupCode = firstStudent ? String(getStudentGroupValue(firstStudent) || '').trim() : '';
+        if (!result.student || typeof result.student !== 'object') {
+          result.student = {};
+        }
+        result.student.group = singleGroupCode || String(result.student.group || '1').trim() || '1';
+      }
     }
 
     return { page: page, record: record };
@@ -3652,6 +3922,10 @@
     if (tableHead) {
       tableHead.addEventListener('input', onValidationEditableInput);
       tableHead.addEventListener('focusout', onValidationEditableFocusOut);
+      tableHead.addEventListener('dragstart', onModuleHeaderDragStart);
+      tableHead.addEventListener('dragover', onModuleHeaderDragOver);
+      tableHead.addEventListener('drop', onModuleHeaderDrop);
+      tableHead.addEventListener('dragend', onModuleHeaderDragEnd);
     }
 
     [metaYear, metaLevel, metaSpec, metaTitle].forEach(function (el) {
