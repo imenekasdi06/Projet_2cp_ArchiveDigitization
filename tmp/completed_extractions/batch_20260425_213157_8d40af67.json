@@ -34,7 +34,10 @@
               "semestre1_rang": null,
               "semestre2_rang": null,
               "general_rang": null
-            }
+            },
+            "title": "AH",
+            "modules": [],
+            "students": []
           },
           "error": null
         },
@@ -45,8 +48,8 @@
           "result": {
             "type": "table_de_matieres",
             "sectionCode": null,
-            "annee": null,
-            "anneeEtude": "2 ANNEE ANALYSTE HARDWARE",
+            "annee": "1979-1980",
+            "anneeEtude": "2",
             "matieres": [
               {
                 "abrev": "ANG",
@@ -177,7 +180,9 @@
               "semestre1_rang": null,
               "semestre2_rang": null,
               "general_rang": null
-            }
+            },
+            "section": "AH",
+            "title": "AH"
           },
           "error": null
         },
@@ -188,498 +193,922 @@
           "result": {
             "type": "multiple_students",
             "sectionCode": null,
-            "annee": "1979 / 1980",
+            "annee": "1979-1980",
             "anneeEtude": "2",
-            "section": "ANALYSTE",
+            "section": "AH",
             "option": "HARDWARE",
             "students": [
               {
                 "nom": "BELALA",
                 "prenom": "AMOR",
                 "matricule": null,
-                "metadata": {
-                  "semestre": null,
-                  "sousGroupe": null,
-                  "autresChamps": {}
-                },
+                "is_first_year": false,
+                "avg_s1": 11.52,
+                "avg_s2": 11.76,
+                "annual_avg": 11.64,
+                "rank_s1": 9,
+                "rank_s2": 6,
+                "annual_rank": 8,
+                "avg_s1_source": "extracted",
+                "avg_s2_source": "extracted",
+                "annual_avg_source": "extracted",
+                "rank_s1_source": "extracted",
+                "rank_s2_source": "extracted",
+                "annual_rank_source": "extracted",
+                "avg_s1_explicit_empty": false,
+                "avg_s2_explicit_empty": false,
+                "annual_avg_explicit_empty": false,
+                "rank_s1_explicit_empty": false,
+                "rank_s2_explicit_empty": false,
+                "annual_rank_explicit_empty": false,
+                "decision_june": "admis",
+                "stage": "13",
+                "final_decision": "admis",
+                "diploma": null,
                 "modules": [
                   {
-                    "code": "ANG",
+                    "name": "ANG",
+                    "coef": null,
                     "noteS1": 12.25,
-                    "noteS2": 10.58
+                    "noteS2": 10.58,
+                    "noteS1ExplicitEmpty": false,
+                    "noteS2ExplicitEmpty": false,
+                    "noteS1Text": "12.25",
+                    "noteS2Text": "10.58",
+                    "noteS1Source": "missing",
+                    "noteS2Source": "missing"
                   },
                   {
-                    "code": "STR",
+                    "name": "STR",
+                    "coef": null,
                     "noteS1": 11.75,
-                    "noteS2": 12.58
+                    "noteS2": 12.58,
+                    "noteS1ExplicitEmpty": false,
+                    "noteS2ExplicitEmpty": false,
+                    "noteS1Text": "11.75",
+                    "noteS2Text": "12.58",
+                    "noteS1Source": "missing",
+                    "noteS2Source": "missing"
                   },
                   {
-                    "code": "ELE",
+                    "name": "ELE",
+                    "coef": null,
                     "noteS1": 9.06,
-                    "noteS2": 12.04
+                    "noteS2": 12.04,
+                    "noteS1ExplicitEmpty": false,
+                    "noteS2ExplicitEmpty": false,
+                    "noteS1Text": "9.06",
+                    "noteS2Text": "12.04",
+                    "noteS1Source": "missing",
+                    "noteS2Source": "missing"
                   },
                   {
-                    "code": "STA",
+                    "name": "STA",
+                    "coef": null,
                     "noteS1": 10.75,
-                    "noteS2": 11.5
+                    "noteS2": 11.5,
+                    "noteS1ExplicitEmpty": false,
+                    "noteS2ExplicitEmpty": false,
+                    "noteS1Text": "10.75",
+                    "noteS2Text": "11.5",
+                    "noteS1Source": "missing",
+                    "noteS2Source": "missing"
                   },
                   {
-                    "code": "ALM",
+                    "name": "ALM",
+                    "coef": null,
                     "noteS1": 8.5,
-                    "noteS2": 12.0
+                    "noteS2": 12,
+                    "noteS1ExplicitEmpty": false,
+                    "noteS2ExplicitEmpty": false,
+                    "noteS1Text": "8.5",
+                    "noteS2Text": "12",
+                    "noteS1Source": "missing",
+                    "noteS2Source": "missing"
                   },
                   {
-                    "code": "ASS",
+                    "name": "ASS",
+                    "coef": null,
                     "noteS1": 11.47,
-                    "noteS2": 11.75
+                    "noteS2": 11.75,
+                    "noteS1ExplicitEmpty": false,
+                    "noteS2ExplicitEmpty": false,
+                    "noteS1Text": "11.47",
+                    "noteS2Text": "11.75",
+                    "noteS1Source": "missing",
+                    "noteS2Source": "missing"
                   },
                   {
-                    "code": "FBR",
+                    "name": "FBR",
+                    "coef": null,
                     "noteS1": 10.02,
-                    "noteS2": null
+                    "noteS2": null,
+                    "noteS1ExplicitEmpty": false,
+                    "noteS2ExplicitEmpty": false,
+                    "noteS1Text": "10.02",
+                    "noteS2Text": "",
+                    "noteS1Source": "missing",
+                    "noteS2Source": "missing"
                   }
-                ],
-                "moyenne": {
-                  "S1": 11.52,
-                  "S2": 11.76,
-                  "annuel": 11.64
-                },
-                "rang": {
-                  "S1": 9,
-                  "S2": 6,
-                  "annuel": 8
-                },
-                "decisionDeJuin": "admis",
-                "nbrAbs": null,
-                "noteDeStage": 13,
-                "decisionFinaleDuConseil": "admis"
+                ]
               },
               {
                 "nom": "BENTERKI",
                 "prenom": "ABDEL-HAKIM",
                 "matricule": null,
-                "metadata": {
-                  "semestre": null,
-                  "sousGroupe": null,
-                  "autresChamps": {}
-                },
+                "is_first_year": false,
+                "avg_s1": 12.17,
+                "avg_s2": 10.88,
+                "annual_avg": 11.53,
+                "rank_s1": 4,
+                "rank_s2": 10,
+                "annual_rank": 9,
+                "avg_s1_source": "extracted",
+                "avg_s2_source": "extracted",
+                "annual_avg_source": "extracted",
+                "rank_s1_source": "extracted",
+                "rank_s2_source": "extracted",
+                "annual_rank_source": "extracted",
+                "avg_s1_explicit_empty": false,
+                "avg_s2_explicit_empty": false,
+                "annual_avg_explicit_empty": false,
+                "rank_s1_explicit_empty": false,
+                "rank_s2_explicit_empty": false,
+                "annual_rank_explicit_empty": false,
+                "decision_june": "admis",
+                "stage": "12",
+                "final_decision": "admis",
+                "diploma": null,
                 "modules": [
                   {
-                    "code": "ANG",
+                    "name": "ANG",
+                    "coef": null,
                     "noteS1": 11.75,
-                    "noteS2": 10.29
+                    "noteS2": 10.29,
+                    "noteS1ExplicitEmpty": false,
+                    "noteS2ExplicitEmpty": false,
+                    "noteS1Text": "11.75",
+                    "noteS2Text": "10.29",
+                    "noteS1Source": "missing",
+                    "noteS2Source": "missing"
                   },
                   {
-                    "code": "STR",
+                    "name": "STR",
+                    "coef": null,
                     "noteS1": 12.5,
-                    "noteS2": 14.58
+                    "noteS2": 14.58,
+                    "noteS1ExplicitEmpty": false,
+                    "noteS2ExplicitEmpty": false,
+                    "noteS1Text": "12.5",
+                    "noteS2Text": "14.58",
+                    "noteS1Source": "missing",
+                    "noteS2Source": "missing"
                   },
                   {
-                    "code": "ELE",
+                    "name": "ELE",
+                    "coef": null,
                     "noteS1": 10.61,
-                    "noteS2": 12.13
+                    "noteS2": 12.13,
+                    "noteS1ExplicitEmpty": false,
+                    "noteS2ExplicitEmpty": false,
+                    "noteS1Text": "10.61",
+                    "noteS2Text": "12.13",
+                    "noteS1Source": "missing",
+                    "noteS2Source": "missing"
                   },
                   {
-                    "code": "STA",
+                    "name": "STA",
+                    "coef": null,
                     "noteS1": 13.08,
-                    "noteS2": 7.25
+                    "noteS2": 7.25,
+                    "noteS1ExplicitEmpty": false,
+                    "noteS2ExplicitEmpty": false,
+                    "noteS1Text": "13.08",
+                    "noteS2Text": "7.25",
+                    "noteS1Source": "missing",
+                    "noteS2Source": "missing"
                   },
                   {
-                    "code": "ALM",
-                    "noteS1": 11.0,
-                    "noteS2": 9.0
+                    "name": "ALM",
+                    "coef": null,
+                    "noteS1": 11,
+                    "noteS2": 9,
+                    "noteS1ExplicitEmpty": false,
+                    "noteS2ExplicitEmpty": false,
+                    "noteS1Text": "11",
+                    "noteS2Text": "9",
+                    "noteS1Source": "missing",
+                    "noteS2Source": "missing"
                   },
                   {
-                    "code": "ASS",
+                    "name": "ASS",
+                    "coef": null,
                     "noteS1": 10.86,
-                    "noteS2": 11.25
+                    "noteS2": 11.25,
+                    "noteS1ExplicitEmpty": false,
+                    "noteS2ExplicitEmpty": false,
+                    "noteS1Text": "10.86",
+                    "noteS2Text": "11.25",
+                    "noteS1Source": "missing",
+                    "noteS2Source": "missing"
                   },
                   {
-                    "code": "FBR",
+                    "name": "FBR",
+                    "coef": null,
                     "noteS1": 12.57,
-                    "noteS2": null
+                    "noteS2": null,
+                    "noteS1ExplicitEmpty": false,
+                    "noteS2ExplicitEmpty": false,
+                    "noteS1Text": "12.57",
+                    "noteS2Text": "",
+                    "noteS1Source": "missing",
+                    "noteS2Source": "missing"
                   }
-                ],
-                "moyenne": {
-                  "S1": 12.17,
-                  "S2": 10.88,
-                  "annuel": 11.53
-                },
-                "rang": {
-                  "S1": 4,
-                  "S2": 10,
-                  "annuel": 9
-                },
-                "decisionDeJuin": "admis",
-                "nbrAbs": null,
-                "noteDeStage": 12,
-                "decisionFinaleDuConseil": "admis"
+                ]
               },
               {
                 "nom": "BOUMAZA",
                 "prenom": "MOUFFOK",
                 "matricule": null,
-                "metadata": {
-                  "semestre": null,
-                  "sousGroupe": null,
-                  "autresChamps": {}
-                },
+                "is_first_year": false,
+                "avg_s1": 11.83,
+                "avg_s2": 13.07,
+                "annual_avg": 12.45,
+                "rank_s1": 5,
+                "rank_s2": 2,
+                "annual_rank": 2,
+                "avg_s1_source": "extracted",
+                "avg_s2_source": "extracted",
+                "annual_avg_source": "extracted",
+                "rank_s1_source": "extracted",
+                "rank_s2_source": "extracted",
+                "annual_rank_source": "extracted",
+                "avg_s1_explicit_empty": false,
+                "avg_s2_explicit_empty": false,
+                "annual_avg_explicit_empty": false,
+                "rank_s1_explicit_empty": false,
+                "rank_s2_explicit_empty": false,
+                "annual_rank_explicit_empty": false,
+                "decision_june": "admis",
+                "stage": "13",
+                "final_decision": "admis",
+                "diploma": null,
                 "modules": [
                   {
-                    "code": "ANG",
+                    "name": "ANG",
+                    "coef": null,
                     "noteS1": 13.05,
-                    "noteS2": 10.62
+                    "noteS2": 10.62,
+                    "noteS1ExplicitEmpty": false,
+                    "noteS2ExplicitEmpty": false,
+                    "noteS1Text": "13.05",
+                    "noteS2Text": "10.62",
+                    "noteS1Source": "missing",
+                    "noteS2Source": "missing"
                   },
                   {
-                    "code": "STR",
+                    "name": "STR",
+                    "coef": null,
                     "noteS1": 13.75,
-                    "noteS2": 14.3
+                    "noteS2": 14.3,
+                    "noteS1ExplicitEmpty": false,
+                    "noteS2ExplicitEmpty": false,
+                    "noteS1Text": "13.75",
+                    "noteS2Text": "14.3",
+                    "noteS1Source": "missing",
+                    "noteS2Source": "missing"
                   },
                   {
-                    "code": "ELE",
+                    "name": "ELE",
+                    "coef": null,
                     "noteS1": 9.72,
-                    "noteS2": 14.37
+                    "noteS2": 14.37,
+                    "noteS1ExplicitEmpty": false,
+                    "noteS2ExplicitEmpty": false,
+                    "noteS1Text": "9.72",
+                    "noteS2Text": "14.37",
+                    "noteS1Source": "missing",
+                    "noteS2Source": "missing"
                   },
                   {
-                    "code": "STA",
+                    "name": "STA",
+                    "coef": null,
                     "noteS1": 13.25,
-                    "noteS2": 12.25
+                    "noteS2": 12.25,
+                    "noteS1ExplicitEmpty": false,
+                    "noteS2ExplicitEmpty": false,
+                    "noteS1Text": "13.25",
+                    "noteS2Text": "12.25",
+                    "noteS1Source": "missing",
+                    "noteS2Source": "missing"
                   },
                   {
-                    "code": "ALM",
+                    "name": "ALM",
+                    "coef": null,
                     "noteS1": 9.5,
-                    "noteS2": 11.0
+                    "noteS2": 11,
+                    "noteS1ExplicitEmpty": false,
+                    "noteS2ExplicitEmpty": false,
+                    "noteS1Text": "9.5",
+                    "noteS2Text": "11",
+                    "noteS1Source": "missing",
+                    "noteS2Source": "missing"
                   },
                   {
-                    "code": "ASS",
+                    "name": "ASS",
+                    "coef": null,
                     "noteS1": 12.37,
-                    "noteS2": 14.5
+                    "noteS2": 14.5,
+                    "noteS1ExplicitEmpty": false,
+                    "noteS2ExplicitEmpty": false,
+                    "noteS1Text": "12.37",
+                    "noteS2Text": "14.5",
+                    "noteS1Source": "missing",
+                    "noteS2Source": "missing"
                   },
                   {
-                    "code": "FBR",
+                    "name": "FBR",
+                    "coef": null,
                     "noteS1": 13.32,
-                    "noteS2": null
+                    "noteS2": null,
+                    "noteS1ExplicitEmpty": false,
+                    "noteS2ExplicitEmpty": false,
+                    "noteS1Text": "13.32",
+                    "noteS2Text": "",
+                    "noteS1Source": "missing",
+                    "noteS2Source": "missing"
                   }
-                ],
-                "moyenne": {
-                  "S1": 11.83,
-                  "S2": 13.07,
-                  "annuel": 12.45
-                },
-                "rang": {
-                  "S1": 5,
-                  "S2": 2,
-                  "annuel": 2
-                },
-                "decisionDeJuin": "admis",
-                "nbrAbs": null,
-                "noteDeStage": 13,
-                "decisionFinaleDuConseil": "admis"
+                ]
               },
               {
                 "nom": "GUELLATI",
                 "prenom": "MENOUER",
                 "matricule": null,
-                "metadata": {
-                  "semestre": null,
-                  "sousGroupe": null,
-                  "autresChamps": {}
-                },
+                "is_first_year": false,
+                "avg_s1": 11.64,
+                "avg_s2": 10.93,
+                "annual_avg": 11.29,
+                "rank_s1": 7,
+                "rank_s2": 9,
+                "annual_rank": 11,
+                "avg_s1_source": "extracted",
+                "avg_s2_source": "extracted",
+                "annual_avg_source": "extracted",
+                "rank_s1_source": "extracted",
+                "rank_s2_source": "extracted",
+                "annual_rank_source": "extracted",
+                "avg_s1_explicit_empty": false,
+                "avg_s2_explicit_empty": false,
+                "annual_avg_explicit_empty": false,
+                "rank_s1_explicit_empty": false,
+                "rank_s2_explicit_empty": false,
+                "annual_rank_explicit_empty": false,
+                "decision_june": "admis",
+                "stage": "16",
+                "final_decision": "admis",
+                "diploma": null,
                 "modules": [
                   {
-                    "code": "ANG",
+                    "name": "ANG",
+                    "coef": null,
                     "noteS1": 11.25,
-                    "noteS2": 9.58
+                    "noteS2": 9.58,
+                    "noteS1ExplicitEmpty": false,
+                    "noteS2ExplicitEmpty": false,
+                    "noteS1Text": "11.25",
+                    "noteS2Text": "9.58",
+                    "noteS1Source": "missing",
+                    "noteS2Source": "missing"
                   },
                   {
-                    "code": "STR",
+                    "name": "STR",
+                    "coef": null,
                     "noteS1": 13.75,
-                    "noteS2": 11.25
+                    "noteS2": 11.25,
+                    "noteS1ExplicitEmpty": false,
+                    "noteS2ExplicitEmpty": false,
+                    "noteS1Text": "13.75",
+                    "noteS2Text": "11.25",
+                    "noteS1Source": "missing",
+                    "noteS2Source": "missing"
                   },
                   {
-                    "code": "ELE",
+                    "name": "ELE",
+                    "coef": null,
                     "noteS1": 11.33,
-                    "noteS2": 11.96
+                    "noteS2": 11.96,
+                    "noteS1ExplicitEmpty": false,
+                    "noteS2ExplicitEmpty": false,
+                    "noteS1Text": "11.33",
+                    "noteS2Text": "11.96",
+                    "noteS1Source": "missing",
+                    "noteS2Source": "missing"
                   },
                   {
-                    "code": "STA",
+                    "name": "STA",
+                    "coef": null,
                     "noteS1": 7.25,
-                    "noteS2": 11.5
+                    "noteS2": 11.5,
+                    "noteS1ExplicitEmpty": false,
+                    "noteS2ExplicitEmpty": false,
+                    "noteS1Text": "7.25",
+                    "noteS2Text": "11.5",
+                    "noteS1Source": "missing",
+                    "noteS2Source": "missing"
                   },
                   {
-                    "code": "ALM",
+                    "name": "ALM",
+                    "coef": null,
                     "noteS1": 14.5,
-                    "noteS2": 7.5
+                    "noteS2": 7.5,
+                    "noteS1ExplicitEmpty": false,
+                    "noteS2ExplicitEmpty": false,
+                    "noteS1Text": "14.5",
+                    "noteS2Text": "7.5",
+                    "noteS1Source": "missing",
+                    "noteS2Source": "missing"
                   },
                   {
-                    "code": "ASS",
+                    "name": "ASS",
+                    "coef": null,
                     "noteS1": 11.43,
-                    "noteS2": 12.5
+                    "noteS2": 12.5,
+                    "noteS1ExplicitEmpty": false,
+                    "noteS2ExplicitEmpty": false,
+                    "noteS1Text": "11.43",
+                    "noteS2Text": "12.5",
+                    "noteS1Source": "missing",
+                    "noteS2Source": "missing"
                   },
                   {
-                    "code": "FBR",
+                    "name": "FBR",
+                    "coef": null,
                     "noteS1": 10.55,
-                    "noteS2": null
+                    "noteS2": null,
+                    "noteS1ExplicitEmpty": false,
+                    "noteS2ExplicitEmpty": false,
+                    "noteS1Text": "10.55",
+                    "noteS2Text": "",
+                    "noteS1Source": "missing",
+                    "noteS2Source": "missing"
                   }
-                ],
-                "moyenne": {
-                  "S1": 11.64,
-                  "S2": 10.93,
-                  "annuel": 11.29
-                },
-                "rang": {
-                  "S1": 7,
-                  "S2": 9,
-                  "annuel": 11
-                },
-                "decisionDeJuin": "admis",
-                "nbrAbs": null,
-                "noteDeStage": 16,
-                "decisionFinaleDuConseil": "admis"
+                ]
               },
               {
                 "nom": "IMRAKENE",
                 "prenom": "AHMED",
                 "matricule": null,
-                "metadata": {
-                  "semestre": null,
-                  "sousGroupe": null,
-                  "autresChamps": {}
-                },
+                "is_first_year": false,
+                "avg_s1": 11.88,
+                "avg_s2": 10.88,
+                "annual_avg": 11.38,
+                "rank_s1": 11,
+                "rank_s2": 5,
+                "annual_rank": 10,
+                "avg_s1_source": "extracted",
+                "avg_s2_source": "extracted",
+                "annual_avg_source": "extracted",
+                "rank_s1_source": "extracted",
+                "rank_s2_source": "extracted",
+                "annual_rank_source": "extracted",
+                "avg_s1_explicit_empty": false,
+                "avg_s2_explicit_empty": false,
+                "annual_avg_explicit_empty": false,
+                "rank_s1_explicit_empty": false,
+                "rank_s2_explicit_empty": false,
+                "annual_rank_explicit_empty": false,
+                "decision_june": "admis",
+                "stage": "14",
+                "final_decision": "admis",
+                "diploma": null,
                 "modules": [
                   {
-                    "code": "ANG",
+                    "name": "ANG",
+                    "coef": null,
                     "noteS1": 11.5,
-                    "noteS2": 12.41
+                    "noteS2": 12.41,
+                    "noteS1ExplicitEmpty": false,
+                    "noteS2ExplicitEmpty": false,
+                    "noteS1Text": "11.5",
+                    "noteS2Text": "12.41",
+                    "noteS1Source": "missing",
+                    "noteS2Source": "missing"
                   },
                   {
-                    "code": "STR",
+                    "name": "STR",
+                    "coef": null,
                     "noteS1": 11.75,
-                    "noteS2": 14.5
+                    "noteS2": 14.5,
+                    "noteS1ExplicitEmpty": false,
+                    "noteS2ExplicitEmpty": false,
+                    "noteS1Text": "11.75",
+                    "noteS2Text": "14.5",
+                    "noteS1Source": "missing",
+                    "noteS2Source": "missing"
                   },
                   {
-                    "code": "ELE",
+                    "name": "ELE",
+                    "coef": null,
                     "noteS1": 11.94,
-                    "noteS2": 11.1
+                    "noteS2": 11.1,
+                    "noteS1ExplicitEmpty": false,
+                    "noteS2ExplicitEmpty": false,
+                    "noteS1Text": "11.94",
+                    "noteS2Text": "11.1",
+                    "noteS1Source": "missing",
+                    "noteS2Source": "missing"
                   },
                   {
-                    "code": "STA",
+                    "name": "STA",
+                    "coef": null,
                     "noteS1": 7.5,
-                    "noteS2": 8.25
+                    "noteS2": 8.25,
+                    "noteS1ExplicitEmpty": false,
+                    "noteS2ExplicitEmpty": false,
+                    "noteS1Text": "7.5",
+                    "noteS2Text": "8.25",
+                    "noteS1Source": "missing",
+                    "noteS2Source": "missing"
                   },
                   {
-                    "code": "ALM",
+                    "name": "ALM",
+                    "coef": null,
                     "noteS1": 11.01,
-                    "noteS2": 9.0
+                    "noteS2": 9,
+                    "noteS1ExplicitEmpty": false,
+                    "noteS2ExplicitEmpty": false,
+                    "noteS1Text": "11.01",
+                    "noteS2Text": "9",
+                    "noteS1Source": "missing",
+                    "noteS2Source": "missing"
                   },
                   {
-                    "code": "ASS",
+                    "name": "ASS",
+                    "coef": null,
                     "noteS1": 11.31,
-                    "noteS2": 10.25
+                    "noteS2": 10.25,
+                    "noteS1ExplicitEmpty": false,
+                    "noteS2ExplicitEmpty": false,
+                    "noteS1Text": "11.31",
+                    "noteS2Text": "10.25",
+                    "noteS1Source": "missing",
+                    "noteS2Source": "missing"
                   },
                   {
-                    "code": "FBR",
+                    "name": "FBR",
+                    "coef": null,
                     "noteS1": 13.52,
-                    "noteS2": null
+                    "noteS2": null,
+                    "noteS1ExplicitEmpty": false,
+                    "noteS2ExplicitEmpty": false,
+                    "noteS1Text": "13.52",
+                    "noteS2Text": "",
+                    "noteS1Source": "missing",
+                    "noteS2Source": "missing"
                   }
-                ],
-                "moyenne": {
-                  "S1": 11.88,
-                  "S2": 10.88,
-                  "annuel": 11.38
-                },
-                "rang": {
-                  "S1": 11,
-                  "S2": 5,
-                  "annuel": 10
-                },
-                "decisionDeJuin": "admis",
-                "nbrAbs": null,
-                "noteDeStage": 14,
-                "decisionFinaleDuConseil": "admis"
+                ]
               },
               {
                 "nom": "KALAFATE",
                 "prenom": "OMAR",
                 "matricule": null,
-                "metadata": {
-                  "semestre": null,
-                  "sousGroupe": null,
-                  "autresChamps": {}
-                },
+                "is_first_year": false,
+                "avg_s1": 11.48,
+                "avg_s2": 12.17,
+                "annual_avg": 11.83,
+                "rank_s1": 10,
+                "rank_s2": 4,
+                "annual_rank": 6,
+                "avg_s1_source": "extracted",
+                "avg_s2_source": "extracted",
+                "annual_avg_source": "extracted",
+                "rank_s1_source": "extracted",
+                "rank_s2_source": "extracted",
+                "annual_rank_source": "extracted",
+                "avg_s1_explicit_empty": false,
+                "avg_s2_explicit_empty": false,
+                "annual_avg_explicit_empty": false,
+                "rank_s1_explicit_empty": false,
+                "rank_s2_explicit_empty": false,
+                "annual_rank_explicit_empty": false,
+                "decision_june": "admis",
+                "stage": "12",
+                "final_decision": "admis",
+                "diploma": null,
                 "modules": [
                   {
-                    "code": "ANG",
+                    "name": "ANG",
+                    "coef": null,
                     "noteS1": 10.37,
-                    "noteS2": 9.62
+                    "noteS2": 9.62,
+                    "noteS1ExplicitEmpty": false,
+                    "noteS2ExplicitEmpty": false,
+                    "noteS1Text": "10.37",
+                    "noteS2Text": "9.62",
+                    "noteS1Source": "missing",
+                    "noteS2Source": "missing"
                   },
                   {
-                    "code": "STR",
+                    "name": "STR",
+                    "coef": null,
                     "noteS1": 15.5,
-                    "noteS2": 14.75
+                    "noteS2": 14.75,
+                    "noteS1ExplicitEmpty": false,
+                    "noteS2ExplicitEmpty": false,
+                    "noteS1Text": "15.5",
+                    "noteS2Text": "14.75",
+                    "noteS1Source": "missing",
+                    "noteS2Source": "missing"
                   },
                   {
-                    "code": "ELE",
+                    "name": "ELE",
+                    "coef": null,
                     "noteS1": 13.61,
-                    "noteS2": 12.49
+                    "noteS2": 12.49,
+                    "noteS1ExplicitEmpty": false,
+                    "noteS2ExplicitEmpty": false,
+                    "noteS1Text": "13.61",
+                    "noteS2Text": "12.49",
+                    "noteS1Source": "missing",
+                    "noteS2Source": "missing"
                   },
                   {
-                    "code": "STA",
+                    "name": "STA",
+                    "coef": null,
                     "noteS1": 10.5,
-                    "noteS2": 10.5
+                    "noteS2": 10.5,
+                    "noteS1ExplicitEmpty": false,
+                    "noteS2ExplicitEmpty": false,
+                    "noteS1Text": "10.5",
+                    "noteS2Text": "10.5",
+                    "noteS1Source": "missing",
+                    "noteS2Source": "missing"
                   },
                   {
-                    "code": "ALM",
+                    "name": "ALM",
+                    "coef": null,
                     "noteS1": 8.5,
-                    "noteS2": 13.0
+                    "noteS2": 13,
+                    "noteS1ExplicitEmpty": false,
+                    "noteS2ExplicitEmpty": false,
+                    "noteS1Text": "8.5",
+                    "noteS2Text": "13",
+                    "noteS1Source": "missing",
+                    "noteS2Source": "missing"
                   },
                   {
-                    "code": "ASS",
+                    "name": "ASS",
+                    "coef": null,
                     "noteS1": 13.49,
-                    "noteS2": 13.75
+                    "noteS2": 13.75,
+                    "noteS1ExplicitEmpty": false,
+                    "noteS2ExplicitEmpty": false,
+                    "noteS1Text": "13.49",
+                    "noteS2Text": "13.75",
+                    "noteS1Source": "missing",
+                    "noteS2Source": "missing"
                   },
                   {
-                    "code": "FBR",
+                    "name": "FBR",
+                    "coef": null,
                     "noteS1": 17.45,
-                    "noteS2": null
+                    "noteS2": null,
+                    "noteS1ExplicitEmpty": false,
+                    "noteS2ExplicitEmpty": false,
+                    "noteS1Text": "17.45",
+                    "noteS2Text": "",
+                    "noteS1Source": "missing",
+                    "noteS2Source": "missing"
                   }
-                ],
-                "moyenne": {
-                  "S1": 11.48,
-                  "S2": 12.17,
-                  "annuel": 11.83
-                },
-                "rang": {
-                  "S1": 10,
-                  "S2": 4,
-                  "annuel": 6
-                },
-                "decisionDeJuin": "admis",
-                "nbrAbs": null,
-                "noteDeStage": 12,
-                "decisionFinaleDuConseil": "admis"
+                ]
               },
               {
                 "nom": "KELLOUCHE",
                 "prenom": "MOHAMED-AMOKRANE",
                 "matricule": null,
-                "metadata": {
-                  "semestre": null,
-                  "sousGroupe": null,
-                  "autresChamps": {}
-                },
+                "is_first_year": false,
+                "avg_s1": 9.2,
+                "avg_s2": 9.41,
+                "annual_avg": 9.3,
+                "rank_s1": 13,
+                "rank_s2": 12,
+                "annual_rank": 12,
+                "avg_s1_source": "extracted",
+                "avg_s2_source": "extracted",
+                "annual_avg_source": "extracted",
+                "rank_s1_source": "extracted",
+                "rank_s2_source": "extracted",
+                "annual_rank_source": "extracted",
+                "avg_s1_explicit_empty": false,
+                "avg_s2_explicit_empty": false,
+                "annual_avg_explicit_empty": false,
+                "rank_s1_explicit_empty": false,
+                "rank_s2_explicit_empty": false,
+                "annual_rank_explicit_empty": false,
+                "decision_june": "elimine",
+                "stage": null,
+                "final_decision": "elimine",
+                "diploma": null,
                 "modules": [
                   {
-                    "code": "ANG",
+                    "name": "ANG",
+                    "coef": null,
                     "noteS1": 11.03,
-                    "noteS2": 11.29
+                    "noteS2": 11.29,
+                    "noteS1ExplicitEmpty": false,
+                    "noteS2ExplicitEmpty": false,
+                    "noteS1Text": "11.03",
+                    "noteS2Text": "11.29",
+                    "noteS1Source": "missing",
+                    "noteS2Source": "missing"
                   },
                   {
-                    "code": "STR",
-                    "noteS1": 4.0,
-                    "noteS2": 10.75
+                    "name": "STR",
+                    "coef": null,
+                    "noteS1": 4,
+                    "noteS2": 10.75,
+                    "noteS1ExplicitEmpty": false,
+                    "noteS2ExplicitEmpty": false,
+                    "noteS1Text": "4",
+                    "noteS2Text": "10.75",
+                    "noteS1Source": "missing",
+                    "noteS2Source": "missing"
                   },
                   {
-                    "code": "ELE",
+                    "name": "ELE",
+                    "coef": null,
                     "noteS1": 8.72,
-                    "noteS2": 9.55
+                    "noteS2": 9.55,
+                    "noteS1ExplicitEmpty": false,
+                    "noteS2ExplicitEmpty": false,
+                    "noteS1Text": "8.72",
+                    "noteS2Text": "9.55",
+                    "noteS1Source": "missing",
+                    "noteS2Source": "missing"
                   },
                   {
-                    "code": "STA",
-                    "noteS1": 10.0,
-                    "noteS2": 10.25
+                    "name": "STA",
+                    "coef": null,
+                    "noteS1": 10,
+                    "noteS2": 10.25,
+                    "noteS1ExplicitEmpty": false,
+                    "noteS2ExplicitEmpty": false,
+                    "noteS1Text": "10",
+                    "noteS2Text": "10.25",
+                    "noteS1Source": "missing",
+                    "noteS2Source": "missing"
                   },
                   {
-                    "code": "ALM",
+                    "name": "ALM",
+                    "coef": null,
                     "noteS1": 4.51,
-                    "noteS2": 8.0
+                    "noteS2": 8,
+                    "noteS1ExplicitEmpty": false,
+                    "noteS2ExplicitEmpty": false,
+                    "noteS1Text": "4.51",
+                    "noteS2Text": "8",
+                    "noteS1Source": "missing",
+                    "noteS2Source": "missing"
                   },
                   {
-                    "code": "ASS",
+                    "name": "ASS",
+                    "coef": null,
                     "noteS1": 9.21,
-                    "noteS2": 7.5
+                    "noteS2": 7.5,
+                    "noteS1ExplicitEmpty": false,
+                    "noteS2ExplicitEmpty": false,
+                    "noteS1Text": "9.21",
+                    "noteS2Text": "7.5",
+                    "noteS1Source": "missing",
+                    "noteS2Source": "missing"
                   },
                   {
-                    "code": "FBR",
+                    "name": "FBR",
+                    "coef": null,
                     "noteS1": 14.5,
-                    "noteS2": null
+                    "noteS2": null,
+                    "noteS1ExplicitEmpty": false,
+                    "noteS2ExplicitEmpty": false,
+                    "noteS1Text": "14.5",
+                    "noteS2Text": "",
+                    "noteS1Source": "missing",
+                    "noteS2Source": "missing"
                   }
-                ],
-                "moyenne": {
-                  "S1": 9.2,
-                  "S2": 9.41,
-                  "annuel": 9.3
-                },
-                "rang": {
-                  "S1": 13,
-                  "S2": 12,
-                  "annuel": 12
-                },
-                "decisionDeJuin": "elimine",
-                "nbrAbs": null,
-                "noteDeStage": null,
-                "decisionFinaleDuConseil": "elimine"
+                ]
               },
               {
                 "nom": "KOUIDER",
                 "prenom": "ALI",
                 "matricule": null,
-                "metadata": {
-                  "semestre": null,
-                  "sousGroupe": null,
-                  "autresChamps": {}
-                },
+                "is_first_year": false,
+                "avg_s1": 15.34,
+                "avg_s2": 14.27,
+                "annual_avg": 14.81,
+                "rank_s1": 1,
+                "rank_s2": 1,
+                "annual_rank": 1,
+                "avg_s1_source": "extracted",
+                "avg_s2_source": "extracted",
+                "annual_avg_source": "extracted",
+                "rank_s1_source": "extracted",
+                "rank_s2_source": "extracted",
+                "annual_rank_source": "extracted",
+                "avg_s1_explicit_empty": false,
+                "avg_s2_explicit_empty": false,
+                "annual_avg_explicit_empty": false,
+                "rank_s1_explicit_empty": false,
+                "rank_s2_explicit_empty": false,
+                "annual_rank_explicit_empty": false,
+                "decision_june": "admis",
+                "stage": "16",
+                "final_decision": "admis",
+                "diploma": null,
                 "modules": [
                   {
-                    "code": "ANG",
+                    "name": "ANG",
+                    "coef": null,
                     "noteS1": 13.52,
-                    "noteS2": 14.08
+                    "noteS2": 14.08,
+                    "noteS1ExplicitEmpty": false,
+                    "noteS2ExplicitEmpty": false,
+                    "noteS1Text": "13.52",
+                    "noteS2Text": "14.08",
+                    "noteS1Source": "missing",
+                    "noteS2Source": "missing"
                   },
                   {
-                    "code": "STR",
+                    "name": "STR",
+                    "coef": null,
                     "noteS1": 15.75,
-                    "noteS2": 16.27
+                    "noteS2": 16.27,
+                    "noteS1ExplicitEmpty": false,
+                    "noteS2ExplicitEmpty": false,
+                    "noteS1Text": "15.75",
+                    "noteS2Text": "16.27",
+                    "noteS1Source": "missing",
+                    "noteS2Source": "missing"
                   },
                   {
-                    "code": "ELE",
+                    "name": "ELE",
+                    "coef": null,
                     "noteS1": 15.72,
-                    "noteS2": 14.62
+                    "noteS2": 14.62,
+                    "noteS1ExplicitEmpty": false,
+                    "noteS2ExplicitEmpty": false,
+                    "noteS1Text": "15.72",
+                    "noteS2Text": "14.62",
+                    "noteS1Source": "missing",
+                    "noteS2Source": "missing"
                   },
                   {
-                    "code": "STA",
-                    "noteS1": 12.0,
-                    "noteS2": 15.5
+                    "name": "STA",
+                    "coef": null,
+                    "noteS1": 12,
+                    "noteS2": 15.5,
+                    "noteS1ExplicitEmpty": false,
+                    "noteS2ExplicitEmpty": false,
+                    "noteS1Text": "12",
+                    "noteS2Text": "15.5",
+                    "noteS1Source": "missing",
+                    "noteS2Source": "missing"
                   },
                   {
-                    "code": "ALM",
-                    "noteS1": 14.0,
-                    "noteS2": 13.0
+                    "name": "ALM",
+                    "coef": null,
+                    "noteS1": 14,
+                    "noteS2": 13,
+                    "noteS1ExplicitEmpty": false,
+                    "noteS2ExplicitEmpty": false,
+                    "noteS1Text": "14",
+                    "noteS2Text": "13",
+                    "noteS1Source": "missing",
+                    "noteS2Source": "missing"
                   },
                   {
-                    "code": "ASS",
+                    "name": "ASS",
+                    "coef": null,
                     "noteS1": 15.31,
-                    "noteS2": 12.75
+                    "noteS2": 12.75,
+                    "noteS1ExplicitEmpty": false,
+                    "noteS2ExplicitEmpty": false,
+                    "noteS1Text": "15.31",
+                    "noteS2Text": "12.75",
+                    "noteS1Source": "missing",
+                    "noteS2Source": "missing"
                   },
                   {
-                    "code": "FBR",
+                    "name": "FBR",
+                    "coef": null,
                     "noteS1": 13.35,
-                    "noteS2": null
+                    "noteS2": null,
+                    "noteS1ExplicitEmpty": false,
+                    "noteS2ExplicitEmpty": false,
+                    "noteS1Text": "13.35",
+                    "noteS2Text": "",
+                    "noteS1Source": "missing",
+                    "noteS2Source": "missing"
                   }
-                ],
-                "moyenne": {
-                  "S1": 15.34,
-                  "S2": 14.27,
-                  "annuel": 14.81
-                },
-                "rang": {
-                  "S1": 1,
-                  "S2": 1,
-                  "annuel": 1
-                },
-                "decisionDeJuin": "admis",
-                "nbrAbs": null,
-                "noteDeStage": 16,
-                "decisionFinaleDuConseil": "admis"
+                ]
               }
             ],
             "error": null,
@@ -690,7 +1119,38 @@
               "semestre1_rang": null,
               "semestre2_rang": null,
               "general_rang": null
-            }
+            },
+            "title": "AH",
+            "modules": [
+              {
+                "name": "ANG",
+                "coef": null
+              },
+              {
+                "name": "STR",
+                "coef": null
+              },
+              {
+                "name": "ELE",
+                "coef": null
+              },
+              {
+                "name": "STA",
+                "coef": null
+              },
+              {
+                "name": "ALM",
+                "coef": null
+              },
+              {
+                "name": "ASS",
+                "coef": null
+              },
+              {
+                "name": "FBR",
+                "coef": null
+              }
+            ]
           },
           "error": null
         },
@@ -701,9 +1161,9 @@
           "result": {
             "type": "multiple_students",
             "sectionCode": null,
-            "annee": "1979/1980",
+            "annee": "1979-1980",
             "anneeEtude": "2",
-            "section": "ANALYSTE",
+            "section": "AH",
             "option": "HARDWARE",
             "students": [
               {
@@ -718,28 +1178,28 @@
                 "modules": [
                   {
                     "code": "ANG",
-                    "noteS1": 11.0,
+                    "noteS1": 11,
                     "noteS2": 7.66
                   },
                   {
                     "code": "STR",
-                    "noteS1": 14.0,
+                    "noteS1": 14,
                     "noteS2": 15.1
                   },
                   {
                     "code": "ELE",
-                    "noteS1": 13.0,
+                    "noteS1": 13,
                     "noteS2": 11.24
                   },
                   {
                     "code": "STA",
                     "noteS1": 11.25,
-                    "noteS2": 11.0
+                    "noteS2": 11
                   },
                   {
                     "code": "NUM",
-                    "noteS1": 13.0,
-                    "noteS2": 12.0
+                    "noteS1": 13,
+                    "noteS2": 12
                   },
                   {
                     "code": "ASS",
@@ -764,7 +1224,7 @@
                 },
                 "decisionDeJuin": "admis",
                 "nbrAbs": null,
-                "noteDeStage": 14.0,
+                "noteDeStage": 14,
                 "decisionFinaleDuConseil": "admis"
               },
               {
@@ -784,12 +1244,12 @@
                   },
                   {
                     "code": "STR",
-                    "noteS1": 13.0,
+                    "noteS1": 13,
                     "noteS2": 15.92
                   },
                   {
                     "code": "ELE",
-                    "noteS1": 15.0,
+                    "noteS1": 15,
                     "noteS2": 16.08
                   },
                   {
@@ -800,12 +1260,12 @@
                   {
                     "code": "NUM",
                     "noteS1": 13.5,
-                    "noteS2": 10.0
+                    "noteS2": 10
                   },
                   {
                     "code": "ASS",
                     "noteS1": 12.02,
-                    "noteS2": 10.0
+                    "noteS2": 10
                   },
                   {
                     "code": "FBR",
@@ -825,7 +1285,7 @@
                 },
                 "decisionDeJuin": "admis",
                 "nbrAbs": null,
-                "noteDeStage": 14.0,
+                "noteDeStage": 14,
                 "decisionFinaleDuConseil": "admis"
               },
               {
@@ -855,13 +1315,13 @@
                   },
                   {
                     "code": "STA",
-                    "noteS1": 11.0,
-                    "noteS2": 12.0
+                    "noteS1": 11,
+                    "noteS2": 12
                   },
                   {
                     "code": "NUM",
-                    "noteS1": 8.0,
-                    "noteS2": 12.0
+                    "noteS1": 8,
+                    "noteS2": 12
                   },
                   {
                     "code": "ASS",
@@ -886,7 +1346,7 @@
                 },
                 "decisionDeJuin": "admis",
                 "nbrAbs": null,
-                "noteDeStage": 12.0,
+                "noteDeStage": 12,
                 "decisionFinaleDuConseil": "admis"
               },
               {
@@ -901,13 +1361,13 @@
                 "modules": [
                   {
                     "code": "ANG",
-                    "noteS1": 13.0,
+                    "noteS1": 13,
                     "noteS2": 10.45
                   },
                   {
                     "code": "STR",
                     "noteS1": 11.5,
-                    "noteS2": 13.0
+                    "noteS2": 13
                   },
                   {
                     "code": "ELE",
@@ -947,7 +1407,7 @@
                 },
                 "decisionDeJuin": "admis",
                 "nbrAbs": null,
-                "noteDeStage": 16.0,
+                "noteDeStage": 16,
                 "decisionFinaleDuConseil": "admis"
               },
               {
@@ -1022,11 +1482,19 @@
               "semestre1_rang": null,
               "semestre2_rang": null,
               "general_rang": null
-            }
+            },
+            "title": "AH"
           },
           "error": null
         }
-      ]
+      ],
+      "shared_meta": {
+        "year": "1979-1980",
+        "level": "2",
+        "spec": "AH",
+        "title": "AH"
+      },
+      "_validation_saved_at": "2026-04-29T09:58:30.298Z"
     }
   ]
 }

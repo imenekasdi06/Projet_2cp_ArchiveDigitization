@@ -1745,6 +1745,8 @@ async def save_validation_record(payload: dict = Body(...)) -> dict:
         raise HTTPException(status_code=400, detail="Payload must contain a non-empty record object")
 
     record_id = str(payload.get("record_id") or record.get("id") or "").strip()
+    source = str(payload.get("source") or "").strip().lower()
+    allow_db_write = source == "validation_submit"
     snapshot_updated = _upsert_completed_record_snapshot(record_id, record) if record_id else False
 
     result: dict[str, Any] = {
@@ -1755,7 +1757,9 @@ async def save_validation_record(payload: dict = Body(...)) -> dict:
     }
     db_sync_error: str | None = None
 
-    if _db_writes_enabled():
+    if not allow_db_write:
+        db_sync_error = "Database write skipped (source must be 'validation_submit')."
+    elif _db_writes_enabled():
         try:
             with get_session() as db:
                 result = persist_validation_record(db, payload)

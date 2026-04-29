@@ -34,7 +34,18 @@ def get_database_url() -> str:
 
 def create_database_engine(database_url: str | None = None):
     target_url = (database_url or get_database_url()).strip()
-    return create_engine(target_url, future=True, pool_pre_ping=True)
+    connect_args: dict[str, Any] = {}
+    if "options=" not in target_url and "search_path" not in target_url:
+        connect_args["options"] = "-csearch_path=public"
+
+    engine_kwargs: dict[str, Any] = {
+        "future": True,
+        "pool_pre_ping": True,
+    }
+    if connect_args:
+        engine_kwargs["connect_args"] = connect_args
+
+    return create_engine(target_url, **engine_kwargs)
 
 
 def create_session_factory(db_engine):
@@ -169,6 +180,8 @@ def _bootstrap_conflicts_from_legacy_file(session: Session) -> int:
 
 def init_database() -> None:
     with engine.begin() as connection:
+        connection.execute(text("CREATE SCHEMA IF NOT EXISTS public"))
+        connection.execute(text("SET search_path TO public"))
         connection.execute(text('CREATE EXTENSION IF NOT EXISTS "uuid-ossp"'))
         Base.metadata.create_all(bind=connection)
 

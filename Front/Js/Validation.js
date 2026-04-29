@@ -2921,12 +2921,6 @@
         return;
       }
       autosaveLastSignature = signature;
-
-      await api.saveValidationRecord({
-        record_id: synced.record.id || null,
-        record: synced.record,
-        source: 'validation_autosave',
-      });
     } catch (_err) {
       // Keep local persistence as fallback; backend autosave is best-effort.
     }
@@ -2977,6 +2971,9 @@
     if (typeof syncToDatabaseOrOptions === 'object' && syncToDatabaseOrOptions !== null) {
       return syncToDatabaseOrOptions;
     }
+    if (typeof syncToDatabaseOrOptions === 'undefined') {
+      return { syncToDatabase: false };
+    }
     return {
       syncToDatabase: syncToDatabaseOrOptions,
     };
@@ -2984,7 +2981,7 @@
 
   async function saveCurrentPageChanges(syncToDatabaseOrOptions) {
     var options = normalizeSaveOptions(syncToDatabaseOrOptions);
-    var shouldSyncToDatabase = options.syncToDatabase !== false;
+    var shouldSyncToDatabase = options.syncToDatabase === true;
     var enforceModuleValidation = options.enforceModuleValidation === true;
     var requireNameCheck = options.requireNameCheck === true;
     var source = String(options.source || (enforceModuleValidation ? 'validation_submit' : 'validation_edit'));
@@ -3143,7 +3140,7 @@
     isEditModeSaving = true;
     try {
       await saveCurrentPageChanges({
-        syncToDatabase: true,
+        syncToDatabase: false,
         enforceModuleValidation: false,
         requireNameCheck: false,
         source: 'validation_save_changes',
