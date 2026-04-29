@@ -53,6 +53,49 @@
     return String(statusFilter && statusFilter.value || 'open').trim() || 'open';
   }
 
+  function setCurrentDate() {
+    var currentDateEl = document.getElementById('currentDate');
+    if (!currentDateEl) {
+      return;
+    }
+    var now = new Date();
+    currentDateEl.textContent = now.toLocaleDateString('en-US', {
+      weekday: 'long',
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric'
+    });
+  }
+
+  function initSidebar() {
+    var sidebar = document.getElementById('sidebar');
+    var collapseBtn = document.getElementById('collapseBtn');
+
+    if (sidebar && collapseBtn) {
+      collapseBtn.addEventListener('click', function () {
+        sidebar.classList.toggle('collapsed');
+      });
+    }
+
+    if (sidebar) {
+      var logo = sidebar.querySelector('.sidebar-logo-img');
+      if (logo) {
+        logo.style.cursor = 'pointer';
+        logo.addEventListener('click', function () {
+          sidebar.classList.remove('collapsed');
+        });
+      }
+
+      var compactLogo = sidebar.querySelector('.esi');
+      if (compactLogo) {
+        compactLogo.style.cursor = 'pointer';
+        compactLogo.addEventListener('click', function () {
+          sidebar.classList.remove('collapsed');
+        });
+      }
+    }
+  }
+
   function setNotice(message, ok) {
     var old = document.querySelector('.notice');
     if (old && old.parentNode) {
@@ -147,11 +190,11 @@
     var candidateProfileData = detail && detail.candidate_profile ? detail.candidate_profile : {};
     var ownerProfileData = detail && detail.owner_profile ? detail.owner_profile : {};
 
-    var candidateId = Number(conflictData.candidate_student_id || candidateProfileData.student_id || 0);
-    var ownerId = Number(conflictData.owner_student_id || ownerProfileData.student_id || 0);
+    var candidateId = String(conflictData.candidate_student_id || candidateProfileData.student_id || '').trim();
+    var ownerId = String(conflictData.owner_student_id || ownerProfileData.student_id || '').trim();
 
-    var candidateLabel = 'Candidate #' + candidateId + ' - ' + (candidateProfileData.last_name || conflictData.candidate_student && conflictData.candidate_student.last_name || 'N/A');
-    var ownerLabel = 'Owner #' + ownerId + ' - ' + (ownerProfileData.last_name || conflictData.owner_student && conflictData.owner_student.last_name || 'N/A');
+    var candidateLabel = 'Candidate ' + (candidateId || 'N/A') + ' - ' + (candidateProfileData.last_name || conflictData.candidate_student && conflictData.candidate_student.last_name || 'N/A');
+    var ownerLabel = 'Owner ' + (ownerId || 'N/A') + ' - ' + (ownerProfileData.last_name || conflictData.owner_student && conflictData.owner_student.last_name || 'N/A');
 
     var options = [];
     if (candidateId) {
@@ -161,9 +204,9 @@
       options.push({ value: String(ownerId), label: ownerLabel });
     }
 
-    setSelectOptions(targetStudentSelect, options, candidateId ? String(candidateId) : '');
-    setSelectOptions(sourceStudentSelect, options, candidateId ? String(candidateId) : '');
-    setSelectOptions(targetMergeStudentSelect, options, ownerId ? String(ownerId) : '');
+    setSelectOptions(targetStudentSelect, options, candidateId || '');
+    setSelectOptions(sourceStudentSelect, options, candidateId || '');
+    setSelectOptions(targetMergeStudentSelect, options, ownerId || '');
 
     var defaultMatricule = String(conflictData.provided_matricule || ownerProfileData.matricule || candidateProfileData.matricule || '').trim();
     if (selectedMatriculeInput) {
@@ -228,7 +271,7 @@
       return;
     }
 
-    var targetStudentId = Number(targetStudentSelect && targetStudentSelect.value || 0);
+    var targetStudentId = String(targetStudentSelect && targetStudentSelect.value || '').trim();
     var selectedMatricule = String(selectedMatriculeInput && selectedMatriculeInput.value || '').trim();
 
     if (!targetStudentId || !selectedMatricule) {
@@ -253,8 +296,8 @@
       return;
     }
 
-    var sourceStudentId = Number(sourceStudentSelect && sourceStudentSelect.value || 0);
-    var targetStudentId = Number(targetMergeStudentSelect && targetMergeStudentSelect.value || 0);
+    var sourceStudentId = String(sourceStudentSelect && sourceStudentSelect.value || '').trim();
+    var targetStudentId = String(targetMergeStudentSelect && targetMergeStudentSelect.value || '').trim();
     var selectedMatricule = String(mergeMatriculeInput && mergeMatriculeInput.value || '').trim();
 
     if (!sourceStudentId || !targetStudentId) {
@@ -313,6 +356,8 @@
     }
   }
 
+  setCurrentDate();
+  initSidebar();
   bindEvents();
   loadConflicts();
 })();

@@ -708,14 +708,21 @@
     }
 
     if (previewSurface) {
+      var currentRotation = getCurrentPreviewRotation();
+      var rotationScale = getPreviewRotationScale(currentRotation);
       if (previewHasImage) {
-        previewSurface.style.backgroundSize = (previewZoom * 100) + '%';
-        previewSurface.style.backgroundPosition = 'calc(50% + ' + previewOffsetX + 'px) calc(50% + ' + previewOffsetY + 'px)';
+        if (previewZoom <= 1) {
+          previewSurface.style.backgroundSize = 'contain';
+          previewSurface.style.backgroundPosition = 'center';
+        } else {
+          previewSurface.style.backgroundSize = (previewZoom * 100) + '%';
+          previewSurface.style.backgroundPosition = 'calc(50% + ' + previewOffsetX + 'px) calc(50% + ' + previewOffsetY + 'px)';
+        }
       } else {
         previewSurface.style.backgroundSize = 'contain';
         previewSurface.style.backgroundPosition = 'center';
       }
-      previewSurface.style.transform = 'rotate(' + getCurrentPreviewRotation() + 'deg)';
+      previewSurface.style.transform = 'rotate(' + currentRotation + 'deg) scale(' + rotationScale + ')';
     }
 
     if (previewModalImage && previewModalOpen) {
@@ -742,6 +749,25 @@
     return Number(previewRotationByPageKey[key] || 0);
   }
 
+  function getPreviewRotationScale(rotation) {
+    if (!previewCard) {
+      return 1;
+    }
+    var width = Number(previewCard.clientWidth || 0);
+    var height = Number(previewCard.clientHeight || 0);
+    if (!(width > 0) || !(height > 0)) {
+      return 1;
+    }
+
+    var normalized = ((Number(rotation || 0) % 360) + 360) % 360;
+    var isQuarterTurn = normalized === 90 || normalized === 270;
+    if (!isQuarterTurn) {
+      return 1;
+    }
+
+    return Math.min(width / height, height / width);
+  }
+
   function rotatePreview(delta) {
     var key = getCurrentPreviewKey();
     if (!key || !previewHasImage) {
@@ -755,6 +781,9 @@
     while (next >= 360) next -= 360;
     while (next < 0) next += 360;
     previewRotationByPageKey[key] = next;
+    previewZoom = 1;
+    previewOffsetX = 0;
+    previewOffsetY = 0;
     updatePreviewZoomDisplay();
   }
 
@@ -849,12 +878,47 @@
     previewModalOpen = false;
   }
 
+  function toPreviewLocalPanDelta(deltaX, deltaY) {
+    var dx = Number(deltaX || 0);
+    var dy = Number(deltaY || 0);
+    if (!dx && !dy) {
+      return { x: 0, y: 0 };
+    }
+
+    var normalized = ((Number(getCurrentPreviewRotation() || 0) % 360) + 360) % 360;
+    var localX = dx;
+    var localY = dy;
+
+    if (normalized === 90) {
+      localX = dy;
+      localY = -dx;
+    } else if (normalized === 180) {
+      localX = -dx;
+      localY = -dy;
+    } else if (normalized === 270) {
+      localX = -dy;
+      localY = dx;
+    }
+
+    // The preview surface is additionally scaled to fit quarter turns;
+    // compensate so dragging feels 1:1 in screen space.
+    var rotationScale = getPreviewRotationScale(normalized);
+    var scale = Number(rotationScale || 1);
+    if (scale > 0 && scale !== 1) {
+      localX /= scale;
+      localY /= scale;
+    }
+
+    return { x: localX, y: localY };
+  }
+
   function panPreview(deltaX, deltaY) {
     if (!previewHasImage || previewZoom <= 1) {
       return;
     }
-    previewOffsetX += Number(deltaX || 0);
-    previewOffsetY += Number(deltaY || 0);
+    var mapped = toPreviewLocalPanDelta(deltaX, deltaY);
+    previewOffsetX += mapped.x;
+    previewOffsetY += mapped.y;
     updatePreviewZoomDisplay();
   }
 
@@ -1730,8 +1794,9 @@
           closeActiveSuggestionDropdown();
 
           try {
+            var selectedStudentId = String(candidate.student_id || '').trim();
             await api.confirmStudentSuggestion({
-              selected_student_id: Number(candidate.student_id),
+              selected_student_id: selectedStudentId || null,
               searched_nom: cells.nom ? cells.nom.dataset.originalNom || cells.nom.textContent.trim() : '',
               searched_prenom: cells.prenom ? cells.prenom.dataset.originalPrenom || cells.prenom.textContent.trim() : '',
               searched_matricule: cells.matricule ? cells.matricule.textContent.trim() || null : null,
@@ -2197,6 +2262,184 @@
     }
 
     updateEditControlsForPage(currentPageType);
+  }
+
+  function getEditableTableCellFromTarget(target) {
+    if (!tableBody) {
+      return null;
+    }
+    var node = target;
+    if (node && node.nodeType === 3) {
+      node = node.parentElement;
+    }
+    if (!node || typeof node.closest !== 'function') {
+      return null;
+    }
+    var cell = node.closest('td[data-editable="1"]');
+    if (!cell || !tableBody.contains(cell)) {
+      return null;
+    }
+    return cell;
+  }
+
+  function isEditableBodyCell(cell) {
+    return Boolean(cell && cell.dataset && cell.dataset.editable === '1' && tableBody && tableBody.contains(cell));
+  }
+
+  function buildTableBodyCellGrid() {
+    var rows = Array.prototype.slice.call(tableBody ? tableBody.querySelectorAll('tr') : []);
+    var grid = [];
+    var positions = [];
+
+    rows.forEach(function (row, rowIndex) {
+      if (!grid[rowIndex]) {
+        grid[rowIndex] = [];
+      }
+      var colIndex = 0;
+      Array.prototype.slice.call(row.children).forEach(function (cell) {
+        while (grid[rowIndex][colIndex]) {
+          colIndex += 1;
+        }
+
+        var rowSpan = Math.max(1, Number(cell.rowSpan || 1));
+        var colSpan = Math.max(1, Number(cell.colSpan || 1));
+
+        for (var r = 0; r < rowSpan; r += 1) {
+          var targetRow = rowIndex + r;
+          if (!grid[targetRow]) {
+            grid[targetRow] = [];
+          }
+          for (var c = 0; c < colSpan; c += 1) {
+            grid[targetRow][colIndex + c] = cell;
+          }
+        }
+
+        positions.push({
+          cell: cell,
+          row: rowIndex,
+          col: colIndex,
+        });
+        colIndex += colSpan;
+      });
+    });
+
+    return {
+      grid: grid,
+      positions: positions,
+    };
+  }
+
+  function getGridCellPosition(positions, cell) {
+    for (var i = 0; i < positions.length; i += 1) {
+      if (positions[i].cell === cell) {
+        return positions[i];
+      }
+    }
+    return null;
+  }
+
+  function findNextEditableCell(gridData, currentCell, rowStep, colStep) {
+    if (!gridData || !currentCell) {
+      return null;
+    }
+    var pos = getGridCellPosition(gridData.positions || [], currentCell);
+    if (!pos) {
+      return null;
+    }
+
+    var row = pos.row;
+    var col = pos.col;
+    var maxIterations = 5000;
+    var count = 0;
+
+    while (count < maxIterations) {
+      row += rowStep;
+      col += colStep;
+      count += 1;
+
+      if (row < 0 || col < 0) {
+        return null;
+      }
+      var rowCells = gridData.grid[row];
+      if (!rowCells) {
+        if (rowStep === 0) {
+          return null;
+        }
+        continue;
+      }
+      if (col >= rowCells.length) {
+        if (colStep === 0) {
+          continue;
+        }
+        return null;
+      }
+
+      var candidate = rowCells[col];
+      if (!candidate || candidate === currentCell) {
+        continue;
+      }
+      if (isEditableBodyCell(candidate)) {
+        return candidate;
+      }
+    }
+
+    return null;
+  }
+
+  function focusEditableTableCell(cell) {
+    if (!cell) {
+      return;
+    }
+    cell.focus();
+    try {
+      if (!window.getSelection || !document.createRange) {
+        return;
+      }
+      var selection = window.getSelection();
+      if (!selection) {
+        return;
+      }
+      var range = document.createRange();
+      range.selectNodeContents(cell);
+      range.collapse(false);
+      selection.removeAllRanges();
+      selection.addRange(range);
+    } catch (_err) {
+      // ignore selection errors
+    }
+  }
+
+  function handleTableArrowNavigation(evt) {
+    if (!editMode || !tableBody || evt.defaultPrevented || evt.altKey || evt.ctrlKey || evt.metaKey) {
+      return;
+    }
+
+    var rowStep = 0;
+    var colStep = 0;
+    if (evt.key === 'ArrowUp') {
+      rowStep = -1;
+    } else if (evt.key === 'ArrowDown') {
+      rowStep = 1;
+    } else if (evt.key === 'ArrowLeft') {
+      colStep = -1;
+    } else if (evt.key === 'ArrowRight') {
+      colStep = 1;
+    } else {
+      return;
+    }
+
+    var currentCell = getEditableTableCellFromTarget(evt.target);
+    if (!currentCell) {
+      return;
+    }
+
+    var nextCell = findNextEditableCell(buildTableBodyCellGrid(), currentCell, rowStep, colStep);
+    if (!nextCell) {
+      return;
+    }
+
+    evt.preventDefault();
+    focusEditableTableCell(nextCell);
   }
 
   function collectStudentsFromTable() {
@@ -2995,102 +3238,59 @@
           'Voulez-vous enregistrer les changements quand meme ?'
         );
         if (!proceed) {
+          setSyncReportStatus('error', 'Blocked');
+          if (syncReportMeta) {
+            syncReportMeta.textContent = 'Validation canceled by user';
+          }
+          if (syncReportBody) {
+            syncReportBody.textContent = 'Save aborted because unresolved student identity warnings remain.';
+          }
           return;
         }
       }
     }
 
-    var page = getCurrentPage();
-    var record = getSelectedRecord();
-    if (!page || !page.result) {
+    var synced = syncCurrentPageDataToRecord({ allowEmptyStudents: true });
+    if (!synced || !synced.page || !synced.record) {
       alert('No current page selected.');
       return;
     }
 
-    if (!record) {
-      alert('No current record selected.');
-      return;
-    }
-
-    var result = page.result;
-    var sharedMeta = collectSharedMetaFromUI();
-    applySharedMetaToRecord(record, sharedMeta);
-
-    if (String(result.type || '') === 'table_de_matieres') {
-      result.matieres = collectMatieresFromTable();
-      saveCurrentRecordLocally();
-      if (shouldSyncToDatabase) {
-        if (enforceModuleValidation) {
-        var tableValidation = validateRecordModulesBeforeDatabaseSave(record, page, {
-          applyHighlights: true,
-          suppressNoTableError: false,
-        });
-        if (!tableValidation.ok) {
-          setSyncReportStatus('error', 'Blocked');
-          if (syncReportMeta) {
-            syncReportMeta.textContent = 'Validation failed before database sync';
-          }
-          if (syncReportBody) {
-            syncReportBody.textContent = tableValidation.message;
-          }
-          return;
-        }
-        }
-
-        try {
-          var tableSync = await api.saveValidationRecord({
-            record_id: record.id || null,
-            record: record,
-            source: source,
-          });
-          renderSyncReport(tableSync, false);
-        } catch (err) {
-          renderSyncReport(err && err.message ? err.message : err, true);
-        }
-      }
-      return;
-    }
-
-    var students = collectStudentsFromTable();
-    result.modules = toResultModules(collectModuleDefinitionsFromHeader());
-    if (!students.length) {
-      var emptyProceed = confirm('No valid student rows found. Save metadata changes only?');
-      if (!emptyProceed) {
-        return;
-      }
-    } else {
-      result.students = students;
-    }
+    var page = synced.page;
+    var record = synced.record;
 
     saveCurrentRecordLocally();
-    if (shouldSyncToDatabase) {
-      if (enforceModuleValidation) {
-        var moduleValidation = validateRecordModulesBeforeDatabaseSave(record, page, {
-          applyHighlights: true,
-          suppressNoTableError: false,
-        });
-        if (!moduleValidation.ok) {
-          setSyncReportStatus('error', 'Blocked');
-          if (syncReportMeta) {
-            syncReportMeta.textContent = 'Validation failed before database sync';
-          }
-          if (syncReportBody) {
-            syncReportBody.textContent = moduleValidation.message;
-          }
-          return;
-        }
-      }
 
-      try {
-        var syncReport = await api.saveValidationRecord({
-          record_id: record.id || null,
-          record: record,
-          source: source,
-        });
-        renderSyncReport(syncReport, false);
-      } catch (err) {
-        renderSyncReport(err && err.message ? err.message : err, true);
+    if (!shouldSyncToDatabase) {
+      return;
+    }
+
+    if (enforceModuleValidation) {
+      var moduleValidation = validateRecordModulesBeforeDatabaseSave(record, page, {
+        applyHighlights: true,
+        suppressNoTableError: false,
+      });
+      if (!moduleValidation.ok) {
+        setSyncReportStatus('error', 'Blocked');
+        if (syncReportMeta) {
+          syncReportMeta.textContent = 'Validation failed before database sync';
+        }
+        if (syncReportBody) {
+          syncReportBody.textContent = moduleValidation.message;
+        }
+        return;
       }
+    }
+
+    try {
+      var syncReport = await api.saveValidationRecord({
+        record_id: record.id || null,
+        record: record,
+        source: source,
+      });
+      renderSyncReport(syncReport, false);
+    } catch (err) {
+      renderSyncReport(err && err.message ? err.message : err, true);
     }
   }
 
@@ -3247,6 +3447,7 @@
     if (tableBody) {
       tableBody.addEventListener('input', onValidationEditableInput);
       tableBody.addEventListener('focusout', onValidationEditableFocusOut);
+      tableBody.addEventListener('keydown', handleTableArrowNavigation);
     }
     if (tableHead) {
       tableHead.addEventListener('input', onValidationEditableInput);

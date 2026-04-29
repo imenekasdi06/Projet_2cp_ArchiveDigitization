@@ -292,8 +292,8 @@
     tbody.onclick = function (event) {
       var trigger = event.target.closest('[data-id]');
       if (!trigger) return;
-      var id = Number(trigger.getAttribute('data-id'));
-      if (!Number.isFinite(id)) return;
+      var id = String(trigger.getAttribute('data-id') || '').trim();
+      if (!id) return;
       viewProfile(id);
     };
   }
@@ -358,8 +358,8 @@
   }
 
   async function viewProfile(studentId) {
-    currentProfileStudentId = Number(studentId);
-    if (!Number.isFinite(currentProfileStudentId)) {
+    currentProfileStudentId = String(studentId || '').trim();
+    if (!currentProfileStudentId) {
       alert('Invalid student id');
       return;
     }
