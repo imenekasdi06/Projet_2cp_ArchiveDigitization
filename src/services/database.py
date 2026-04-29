@@ -186,8 +186,13 @@ def init_database() -> None:
         Base.metadata.create_all(bind=connection)
 
     with get_session() as session:
-        pending_inserted = _bootstrap_pending_cases_from_legacy_file(session)
-        conflicts_inserted = _bootstrap_conflicts_from_legacy_file(session)
+        allow_bootstrap = os.getenv("ALLOW_LEGACY_JSON_BOOTSTRAP", "").strip().lower() in {"1", "true", "yes"}
+        if allow_bootstrap:
+            pending_inserted = _bootstrap_pending_cases_from_legacy_file(session)
+            conflicts_inserted = _bootstrap_conflicts_from_legacy_file(session)
+        else:
+            pending_inserted = 0
+            conflicts_inserted = 0
 
     if pending_inserted:
         logger.info("Bootstrapped %s pending matricule rows from legacy JSONL", pending_inserted)

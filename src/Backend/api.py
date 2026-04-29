@@ -49,6 +49,7 @@ from src.services.matricule_service import (
     get_matricule_conflict_by_id,
     list_matricule_conflicts,
     merge_students,
+    record_same_name_conflicts,
     resolve_matricule_conflict_case,
     resolve_student_matricule,
 )
@@ -1702,6 +1703,16 @@ async def save_verified_students(payload: dict = Body(...)) -> dict:
                 final_student = db.query(Etudiant).filter(Etudiant.id == student_id).first()
                 final_matricule = final_student.matricule if final_student else matricule
 
+                name_conflicts = (
+                    record_same_name_conflicts(
+                        db,
+                        student=final_student,
+                        context={"source": "verify_students_save"},
+                    )
+                    if final_student
+                    else []
+                )
+
             saved_items.append(
                 {
                     "index": index,
@@ -1715,6 +1726,7 @@ async def save_verified_students(payload: dict = Body(...)) -> dict:
                     "needs_matricule_review": matricule_info.get("needs_review", False),
                     "pending_case": matricule_info.get("pending_case"),
                     "conflict": matricule_info.get("conflict"),
+                    "name_conflicts": name_conflicts,
                     "matricule_lifecycle": lifecycle,
                 }
             )
@@ -2027,6 +2039,38 @@ async def resolve_matricule_conflict_merge(conflict_id: str, payload: dict = Bod
         "status": "ok",
         "merge_result": merge_result,
         "choose_result": choose_result,
+        "resolved_conflict": resolved,
+    }
+
+
+@app.post("/matricules/conflicts/{conflict_id}/keep-separate")
+async def resolve_matricule_conflict_keep_separate(conflict_id: str, payload: dict = Body(default={})) -> dict:
+    if not _db_writes_enabled():
+        raise HTTPException(
+            status_code=403,
+            detail="Database writes are disabled for testing. Set ALLOW_DB_WRITES=true to enable this endpoint.",
+        )
+
+    note = str((payload or {}).get("note") or "").strip() or None
+
+    with get_session() as db:
+        conflict = get_matricule_conflict_by_id(db, conflict_id)
+        if not conflict:
+            raise HTTPException(status_code=404, detail="Matricule conflict not found")
+        if str(conflict.get("status") or "").lower() != "open":
+            raise HTTPException(status_code=409, detail="Matricule conflict is already resolved")
+
+        resolved = resolve_matricule_conflict_case(
+            db,
+            conflict_id,
+            resolution={
+                "type": "keep_separate",
+                "note": note,
+            },
+        )
+
+    return {
+        "status": "ok",
         "resolved_conflict": resolved,
     }
 

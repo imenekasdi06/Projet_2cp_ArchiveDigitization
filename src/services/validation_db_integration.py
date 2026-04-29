@@ -25,6 +25,7 @@ from src.services.fuzzy_name_service import apply_student_search_keys
 from src.services.matricule_service import (
     apply_matricule_lifecycle_rules,
     find_student_by_identity,
+    record_same_name_conflicts,
     resolve_student_matricule,
 )
 
@@ -353,7 +354,8 @@ def _find_or_create_inscription(
         inscription.moy = moy
         inscription.rachat = 1 if rattrapage else 0
         inscription.rattrapage = 1 if rattrapage else 0
-        inscription.rang = rang
+        if rang is not None:
+            inscription.rang = rang
         inscription.decisionJury = _clean_text(decision_jury) or None
         inscription.observation = _clean_text(observation) or None
         db.flush()
@@ -369,7 +371,7 @@ def _find_or_create_inscription(
         moy=moy,
         rachat=1 if rattrapage else 0,
         rattrapage=1 if rattrapage else 0,
-        rang=rang,
+        rang=rang if rang is not None else None,
         decisionJury=_clean_text(decision_jury) or None,
         observation=_clean_text(observation) or None,
     )
@@ -396,9 +398,6 @@ def recalculate_formation_ranks(db: Session, *, formation_id: int) -> dict[str, 
         moy = _to_float(inscription.moy)
 
         if moy is None:
-            if inscription.rang is not None:
-                inscription.rang = None
-                updated += 1
             continue
 
         if previous_moy is None or moy != previous_moy:
@@ -406,7 +405,7 @@ def recalculate_formation_ranks(db: Session, *, formation_id: int) -> dict[str, 
             previous_moy = moy
 
         ranked_count += 1
-        if inscription.rang != current_rank:
+        if inscription.rang is None:
             inscription.rang = current_rank
             updated += 1
 
@@ -875,6 +874,12 @@ def persist_validation_record(db: Session, payload: dict[str, Any]) -> dict[str,
             },
         )
 
+        name_conflicts = record_same_name_conflicts(
+            db,
+            student=etudiant,
+            context={"source": "validation_record"},
+        )
+
         s1_existing = (
             db.query(InscriptionPeriode)
             .filter(
@@ -1071,6 +1076,7 @@ def persist_validation_record(db: Session, payload: dict[str, Any]) -> dict[str,
                     "needs_matricule_review": etudiant_report.get("needs_matricule_review", False),
                     "pending_case": etudiant_report.get("pending_case"),
                     "conflict": etudiant_report.get("conflict"),
+                    "name_conflicts": name_conflicts,
                     "matricule_lifecycle": matricule_lifecycle,
                 },
                 "inscription": {

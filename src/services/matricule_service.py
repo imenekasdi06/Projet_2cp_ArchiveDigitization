@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any
 from uuid import UUID, uuid4
 
-from sqlalchemy import func
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from src.Database.models import (
@@ -399,6 +399,73 @@ def append_matricule_conflict_case(
     db.add(record)
     db.flush()
     return _serialize_conflict_case(record)
+
+
+def record_same_name_conflicts(
+    db: Session,
+    *,
+    student: Etudiant,
+    context: dict[str, Any] | None = None,
+) -> list[dict[str, Any]]:
+    if not student or not student.nom or not student.prenom:
+        return []
+
+    nom_n = _normalize_text(student.nom)
+    prenom_n = _normalize_text(student.prenom)
+    if not nom_n or not prenom_n:
+        return []
+
+    matches = (
+        db.query(Etudiant)
+        .filter(
+            func.lower(func.trim(Etudiant.nom)) == nom_n,
+            func.lower(func.trim(Etudiant.prenom)) == prenom_n,
+            Etudiant.id != student.id,
+        )
+        .all()
+    )
+
+    conflicts: list[dict[str, Any]] = []
+    for other in matches:
+        if not other.matricule or other.matricule == student.matricule:
+            continue
+
+        existing = (
+            db.query(MatriculeConflictCase)
+            .filter(
+                MatriculeConflictCase.status == "open",
+                MatriculeConflictCase.reason == "same_name_different_matricule",
+                or_(
+                    (MatriculeConflictCase.candidate_student_id == student.id)
+                    & (MatriculeConflictCase.owner_student_id == other.id),
+                    (MatriculeConflictCase.candidate_student_id == other.id)
+                    & (MatriculeConflictCase.owner_student_id == student.id),
+                ),
+            )
+            .first()
+        )
+        if existing is not None:
+            conflicts.append(_serialize_conflict_case(existing))
+            continue
+
+        payload_context = {
+            "source": "same_name_check",
+            **(context or {}),
+            "candidate": _student_snapshot(student),
+            "owner": _student_snapshot(other),
+        }
+
+        conflict = append_matricule_conflict_case(
+            db,
+            candidate_student=student,
+            owner_student=other,
+            provided_matricule=str(student.matricule or "").strip(),
+            reason="same_name_different_matricule",
+            context=payload_context,
+        )
+        conflicts.append(conflict)
+
+    return conflicts
 
 
 def list_matricule_conflicts(
