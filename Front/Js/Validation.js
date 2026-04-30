@@ -21,8 +21,11 @@
   var editBtnLabel = document.getElementById('editBtnLabel');
   var editBanner = document.getElementById('editBanner');
   var tableActions = document.getElementById('tableActions');
+  var addStudentBtn = document.getElementById('addStudentBtn');
+  var removeStudentBtn = document.getElementById('removeStudentBtn');
   var addModuleBtn = document.getElementById('addModuleBtn');
   var removeModuleBtn = document.getElementById('removeModuleBtn');
+  var removeMatiereBtn = document.getElementById('removeMatiereBtn');
   var addMatiereBtn = document.getElementById('addMatiereBtn');
   var previewCard = document.querySelector('.pdf-placeholder');
   var previewSurface = document.getElementById('previewSurface');
@@ -52,6 +55,8 @@
   var previewImageUrl = null;
   var previewModalOpen = false;
   var currentPageType = 'unknown';
+  var moduleDragSourceIndex = null;
+  var moduleDragTargetIndex = null;
   var moduleValidationHighlightCount = 0;
   var moduleValidationIssuesByPageKey = {};
   var autosaveDebounceMs = 350;
@@ -708,14 +713,21 @@
     }
 
     if (previewSurface) {
+      var currentRotation = getCurrentPreviewRotation();
+      var rotationScale = getPreviewRotationScale(currentRotation);
       if (previewHasImage) {
-        previewSurface.style.backgroundSize = (previewZoom * 100) + '%';
-        previewSurface.style.backgroundPosition = 'calc(50% + ' + previewOffsetX + 'px) calc(50% + ' + previewOffsetY + 'px)';
+        if (previewZoom <= 1) {
+          previewSurface.style.backgroundSize = 'contain';
+          previewSurface.style.backgroundPosition = 'center';
+        } else {
+          previewSurface.style.backgroundSize = (previewZoom * 100) + '%';
+          previewSurface.style.backgroundPosition = 'calc(50% + ' + previewOffsetX + 'px) calc(50% + ' + previewOffsetY + 'px)';
+        }
       } else {
         previewSurface.style.backgroundSize = 'contain';
         previewSurface.style.backgroundPosition = 'center';
       }
-      previewSurface.style.transform = 'rotate(' + getCurrentPreviewRotation() + 'deg)';
+      previewSurface.style.transform = 'rotate(' + currentRotation + 'deg) scale(' + rotationScale + ')';
     }
 
     if (previewModalImage && previewModalOpen) {
@@ -742,6 +754,25 @@
     return Number(previewRotationByPageKey[key] || 0);
   }
 
+  function getPreviewRotationScale(rotation) {
+    if (!previewCard) {
+      return 1;
+    }
+    var width = Number(previewCard.clientWidth || 0);
+    var height = Number(previewCard.clientHeight || 0);
+    if (!(width > 0) || !(height > 0)) {
+      return 1;
+    }
+
+    var normalized = ((Number(rotation || 0) % 360) + 360) % 360;
+    var isQuarterTurn = normalized === 90 || normalized === 270;
+    if (!isQuarterTurn) {
+      return 1;
+    }
+
+    return Math.min(width / height, height / width);
+  }
+
   function rotatePreview(delta) {
     var key = getCurrentPreviewKey();
     if (!key || !previewHasImage) {
@@ -755,6 +786,9 @@
     while (next >= 360) next -= 360;
     while (next < 0) next += 360;
     previewRotationByPageKey[key] = next;
+    previewZoom = 1;
+    previewOffsetX = 0;
+    previewOffsetY = 0;
     updatePreviewZoomDisplay();
   }
 
@@ -849,12 +883,47 @@
     previewModalOpen = false;
   }
 
+  function toPreviewLocalPanDelta(deltaX, deltaY) {
+    var dx = Number(deltaX || 0);
+    var dy = Number(deltaY || 0);
+    if (!dx && !dy) {
+      return { x: 0, y: 0 };
+    }
+
+    var normalized = ((Number(getCurrentPreviewRotation() || 0) % 360) + 360) % 360;
+    var localX = dx;
+    var localY = dy;
+
+    if (normalized === 90) {
+      localX = dy;
+      localY = -dx;
+    } else if (normalized === 180) {
+      localX = -dx;
+      localY = -dy;
+    } else if (normalized === 270) {
+      localX = -dy;
+      localY = dx;
+    }
+
+    // The preview surface is additionally scaled to fit quarter turns;
+    // compensate so dragging feels 1:1 in screen space.
+    var rotationScale = getPreviewRotationScale(normalized);
+    var scale = Number(rotationScale || 1);
+    if (scale > 0 && scale !== 1) {
+      localX /= scale;
+      localY /= scale;
+    }
+
+    return { x: localX, y: localY };
+  }
+
   function panPreview(deltaX, deltaY) {
     if (!previewHasImage || previewZoom <= 1) {
       return;
     }
-    previewOffsetX += Number(deltaX || 0);
-    previewOffsetY += Number(deltaY || 0);
+    var mapped = toPreviewLocalPanDelta(deltaX, deltaY);
+    previewOffsetX += mapped.x;
+    previewOffsetY += mapped.y;
     updatePreviewZoomDisplay();
   }
 
@@ -935,6 +1004,7 @@
         nom: split.nom,
         prenom: split.prenom,
         matricule: student.matricule || null,
+        section_group: getStudentGroupValue(student),
         modules: (Array.isArray(result.modules) ? result.modules : []).map(function (module) {
           return {
             code: module.code || module.name || module.module || '',
@@ -1000,6 +1070,7 @@
           nom: student.nom || '',
           prenom: student.prenom || '',
           matricule: student.matricule || null,
+          section_group: getStudentGroupValue(student),
           modules: (Array.isArray(student.modules) ? student.modules : []).map(function (module) {
             return {
               code: module.code || module.name || module.module || '',
@@ -1045,6 +1116,7 @@
           nom: student.nom || '',
           prenom: student.prenom || '',
           matricule: null,
+          section_group: getStudentGroupValue(student),
           modules: [],
           decision: student.decision || null,
           avg_s1: null,
@@ -1157,6 +1229,7 @@
     th.style.color = '#085454';
     th.style.minWidth = '52px';
     th.style.fontSize = '9.5px';
+    th.draggable = false;
     th.dataset.moduleIndex = String(index);
     th.dataset.moduleCoefficient = moduleDef && moduleDef.coefficient != null ? String(moduleDef.coefficient) : '';
 
@@ -1208,13 +1281,226 @@
     });
   }
 
+  function getModuleIndexFromTarget(target) {
+    var node = target;
+    if (node && node.nodeType === 3) {
+      node = node.parentElement;
+    }
+    if (!node || typeof node.closest !== 'function') {
+      return null;
+    }
+
+    var moduleHeader = node.closest('th[data-module-index], .module-label[data-module-index]');
+    if (moduleHeader && moduleHeader.dataset) {
+      var index = Number(moduleHeader.dataset.moduleIndex);
+      if (Number.isInteger(index) && index >= 0) {
+        return index;
+      }
+    }
+
+    var bodyCell = node.closest('td[data-field]');
+    if (!bodyCell || !bodyCell.dataset) {
+      return null;
+    }
+    var field = String(bodyCell.dataset.field || '');
+    var match = field.match(/^module_(\d+)_(s1|s2)$/i);
+    if (!match) {
+      return null;
+    }
+    return Number(match[1]);
+  }
+
+  function reindexModuleHeaderDatasets() {
+    getModuleHeaderCells().forEach(function (cell, index) {
+      cell.dataset.moduleIndex = String(index);
+      var label = cell.querySelector('.module-label');
+      if (label) {
+        label.dataset.moduleIndex = String(index);
+      }
+    });
+  }
+
+  function getStudentGroupValue(studentObj) {
+    var student = studentObj || {};
+    var metadata = student && student.metadata && typeof student.metadata === 'object' ? student.metadata : {};
+    var candidates = [
+      student.section_group,
+      student.sousGroupe,
+      metadata.sousGroupe,
+      metadata.sous_groupe,
+    ];
+    for (var i = 0; i < candidates.length; i += 1) {
+      var text = String(candidates[i] == null ? '' : candidates[i]).trim();
+      if (text) {
+        return text;
+      }
+    }
+    return '';
+  }
+
+  function reorderArrayOneStep(items, fromIndex, toIndex) {
+    var list = Array.isArray(items) ? items.slice() : [];
+    if (fromIndex < 0 || fromIndex >= list.length || toIndex < 0 || toIndex >= list.length || fromIndex === toIndex) {
+      return list;
+    }
+    var moved = list.splice(fromIndex, 1)[0];
+    list.splice(toIndex, 0, moved);
+    return list;
+  }
+
+  function moveModuleColumn(fromIndex, toIndex) {
+    if (!editMode) {
+      return;
+    }
+    var page = getCurrentPage();
+    if (!page || !page.result || String(page.result.type || '') === 'table_de_matieres') {
+      return;
+    }
+
+    var moduleDefs = collectModuleDefinitionsFromHeader();
+    var moduleCount = moduleDefs.length;
+    if (moduleCount < 2) {
+      return;
+    }
+
+    var from = Number(fromIndex);
+    var to = Number(toIndex);
+    if (!Number.isInteger(from) || !Number.isInteger(to)) {
+      return;
+    }
+    if (from < 0 || from >= moduleCount || to < 0 || to >= moduleCount || from === to) {
+      return;
+    }
+
+    persistCurrentPageEditsLocally();
+
+    var reorderedDefs = reorderArrayOneStep(collectModuleDefinitionsFromHeader(), from, to);
+    page.result.modules = toResultModules(reorderedDefs);
+
+    var rows = Array.prototype.slice.call(tableBody.querySelectorAll('tr[data-student-index]'));
+    rows.forEach(function (row) {
+      var sem = String(row.dataset.sem || '').toLowerCase();
+      if (!sem) {
+        return;
+      }
+      var moduleCells = [];
+      for (var i = 0; i < moduleCount; i += 1) {
+        moduleCells.push(row.querySelector('td[data-field="module_' + i + '_' + sem + '"]'));
+      }
+      if (!moduleCells.every(function (cell) { return !!cell; })) {
+        return;
+      }
+      var reorderedCells = reorderArrayOneStep(moduleCells, from, to);
+      var anchor = row.querySelector('td[data-field="avg_s1"], td[data-field="avg_s2"]');
+      reorderedCells.forEach(function (cell, index) {
+        cell.dataset.field = 'module_' + index + '_' + sem;
+        row.insertBefore(cell, anchor || null);
+      });
+    });
+
+    var topRow = tableHead ? tableHead.querySelector('tr') : null;
+    var subRow = tableHead ? tableHead.querySelector('tr:nth-child(2)') : null;
+    if (topRow && subRow) {
+      var topModuleHeaders = Array.prototype.slice.call(topRow.querySelectorAll('th[data-module-index]'));
+      var subCells = Array.prototype.slice.call(subRow.querySelectorAll('th'));
+      var subModuleHeaders = subCells.slice(5, 5 + moduleCount);
+      var reorderedTop = reorderArrayOneStep(topModuleHeaders, from, to);
+      var reorderedSub = reorderArrayOneStep(subModuleHeaders, from, to);
+      var topAnchor = topRow.children[3 + moduleCount] || null;
+      var subAnchor = subRow.children[5 + moduleCount] || null;
+
+      reorderedTop.forEach(function (cell) {
+        topRow.insertBefore(cell, topAnchor);
+      });
+      reorderedSub.forEach(function (cell) {
+        subRow.insertBefore(cell, subAnchor);
+      });
+    }
+
+    reindexModuleHeaderDatasets();
+    persistCurrentPageEditsLocally();
+    syncTableActionsWidth();
+    refreshModuleValidationState();
+    requestAutosave('move-module-column', false);
+  }
+
+  function onModuleHeaderDragStart(evt) {
+    if (!editMode) {
+      return;
+    }
+    var index = getModuleIndexFromTarget(evt.target);
+    if (index == null) {
+      return;
+    }
+    moduleDragSourceIndex = index;
+    moduleDragTargetIndex = index;
+    if (evt.dataTransfer) {
+      evt.dataTransfer.effectAllowed = 'move';
+      evt.dataTransfer.setData('text/plain', String(index));
+    }
+  }
+
+  function onModuleHeaderDragOver(evt) {
+    if (!editMode || moduleDragSourceIndex == null) {
+      return;
+    }
+    var index = getModuleIndexFromTarget(evt.target);
+    if (index == null) {
+      return;
+    }
+    moduleDragTargetIndex = index;
+    evt.preventDefault();
+    if (evt.dataTransfer) {
+      evt.dataTransfer.dropEffect = 'move';
+    }
+  }
+
+  function onModuleHeaderDrop(evt) {
+    if (!editMode) {
+      return;
+    }
+    evt.preventDefault();
+    var source = moduleDragSourceIndex;
+    var target = moduleDragTargetIndex;
+    if (source == null) {
+      if (evt.dataTransfer) {
+        var raw = evt.dataTransfer.getData('text/plain');
+        var parsed = Number(raw);
+        if (Number.isInteger(parsed)) {
+          source = parsed;
+        }
+      }
+    }
+    if (target == null) {
+      target = getModuleIndexFromTarget(evt.target);
+    }
+    if (source == null || target == null || source === target) {
+      return;
+    }
+    moveModuleColumn(source, target);
+  }
+
+  function onModuleHeaderDragEnd() {
+    moduleDragSourceIndex = null;
+    moduleDragTargetIndex = null;
+  }
+
   function updateEditControlsForPage(pageType) {
     var isMatieres = pageType === 'table_de_matieres';
+    if (addStudentBtn) {
+      addStudentBtn.style.display = editMode && !isMatieres ? 'inline-flex' : 'none';
+    }
+    if (removeStudentBtn) {
+      removeStudentBtn.style.display = editMode && !isMatieres ? 'inline-flex' : 'none';
+    }
     if (addModuleBtn) {
       addModuleBtn.style.display = editMode && !isMatieres ? 'inline-flex' : 'none';
     }
     if (removeModuleBtn) {
       removeModuleBtn.style.display = editMode && !isMatieres ? 'inline-flex' : 'none';
+    }
+    if (removeMatiereBtn) {
+      removeMatiereBtn.style.display = editMode && isMatieres ? 'inline-flex' : 'none';
     }
     if (addMatiereBtn) {
       addMatiereBtn.style.display = editMode && isMatieres ? 'inline-flex' : 'none';
@@ -1222,6 +1508,10 @@
     if (tableActions) {
       tableActions.classList.toggle('visible', editMode);
     }
+    var draggable = editMode && !isMatieres;
+    getModuleHeaderCells().forEach(function (cell) {
+      cell.draggable = draggable;
+    });
   }
 
   function syncTableActionsWidth() {
@@ -1243,6 +1533,7 @@
     var topRow = document.createElement('tr');
     appendHeadCell(topRow, 'th-group', 'Student Information', { colSpan: 3, style: { color: '#5F049C' } });
     appendHeadCell(topRow, 'th-group', 'Period', { style: { color: '#07A1A1' } });
+    appendHeadCell(topRow, 'th-group', 'S/G', { style: { color: '#0A3A81', minWidth: '50px' } });
 
     modules.forEach(function (moduleDef, moduleIndex) {
       topRow.appendChild(buildModuleHeaderCell(moduleDef, moduleIndex));
@@ -1264,6 +1555,7 @@
     appendHeadCell(subRow, 'th-sub', 'Last Name', { style: { color: '#0F5E9E' } });
     appendHeadCell(subRow, 'th-sub', 'First Name', { style: { color: '#0A3A81' } });
     appendHeadCell(subRow, 'th-sub', 'Matricule', { style: { color: '#840A94' } });
+    appendHeadCell(subRow, 'th-sub', '');
     appendHeadCell(subRow, 'th-sub', '');
     modules.forEach(function () {
       appendHeadCell(subRow, 'th-sub', '');
@@ -1391,6 +1683,177 @@
     requestAutosave('add-matiere', false);
   }
 
+  function removeMatiereRow() {
+    if (!editMode) {
+      return;
+    }
+    var page = getCurrentPage();
+    if (!page || !page.result || String(page.result.type || '') !== 'table_de_matieres') {
+      return;
+    }
+
+    var rows = Array.prototype.slice.call(tableBody.querySelectorAll('tr[data-matiere-index]'));
+    if (!rows.length) {
+      return;
+    }
+
+    var row = rows[rows.length - 1];
+    if (row && row.parentNode === tableBody) {
+      tableBody.removeChild(row);
+    }
+
+    applyEditMode(true);
+    syncTableActionsWidth();
+    refreshModuleValidationState();
+    requestAutosave('remove-matiere', false);
+  }
+
+  function appendEmptyStudentRows(studentIndex, moduleCount) {
+    var rowS1 = document.createElement('tr');
+    rowS1.dataset.studentIndex = String(studentIndex);
+    rowS1.dataset.sem = 'S1';
+
+    var nomCell = createEditableCell('', 'nom');
+    nomCell.rowSpan = 2;
+    nomCell.style.verticalAlign = 'middle';
+
+    var prenomCell = createEditableCell('', 'prenom');
+    prenomCell.rowSpan = 2;
+    prenomCell.style.verticalAlign = 'middle';
+
+    var matriculeCell = createEditableCell('', 'matricule');
+    matriculeCell.rowSpan = 2;
+    matriculeCell.style.verticalAlign = 'middle';
+
+    rowS1.appendChild(nomCell);
+    rowS1.appendChild(prenomCell);
+    rowS1.appendChild(matriculeCell);
+    rowS1.appendChild(createEditableCell('S1', 'period', 'cell-sem'));
+    var sectionGroupCell = createEditableCell('', 'section_group');
+    sectionGroupCell.rowSpan = 2;
+    sectionGroupCell.style.verticalAlign = 'middle';
+    rowS1.appendChild(sectionGroupCell);
+
+    for (var moduleIndex = 0; moduleIndex < moduleCount; moduleIndex += 1) {
+      rowS1.appendChild(createEditableCell('', 'module_' + moduleIndex + '_s1'));
+    }
+
+    var avgS1Cell = createEditableCell('', 'avg_s1', 'cell-avg');
+    var rankS1Cell = createEditableCell('', 'rank_s1', 'cell-rank');
+    var annualAvgCell = createEditableCell('', 'annual_avg', 'cell-annual-avg');
+    annualAvgCell.rowSpan = 2;
+    var annualRankCell = createEditableCell('', 'annual_rank', 'cell-annual-rank');
+    annualRankCell.rowSpan = 2;
+    var juneDecisionCell = createEditableCell('', 'decision_june');
+    juneDecisionCell.rowSpan = 2;
+    var stageCell = createEditableCell('', 'stage');
+    stageCell.rowSpan = 2;
+    var finalDecisionCell = createEditableCell('', 'decision_finale');
+    finalDecisionCell.rowSpan = 2;
+    var diplomaCell = createEditableCell('', 'diploma');
+    diplomaCell.rowSpan = 2;
+
+    rowS1.appendChild(avgS1Cell);
+    rowS1.appendChild(rankS1Cell);
+    rowS1.appendChild(annualAvgCell);
+    rowS1.appendChild(annualRankCell);
+    rowS1.appendChild(juneDecisionCell);
+    rowS1.appendChild(stageCell);
+    rowS1.appendChild(finalDecisionCell);
+    rowS1.appendChild(diplomaCell);
+
+    var rowS2 = document.createElement('tr');
+    rowS2.dataset.studentIndex = String(studentIndex);
+    rowS2.dataset.sem = 'S2';
+    rowS2.appendChild(createEditableCell('S2', 'period', 'cell-sem'));
+
+    for (var moduleIndexS2 = 0; moduleIndexS2 < moduleCount; moduleIndexS2 += 1) {
+      rowS2.appendChild(createEditableCell('', 'module_' + moduleIndexS2 + '_s2'));
+    }
+
+    var avgS2Cell = createEditableCell('', 'avg_s2', 'cell-avg');
+    var rankS2Cell = createEditableCell('', 'rank_s2', 'cell-rank');
+    rowS2.appendChild(avgS2Cell);
+    rowS2.appendChild(rankS2Cell);
+
+    tableBody.appendChild(rowS1);
+    tableBody.appendChild(rowS2);
+  }
+
+  function addStudentRows() {
+    if (!editMode) {
+      return;
+    }
+    var page = getCurrentPage();
+    if (!page || !page.result || String(page.result.type || '') === 'table_de_matieres') {
+      return;
+    }
+
+    var placeholder = tableBody.querySelector('tr:not([data-student-index]) td[colspan]');
+    if (placeholder && placeholder.parentNode) {
+      tableBody.innerHTML = '';
+    }
+
+    var studentRows = Array.prototype.slice.call(tableBody.querySelectorAll('tr[data-student-index]'));
+    var maxStudentIndex = -1;
+    studentRows.forEach(function (row) {
+      var parsed = Number(row.dataset.studentIndex);
+      if (Number.isFinite(parsed) && parsed > maxStudentIndex) {
+        maxStudentIndex = parsed;
+      }
+    });
+
+    var nextStudentIndex = maxStudentIndex + 1;
+    var moduleCount = collectModuleDefinitionsFromHeader().length;
+    appendEmptyStudentRows(nextStudentIndex, moduleCount);
+
+    applyEditMode(true);
+    syncTableActionsWidth();
+    refreshModuleValidationState();
+    requestAutosave('add-student', false);
+  }
+
+  function removeStudentRows() {
+    if (!editMode) {
+      return;
+    }
+    var page = getCurrentPage();
+    if (!page || !page.result || String(page.result.type || '') === 'table_de_matieres') {
+      return;
+    }
+
+    var studentRows = Array.prototype.slice.call(tableBody.querySelectorAll('tr[data-student-index]'));
+    if (!studentRows.length) {
+      return;
+    }
+
+    var maxStudentIndex = null;
+    studentRows.forEach(function (row) {
+      var parsed = Number(row.dataset.studentIndex);
+      if (!Number.isFinite(parsed)) {
+        return;
+      }
+      if (maxStudentIndex == null || parsed > maxStudentIndex) {
+        maxStudentIndex = parsed;
+      }
+    });
+
+    if (maxStudentIndex == null) {
+      return;
+    }
+
+    tableBody.querySelectorAll('tr[data-student-index="' + maxStudentIndex + '"]').forEach(function (row) {
+      if (row.parentNode === tableBody) {
+        tableBody.removeChild(row);
+      }
+    });
+
+    applyEditMode(true);
+    syncTableActionsWidth();
+    refreshModuleValidationState();
+    requestAutosave('remove-student', false);
+  }
+
   function addModuleColumn() {
     if (!editMode) {
       return;
@@ -1414,13 +1877,13 @@
       return;
     }
 
-    var insertIndexTop = 2 + newIndex;
+    var insertIndexTop = 3 + newIndex;
     var moduleTh = buildModuleHeaderCell(newDef, newIndex);
     topRow.insertBefore(moduleTh, topRow.children[insertIndexTop] || null);
 
     var subTh = document.createElement('th');
     subTh.className = 'th-sub';
-    var insertIndexSub = 4 + newIndex;
+    var insertIndexSub = 5 + newIndex;
     subRow.insertBefore(subTh, subRow.children[insertIndexSub] || null);
 
     tableBody.querySelectorAll('tr[data-student-index]').forEach(function (row) {
@@ -1465,11 +1928,11 @@
       return;
     }
 
-    if (topRow.children.length > 2 + removeIndex) {
-      topRow.removeChild(topRow.children[2 + removeIndex]);
+    if (topRow.children.length > 3 + removeIndex) {
+      topRow.removeChild(topRow.children[3 + removeIndex]);
     }
-    if (subRow.children.length > 4 + removeIndex) {
-      subRow.removeChild(subRow.children[4 + removeIndex]);
+    if (subRow.children.length > 5 + removeIndex) {
+      subRow.removeChild(subRow.children[5 + removeIndex]);
     }
 
     tableBody.querySelectorAll('tr[data-student-index]').forEach(function (row) {
@@ -1491,7 +1954,7 @@
   }
 
   function getTableColumnCount(moduleCount) {
-    return 12 + Number(moduleCount || 0);
+    return 13 + Number(moduleCount || 0);
   }
 
   function formatModuleList(rawModules, expectedLength) {
@@ -1730,8 +2193,9 @@
           closeActiveSuggestionDropdown();
 
           try {
+            var selectedStudentId = String(candidate.student_id || '').trim();
             await api.confirmStudentSuggestion({
-              selected_student_id: Number(candidate.student_id),
+              selected_student_id: selectedStudentId || null,
               searched_nom: cells.nom ? cells.nom.dataset.originalNom || cells.nom.textContent.trim() : '',
               searched_prenom: cells.prenom ? cells.prenom.dataset.originalPrenom || cells.prenom.textContent.trim() : '',
               searched_matricule: cells.matricule ? cells.matricule.textContent.trim() || null : null,
@@ -1934,6 +2398,10 @@
       rowS1.appendChild(prenomCell);
       rowS1.appendChild(matriculeCell);
       rowS1.appendChild(createEditableCell('S1', 'period', 'cell-sem'));
+      var sectionGroupCell = createEditableCell(getStudentGroupValue(student), 'section_group');
+      sectionGroupCell.rowSpan = 2;
+      sectionGroupCell.style.verticalAlign = 'middle';
+      rowS1.appendChild(sectionGroupCell);
 
       modules.forEach(function (module, moduleIndex) {
         var moduleS1Cell = createEditableCell(formatOptionalRawValue(module.s1, module.s1ExplicitEmpty), 'module_' + moduleIndex + '_s1');
@@ -2002,6 +2470,8 @@
   }
 
   function renderSelectedPage() {
+    moduleDragSourceIndex = null;
+    moduleDragTargetIndex = null;
     renderPreview();
     try {
       renderMetadata();
@@ -2199,6 +2669,184 @@
     updateEditControlsForPage(currentPageType);
   }
 
+  function getEditableTableCellFromTarget(target) {
+    if (!tableBody) {
+      return null;
+    }
+    var node = target;
+    if (node && node.nodeType === 3) {
+      node = node.parentElement;
+    }
+    if (!node || typeof node.closest !== 'function') {
+      return null;
+    }
+    var cell = node.closest('td[data-editable="1"]');
+    if (!cell || !tableBody.contains(cell)) {
+      return null;
+    }
+    return cell;
+  }
+
+  function isEditableBodyCell(cell) {
+    return Boolean(cell && cell.dataset && cell.dataset.editable === '1' && tableBody && tableBody.contains(cell));
+  }
+
+  function buildTableBodyCellGrid() {
+    var rows = Array.prototype.slice.call(tableBody ? tableBody.querySelectorAll('tr') : []);
+    var grid = [];
+    var positions = [];
+
+    rows.forEach(function (row, rowIndex) {
+      if (!grid[rowIndex]) {
+        grid[rowIndex] = [];
+      }
+      var colIndex = 0;
+      Array.prototype.slice.call(row.children).forEach(function (cell) {
+        while (grid[rowIndex][colIndex]) {
+          colIndex += 1;
+        }
+
+        var rowSpan = Math.max(1, Number(cell.rowSpan || 1));
+        var colSpan = Math.max(1, Number(cell.colSpan || 1));
+
+        for (var r = 0; r < rowSpan; r += 1) {
+          var targetRow = rowIndex + r;
+          if (!grid[targetRow]) {
+            grid[targetRow] = [];
+          }
+          for (var c = 0; c < colSpan; c += 1) {
+            grid[targetRow][colIndex + c] = cell;
+          }
+        }
+
+        positions.push({
+          cell: cell,
+          row: rowIndex,
+          col: colIndex,
+        });
+        colIndex += colSpan;
+      });
+    });
+
+    return {
+      grid: grid,
+      positions: positions,
+    };
+  }
+
+  function getGridCellPosition(positions, cell) {
+    for (var i = 0; i < positions.length; i += 1) {
+      if (positions[i].cell === cell) {
+        return positions[i];
+      }
+    }
+    return null;
+  }
+
+  function findNextEditableCell(gridData, currentCell, rowStep, colStep) {
+    if (!gridData || !currentCell) {
+      return null;
+    }
+    var pos = getGridCellPosition(gridData.positions || [], currentCell);
+    if (!pos) {
+      return null;
+    }
+
+    var row = pos.row;
+    var col = pos.col;
+    var maxIterations = 5000;
+    var count = 0;
+
+    while (count < maxIterations) {
+      row += rowStep;
+      col += colStep;
+      count += 1;
+
+      if (row < 0 || col < 0) {
+        return null;
+      }
+      var rowCells = gridData.grid[row];
+      if (!rowCells) {
+        if (rowStep === 0) {
+          return null;
+        }
+        continue;
+      }
+      if (col >= rowCells.length) {
+        if (colStep === 0) {
+          continue;
+        }
+        return null;
+      }
+
+      var candidate = rowCells[col];
+      if (!candidate || candidate === currentCell) {
+        continue;
+      }
+      if (isEditableBodyCell(candidate)) {
+        return candidate;
+      }
+    }
+
+    return null;
+  }
+
+  function focusEditableTableCell(cell) {
+    if (!cell) {
+      return;
+    }
+    cell.focus();
+    try {
+      if (!window.getSelection || !document.createRange) {
+        return;
+      }
+      var selection = window.getSelection();
+      if (!selection) {
+        return;
+      }
+      var range = document.createRange();
+      range.selectNodeContents(cell);
+      range.collapse(false);
+      selection.removeAllRanges();
+      selection.addRange(range);
+    } catch (_err) {
+      // ignore selection errors
+    }
+  }
+
+  function handleTableArrowNavigation(evt) {
+    if (!editMode || !tableBody || evt.defaultPrevented || evt.altKey || evt.ctrlKey || evt.metaKey) {
+      return;
+    }
+
+    var rowStep = 0;
+    var colStep = 0;
+    if (evt.key === 'ArrowUp') {
+      rowStep = -1;
+    } else if (evt.key === 'ArrowDown') {
+      rowStep = 1;
+    } else if (evt.key === 'ArrowLeft') {
+      colStep = -1;
+    } else if (evt.key === 'ArrowRight') {
+      colStep = 1;
+    } else {
+      return;
+    }
+
+    var currentCell = getEditableTableCellFromTarget(evt.target);
+    if (!currentCell) {
+      return;
+    }
+
+    var nextCell = findNextEditableCell(buildTableBodyCellGrid(), currentCell, rowStep, colStep);
+    if (!nextCell) {
+      return;
+    }
+
+    evt.preventDefault();
+    focusEditableTableCell(nextCell);
+  }
+
   function collectStudentsFromTable() {
     var studentsByIndex = {};
     var rows = tableBody.querySelectorAll('tr[data-student-index]');
@@ -2218,6 +2866,7 @@
           nom: '',
           prenom: '',
           matricule: null,
+          section_group: '',
           is_first_year: false,
           avg_s1: null,
           avg_s2: null,
@@ -2243,6 +2892,7 @@
         if (field === 'nom') student.nom = value;
         if (field === 'prenom') student.prenom = value;
         if (field === 'matricule') student.matricule = value || null;
+        if (field === 'section_group') student.section_group = value || '';
         if (field === 'avg_s1') {
           var parsedAvgS1 = parseOptionalAcademicCell(value);
           student.avg_s1 = parsedAvgS1.value;
@@ -2319,6 +2969,7 @@
 
     return Object.keys(studentsByIndex).map(function (key) {
       var student = studentsByIndex[key];
+      var groupCode = String(student.section_group || '').trim();
       var modules = moduleDefs.map(function (def, index) {
         var entry = student.modules[index] || {};
         return {
@@ -2338,6 +2989,9 @@
         nom: student.nom,
         prenom: student.prenom,
         matricule: student.matricule,
+        section_group: groupCode || null,
+        group: groupCode || null,
+        metadata: groupCode ? { sousGroupe: groupCode } : {},
         is_first_year: false,
         avg_s1: student.avg_s1,
         avg_s2: student.avg_s2,
@@ -2886,6 +3540,29 @@
     var students = collectStudentsFromTable();
     if (students.length || opts.allowEmptyStudents === true) {
       result.students = students;
+
+      var resultType = String(result.type || '').toLowerCase();
+      if (resultType === 'multiple_students') {
+        result.students = (Array.isArray(result.students) ? result.students : []).map(function (studentItem) {
+          var item = studentItem || {};
+          var groupCode = String(item.section_group == null ? '' : item.section_group).trim();
+          var metadata = item.metadata && typeof item.metadata === 'object' ? item.metadata : {};
+          if (groupCode) {
+            metadata.sousGroupe = groupCode;
+          }
+          item.metadata = metadata;
+          return item;
+        });
+      } else if (resultType === 'single_student') {
+        var firstStudent = Array.isArray(result.students) && result.students.length ? result.students[0] : null;
+        var singleGroupCode = firstStudent ? String(firstStudent.section_group == null ? '' : firstStudent.section_group).trim() : '';
+        if (!result.student || typeof result.student !== 'object') {
+          result.student = {};
+        }
+        if (singleGroupCode) {
+          result.student.group = singleGroupCode;
+        }
+      }
     }
 
     return { page: page, record: record };
@@ -2995,102 +3672,59 @@
           'Voulez-vous enregistrer les changements quand meme ?'
         );
         if (!proceed) {
+          setSyncReportStatus('error', 'Blocked');
+          if (syncReportMeta) {
+            syncReportMeta.textContent = 'Validation canceled by user';
+          }
+          if (syncReportBody) {
+            syncReportBody.textContent = 'Save aborted because unresolved student identity warnings remain.';
+          }
           return;
         }
       }
     }
 
-    var page = getCurrentPage();
-    var record = getSelectedRecord();
-    if (!page || !page.result) {
+    var synced = syncCurrentPageDataToRecord({ allowEmptyStudents: true });
+    if (!synced || !synced.page || !synced.record) {
       alert('No current page selected.');
       return;
     }
 
-    if (!record) {
-      alert('No current record selected.');
-      return;
-    }
-
-    var result = page.result;
-    var sharedMeta = collectSharedMetaFromUI();
-    applySharedMetaToRecord(record, sharedMeta);
-
-    if (String(result.type || '') === 'table_de_matieres') {
-      result.matieres = collectMatieresFromTable();
-      saveCurrentRecordLocally();
-      if (shouldSyncToDatabase) {
-        if (enforceModuleValidation) {
-        var tableValidation = validateRecordModulesBeforeDatabaseSave(record, page, {
-          applyHighlights: true,
-          suppressNoTableError: false,
-        });
-        if (!tableValidation.ok) {
-          setSyncReportStatus('error', 'Blocked');
-          if (syncReportMeta) {
-            syncReportMeta.textContent = 'Validation failed before database sync';
-          }
-          if (syncReportBody) {
-            syncReportBody.textContent = tableValidation.message;
-          }
-          return;
-        }
-        }
-
-        try {
-          var tableSync = await api.saveValidationRecord({
-            record_id: record.id || null,
-            record: record,
-            source: source,
-          });
-          renderSyncReport(tableSync, false);
-        } catch (err) {
-          renderSyncReport(err && err.message ? err.message : err, true);
-        }
-      }
-      return;
-    }
-
-    var students = collectStudentsFromTable();
-    result.modules = toResultModules(collectModuleDefinitionsFromHeader());
-    if (!students.length) {
-      var emptyProceed = confirm('No valid student rows found. Save metadata changes only?');
-      if (!emptyProceed) {
-        return;
-      }
-    } else {
-      result.students = students;
-    }
+    var page = synced.page;
+    var record = synced.record;
 
     saveCurrentRecordLocally();
-    if (shouldSyncToDatabase) {
-      if (enforceModuleValidation) {
-        var moduleValidation = validateRecordModulesBeforeDatabaseSave(record, page, {
-          applyHighlights: true,
-          suppressNoTableError: false,
-        });
-        if (!moduleValidation.ok) {
-          setSyncReportStatus('error', 'Blocked');
-          if (syncReportMeta) {
-            syncReportMeta.textContent = 'Validation failed before database sync';
-          }
-          if (syncReportBody) {
-            syncReportBody.textContent = moduleValidation.message;
-          }
-          return;
-        }
-      }
 
-      try {
-        var syncReport = await api.saveValidationRecord({
-          record_id: record.id || null,
-          record: record,
-          source: source,
-        });
-        renderSyncReport(syncReport, false);
-      } catch (err) {
-        renderSyncReport(err && err.message ? err.message : err, true);
+    if (!shouldSyncToDatabase) {
+      return;
+    }
+
+    if (enforceModuleValidation) {
+      var moduleValidation = validateRecordModulesBeforeDatabaseSave(record, page, {
+        applyHighlights: true,
+        suppressNoTableError: false,
+      });
+      if (!moduleValidation.ok) {
+        setSyncReportStatus('error', 'Blocked');
+        if (syncReportMeta) {
+          syncReportMeta.textContent = 'Validation failed before database sync';
+        }
+        if (syncReportBody) {
+          syncReportBody.textContent = moduleValidation.message;
+        }
+        return;
       }
+    }
+
+    try {
+      var syncReport = await api.saveValidationRecord({
+        record_id: record.id || null,
+        record: record,
+        source: source,
+      });
+      renderSyncReport(syncReport, false);
+    } catch (err) {
+      renderSyncReport(err && err.message ? err.message : err, true);
     }
   }
 
@@ -3189,6 +3823,20 @@
       });
     }
 
+    if (addStudentBtn) {
+      addStudentBtn.addEventListener('click', function (evt) {
+        evt.preventDefault();
+        addStudentRows();
+      });
+    }
+
+    if (removeStudentBtn) {
+      removeStudentBtn.addEventListener('click', function (evt) {
+        evt.preventDefault();
+        removeStudentRows();
+      });
+    }
+
     if (addModuleBtn) {
       addModuleBtn.addEventListener('click', function (evt) {
         evt.preventDefault();
@@ -3200,6 +3848,13 @@
       removeModuleBtn.addEventListener('click', function (evt) {
         evt.preventDefault();
         removeModuleColumn();
+      });
+    }
+
+    if (removeMatiereBtn) {
+      removeMatiereBtn.addEventListener('click', function (evt) {
+        evt.preventDefault();
+        removeMatiereRow();
       });
     }
 
@@ -3247,10 +3902,15 @@
     if (tableBody) {
       tableBody.addEventListener('input', onValidationEditableInput);
       tableBody.addEventListener('focusout', onValidationEditableFocusOut);
+      tableBody.addEventListener('keydown', handleTableArrowNavigation);
     }
     if (tableHead) {
       tableHead.addEventListener('input', onValidationEditableInput);
       tableHead.addEventListener('focusout', onValidationEditableFocusOut);
+      tableHead.addEventListener('dragstart', onModuleHeaderDragStart);
+      tableHead.addEventListener('dragover', onModuleHeaderDragOver);
+      tableHead.addEventListener('drop', onModuleHeaderDrop);
+      tableHead.addEventListener('dragend', onModuleHeaderDragEnd);
     }
 
     [metaYear, metaLevel, metaSpec, metaTitle].forEach(function (el) {

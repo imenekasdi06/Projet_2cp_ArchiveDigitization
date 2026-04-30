@@ -621,6 +621,12 @@ margin:5px;
 }
 
 .module-label { display: inline-block; }
+th[data-module-index][draggable="true"] {
+  cursor: grab;
+}
+th[data-module-index][draggable="true"]:active {
+  cursor: grabbing;
+}
 .module-label.editing {
   outline: 1px dashed #93C5FD;
   background: #EFF6FF;
