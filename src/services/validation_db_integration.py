@@ -6,6 +6,7 @@ from datetime import date
 from typing import Any
 from uuid import UUID
 
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from src.Database.models import (
@@ -275,19 +276,38 @@ def _find_or_create_matiere(
         if existing and _clean_text(existing.title) == clean_title and float(existing.coefficient) == float(coef):
             return existing
 
+    def create_matiere_with_guard(code_value: str) -> Matiere:
+        created = Matiere(code=code_value, title=clean_title, coefficient=coef)
+        try:
+            with db.begin_nested():
+                db.add(created)
+                db.flush()
+            return created
+        except IntegrityError:
+            try:
+                db.expunge(created)
+            except Exception:
+                pass
+            existing_same = (
+                db.query(Matiere)
+                .filter(
+                    Matiere.code == _clean_text(code_value),
+                    Matiere.title == clean_title,
+                    Matiere.coefficient == coef,
+                )
+                .first()
+            )
+            if existing_same:
+                return existing_same
+            raise
+
     for candidate_code in _build_matiere_candidates(code, period):
         occupied = db.query(Matiere).filter(Matiere.code == candidate_code).first()
         if occupied is None:
-            created = Matiere(code=candidate_code, title=clean_title, coefficient=coef)
-            db.add(created)
-            db.flush()
-            return created
+            return create_matiere_with_guard(candidate_code)
 
     fallback_code = f"{_clean_text(code)}_{period}_{int(coef * 100)}"
-    created = Matiere(code=fallback_code, title=clean_title, coefficient=coef)
-    db.add(created)
-    db.flush()
-    return created
+    return create_matiere_with_guard(fallback_code)
 
 
 def _find_or_create_module(db: Session, *, matiere_id: int, periode_id: int, coefficient: float | None) -> Module:
