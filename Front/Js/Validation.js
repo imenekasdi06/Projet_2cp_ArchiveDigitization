@@ -3578,6 +3578,23 @@
     return true;
   }
 
+  async function saveValidationSnapshot(record, source) {
+    if (!record || typeof record !== 'object') {
+      return false;
+    }
+
+    try {
+      await api.saveValidationRecord({
+        record_id: record.id || null,
+        record: record,
+        source: String(source || 'validation_autosave'),
+      });
+      return true;
+    } catch (_err) {
+      return false;
+    }
+  }
+
   async function performAutosave(reason) {
     try {
       var synced = syncCurrentPageDataToRecord({ allowEmptyStudents: true });
@@ -3598,6 +3615,8 @@
         return;
       }
       autosaveLastSignature = signature;
+
+      await saveValidationSnapshot(synced.record, 'validation_autosave');
     } catch (_err) {
       // Keep local persistence as fallback; backend autosave is best-effort.
     }
@@ -3779,6 +3798,7 @@
         requireNameCheck: false,
         source: 'validation_save_changes',
       });
+      await saveValidationSnapshot(getSelectedRecord(), 'validation_save_changes');
       editMode = false;
       applyEditMode(false);
       refreshModuleValidationState();
@@ -3882,7 +3902,7 @@
       }
       persistCurrentPageEditsLocally();
       refreshModuleValidationState();
-      requestAutosave('field-input', true);
+      requestAutosave('field-input', false);
     }
 
     function onValidationEditableFocusOut(evt) {
