@@ -253,29 +253,41 @@ def _find_or_create_matiere(
     coefficient: float,
     period: str,
 ) -> Matiere:
-    clean_title = _clean_text(title) or _clean_text(code) or "Matiere"
+    clean_code = _clean_text(code) or "MATIERE"
+    clean_title = _clean_text(title) or clean_code or "Matiere"
     coef = _to_float(coefficient)
     if coef is None or coef <= 0:
         coef = 1.0
 
+    candidate_codes = _build_matiere_candidates(clean_code, period)
+    fallback_code = f"{clean_code}_{period}_{int(coef * 100)}"
+    preferred_codes: list[str] = []
+    for item in candidate_codes + [fallback_code]:
+        if item and item not in preferred_codes:
+            preferred_codes.append(item)
+
     same_triplet = (
         db.query(Matiere)
         .filter(
-            Matiere.code == _clean_text(code),
             Matiere.title == clean_title,
             Matiere.coefficient == coef,
+            Matiere.code.in_(preferred_codes),
         )
-        .first()
+        .all()
     )
     if same_triplet:
-        return same_triplet
+        by_code = {m.code: m for m in same_triplet}
+        for preferred in preferred_codes:
+            if preferred in by_code:
+                return by_code[preferred]
+        return same_triplet[0]
 
-    for candidate_code in _build_matiere_candidates(code, period):
+    for candidate_code in candidate_codes:
         existing = db.query(Matiere).filter(Matiere.code == candidate_code).first()
         if existing and _clean_text(existing.title) == clean_title and float(existing.coefficient) == float(coef):
             return existing
 
-    for candidate_code in _build_matiere_candidates(code, period):
+    for candidate_code in candidate_codes:
         occupied = db.query(Matiere).filter(Matiere.code == candidate_code).first()
         if occupied is None:
             created = Matiere(code=candidate_code, title=clean_title, coefficient=coef)
@@ -283,7 +295,18 @@ def _find_or_create_matiere(
             db.flush()
             return created
 
-    fallback_code = f"{_clean_text(code)}_{period}_{int(coef * 100)}"
+    fallback_existing = (
+        db.query(Matiere)
+        .filter(
+            Matiere.code == fallback_code,
+            Matiere.title == clean_title,
+            Matiere.coefficient == coef,
+        )
+        .first()
+    )
+    if fallback_existing:
+        return fallback_existing
+
     created = Matiere(code=fallback_code, title=clean_title, coefficient=coef)
     db.add(created)
     db.flush()
