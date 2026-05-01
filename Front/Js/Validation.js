@@ -27,6 +27,9 @@
   var removeModuleBtn = document.getElementById('removeModuleBtn');
   var removeMatiereBtn = document.getElementById('removeMatiereBtn');
   var addMatiereBtn = document.getElementById('addMatiereBtn');
+  var setStudentsPageBtn = document.getElementById('setStudentsPageBtn');
+  var setMatieresPageBtn = document.getElementById('setMatieresPageBtn');
+  var setResultatsPageBtn = document.getElementById('setResultatsPageBtn');
   var previewCard = document.querySelector('.pdf-placeholder');
   var previewSurface = document.getElementById('previewSurface');
   var previewModal = document.getElementById('previewModal');
@@ -495,6 +498,215 @@
       currentPageIndex = pages.length - 1;
     }
     return pages[currentPageIndex];
+  }
+
+  function isManualEntryCandidate(page) {
+    if (!page) {
+      return false;
+    }
+    var status = String(page.status || '').toLowerCase();
+    if (status === 'missing') {
+      return true;
+    }
+    if (!page.result || typeof page.result !== 'object') {
+      return true;
+    }
+    return !page.result.type;
+  }
+
+  function ensureStudentPageResult(page) {
+    if (!page) {
+      return false;
+    }
+    if (!page.result || typeof page.result !== 'object') {
+      page.result = {};
+    }
+    var currentType = String(page.result.type || '').trim().toLowerCase();
+    if (currentType === 'table_de_matieres') {
+      return false;
+    }
+    page.result.type = 'multiple_students';
+    if (!Array.isArray(page.result.students)) {
+      page.result.students = [];
+    }
+    if (!Array.isArray(page.result.modules)) {
+      page.result.modules = [];
+    }
+    return true;
+  }
+
+  function ensureMatieresPageResult(page) {
+    if (!page) {
+      return false;
+    }
+    if (!page.result || typeof page.result !== 'object') {
+      page.result = {};
+    }
+    var currentType = String(page.result.type || '').trim().toLowerCase();
+    if (currentType && currentType !== 'table_de_matieres') {
+      return false;
+    }
+    page.result.type = 'table_de_matieres';
+    if (!Array.isArray(page.result.matieres)) {
+      page.result.matieres = [];
+    }
+    if (!page.result.moyennePromotion || typeof page.result.moyennePromotion !== 'object') {
+      page.result.moyennePromotion = {};
+    }
+    return true;
+  }
+
+  function ensureResultatsPageResult(page) {
+    if (!page) {
+      return false;
+    }
+    if (!page.result || typeof page.result !== 'object') {
+      page.result = {};
+    }
+    var currentType = String(page.result.type || '').trim().toLowerCase();
+    if (currentType && currentType !== 'resultats_annonce') {
+      return false;
+    }
+    page.result.type = 'resultats_annonce';
+    if (!Array.isArray(page.result.students)) {
+      page.result.students = [];
+    }
+    return true;
+  }
+
+  function setCurrentPageAsStudents() {
+    var page = getCurrentPage();
+    if (!page) {
+      return;
+    }
+    if (!ensureStudentPageResult(page)) {
+      alert('This page is currently marked as a matieres table.');
+      return;
+    }
+    var record = getSelectedRecord();
+    if (record) {
+      var matieresPage = findMatieresPageForRecord(record);
+      if (matieresPage) {
+        var moduleDefs = buildModuleDefsFromMatieresPage(matieresPage);
+        if (moduleDefs.length && (!Array.isArray(page.result.modules) || !page.result.modules.length)) {
+          page.result.modules = toResultModules(moduleDefs);
+        }
+      }
+
+      if (!Array.isArray(page.result.students) || !page.result.students.length) {
+        var resultsPage = findResultsPageForRecord(record);
+        if (resultsPage) {
+          var mappedStudents = buildStudentsFromResultsPage(resultsPage);
+          if (mappedStudents.length) {
+            page.result.students = mappedStudents;
+          }
+        }
+      }
+    }
+    renderSelectedPage();
+    requestAutosave('set-page-students', false);
+  }
+
+  function setCurrentPageAsMatieres() {
+    var page = getCurrentPage();
+    if (!page) {
+      return;
+    }
+    if (!ensureMatieresPageResult(page)) {
+      alert('This page is currently marked as a students table.');
+      return;
+    }
+    renderSelectedPage();
+    requestAutosave('set-page-matieres', false);
+  }
+
+  function setCurrentPageAsResultats() {
+    var page = getCurrentPage();
+    if (!page) {
+      return;
+    }
+    if (!ensureResultatsPageResult(page)) {
+      alert('This page is currently marked as another page type.');
+      return;
+    }
+    renderSelectedPage();
+    requestAutosave('set-page-resultats', false);
+  }
+
+  function findMatieresPageForRecord(record) {
+    var pages = getSortedPages(record);
+    for (var i = 0; i < pages.length; i += 1) {
+      var page = pages[i];
+      var result = page && page.result ? page.result : null;
+      if (!result || String(result.type || '').toLowerCase() !== 'table_de_matieres') {
+        continue;
+      }
+      var matieres = Array.isArray(result.matieres) ? result.matieres : [];
+      if (matieres.length) {
+        return page;
+      }
+    }
+    return null;
+  }
+
+  function findResultsPageForRecord(record) {
+    var pages = getSortedPages(record);
+    for (var i = 0; i < pages.length; i += 1) {
+      var page = pages[i];
+      var result = page && page.result ? page.result : null;
+      if (!result || String(result.type || '').toLowerCase() !== 'resultats_annonce') {
+        continue;
+      }
+      var students = Array.isArray(result.students) ? result.students : [];
+      if (students.length) {
+        return page;
+      }
+    }
+    return null;
+  }
+
+  function buildModuleDefsFromMatieresPage(page) {
+    if (!page || !page.result) {
+      return [];
+    }
+    var matieres = parseMatieresFromResult(page.result);
+    var moduleDefs = matieres.map(function (matiere, index) {
+      var label = String(matiere.abrev || matiere.libelle || '').trim();
+      if (!label) {
+        label = 'Module ' + (index + 1);
+      }
+      var coefficient = null;
+      if (matiere.coefS1 != null && String(matiere.coefS1).trim() !== '') {
+        coefficient = matiere.coefS1;
+      } else if (matiere.coefS2 != null && String(matiere.coefS2).trim() !== '') {
+        coefficient = matiere.coefS2;
+      }
+      return {
+        label: label,
+        coefficient: coefficient,
+      };
+    });
+    return moduleDefs.filter(function (def) { return def && def.label; });
+  }
+
+  function buildStudentsFromResultsPage(page) {
+    if (!page || !page.result) {
+      return [];
+    }
+    var students = Array.isArray(page.result.students) ? page.result.students : [];
+    return students
+      .map(function (student) {
+        return {
+          nom: student.nom || '',
+          prenom: student.prenom || '',
+          matricule: null,
+          modules: [],
+          decision: student.decision || null,
+        };
+      })
+      .filter(function (student) {
+        return String(student.nom || '').trim() || String(student.prenom || '').trim();
+      });
   }
 
   function toCleanMetaValue(value) {
@@ -1487,28 +1699,43 @@
 
   function updateEditControlsForPage(pageType) {
     var isMatieres = pageType === 'table_de_matieres';
+    var isResultats = pageType === 'resultats_annonce';
+    var page = getCurrentPage();
+    var allowTypeChoice = editMode && isManualEntryCandidate(page) && pageType === 'unknown';
+    if (setStudentsPageBtn) {
+      setStudentsPageBtn.style.display = allowTypeChoice ? 'inline-flex' : 'none';
+    }
+    if (setMatieresPageBtn) {
+      setMatieresPageBtn.style.display = allowTypeChoice ? 'inline-flex' : 'none';
+    }
+    if (setResultatsPageBtn) {
+      setResultatsPageBtn.style.display = allowTypeChoice ? 'inline-flex' : 'none';
+    }
+    var allowStudentControls = editMode && !isMatieres && !allowTypeChoice;
+    var allowModuleControls = editMode && !isMatieres && !allowTypeChoice && !isResultats;
+    var allowMatieresControls = editMode && isMatieres;
     if (addStudentBtn) {
-      addStudentBtn.style.display = editMode && !isMatieres ? 'inline-flex' : 'none';
+      addStudentBtn.style.display = allowStudentControls ? 'inline-flex' : 'none';
     }
     if (removeStudentBtn) {
-      removeStudentBtn.style.display = editMode && !isMatieres ? 'inline-flex' : 'none';
+      removeStudentBtn.style.display = allowStudentControls ? 'inline-flex' : 'none';
     }
     if (addModuleBtn) {
-      addModuleBtn.style.display = editMode && !isMatieres ? 'inline-flex' : 'none';
+      addModuleBtn.style.display = allowModuleControls ? 'inline-flex' : 'none';
     }
     if (removeModuleBtn) {
-      removeModuleBtn.style.display = editMode && !isMatieres ? 'inline-flex' : 'none';
+      removeModuleBtn.style.display = allowModuleControls ? 'inline-flex' : 'none';
     }
     if (removeMatiereBtn) {
-      removeMatiereBtn.style.display = editMode && isMatieres ? 'inline-flex' : 'none';
+      removeMatiereBtn.style.display = allowMatieresControls ? 'inline-flex' : 'none';
     }
     if (addMatiereBtn) {
-      addMatiereBtn.style.display = editMode && isMatieres ? 'inline-flex' : 'none';
+      addMatiereBtn.style.display = allowMatieresControls ? 'inline-flex' : 'none';
     }
     if (tableActions) {
       tableActions.classList.toggle('visible', editMode);
     }
-    var draggable = editMode && !isMatieres;
+    var draggable = editMode && !isMatieres && !allowTypeChoice && !isResultats;
     getModuleHeaderCells().forEach(function (cell) {
       cell.draggable = draggable;
     });
@@ -1626,7 +1853,7 @@
       var emptyRow = document.createElement('tr');
       var emptyCell = document.createElement('td');
       emptyCell.colSpan = 10;
-      emptyCell.textContent = 'No matieres found for this table_de_matieres page.';
+      emptyCell.textContent = 'No matieres found for this table_de_matieres page. Use Edit Mode to add rows.';
       emptyCell.style.textAlign = 'center';
       emptyCell.style.padding = '16px';
       emptyRow.appendChild(emptyCell);
@@ -1656,7 +1883,10 @@
       return;
     }
     var page = getCurrentPage();
-    if (!page || !page.result || String(page.result.type || '') !== 'table_de_matieres') {
+    if (!page) {
+      return;
+    }
+    if (!ensureMatieresPageResult(page)) {
       return;
     }
     var placeholder = tableBody.querySelector('tr:not([data-matiere-index]) td[colspan]');
@@ -1785,8 +2015,14 @@
       return;
     }
     var page = getCurrentPage();
-    if (!page || !page.result || String(page.result.type || '') === 'table_de_matieres') {
+    if (!page) {
       return;
+    }
+    var pageType = String((page.result && page.result.type) || '').toLowerCase();
+    if (pageType !== 'resultats_annonce') {
+      if (!ensureStudentPageResult(page)) {
+        return;
+      }
     }
 
     var placeholder = tableBody.querySelector('tr:not([data-student-index]) td[colspan]');
@@ -1859,7 +2095,14 @@
       return;
     }
     var page = getCurrentPage();
-    if (!page || !page.result || String(page.result.type || '') === 'table_de_matieres') {
+    if (!page) {
+      return;
+    }
+    var pageType = String((page.result && page.result.type) || '').toLowerCase();
+    if (pageType === 'resultats_annonce') {
+      return;
+    }
+    if (!ensureStudentPageResult(page)) {
       return;
     }
 
@@ -1909,6 +2152,9 @@
     }
     var page = getCurrentPage();
     if (!page || !page.result || String(page.result.type || '') === 'table_de_matieres') {
+      return;
+    }
+    if (String(page.result.type || '').toLowerCase() === 'resultats_annonce') {
       return;
     }
 
@@ -2362,7 +2608,11 @@
       } else if (pageType === 'cover') {
         emptyCell.textContent = 'This page is a cover page. No student rows to validate.';
       } else if (pageType === 'unknown') {
-        emptyCell.textContent = 'Extractor returned unknown page type for this page.';
+        if (String(pageStatus || '').toLowerCase() === 'missing') {
+          emptyCell.textContent = 'This page was not processed. Use Edit Mode and set the page type to enter data manually.';
+        } else {
+          emptyCell.textContent = 'Extractor returned unknown page type for this page.';
+        }
       } else {
         emptyCell.textContent = 'No student rows found for this page.';
       }
@@ -3847,6 +4097,27 @@
       addStudentBtn.addEventListener('click', function (evt) {
         evt.preventDefault();
         addStudentRows();
+      });
+    }
+
+    if (setStudentsPageBtn) {
+      setStudentsPageBtn.addEventListener('click', function (evt) {
+        evt.preventDefault();
+        setCurrentPageAsStudents();
+      });
+    }
+
+    if (setMatieresPageBtn) {
+      setMatieresPageBtn.addEventListener('click', function (evt) {
+        evt.preventDefault();
+        setCurrentPageAsMatieres();
+      });
+    }
+
+    if (setResultatsPageBtn) {
+      setResultatsPageBtn.addEventListener('click', function (evt) {
+        evt.preventDefault();
+        setCurrentPageAsResultats();
       });
     }
 

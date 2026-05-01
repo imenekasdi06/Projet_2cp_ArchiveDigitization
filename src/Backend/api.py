@@ -602,6 +602,86 @@ def _find_extraction_payload_for_saved_pdf(saved_pdf: Path, min_mtime: float | N
     return None
 
 
+def _find_latest_pages_dir_for_saved_pdf(saved_pdf: Path) -> Path | None:
+    stem = saved_pdf.stem
+    candidates = sorted(
+        EXTRACTION_ROOT.glob(f"{stem}_*/pages"),
+        key=lambda p: p.stat().st_mtime,
+        reverse=True,
+    )
+
+    for path in candidates[:20]:
+        if path.exists() and path.is_dir():
+            return path
+
+    return None
+
+
+def _list_page_images(pages_dir: Path | None) -> list[Path]:
+    if pages_dir is None or not pages_dir.exists() or not pages_dir.is_dir():
+        return []
+    return sorted(
+        [path for path in pages_dir.glob("page_*.png") if path.is_file()],
+        key=lambda p: p.name,
+    )
+
+
+def _expand_page_results(
+    extraction: dict | None,
+    saved_pdf: Path,
+    item_error: str | None,
+) -> tuple[list[dict[str, Any]], int, int, int]:
+    extraction = extraction or {}
+    pages_dir_value = extraction.get("pages_dir")
+    pages_dir = Path(pages_dir_value) if pages_dir_value else None
+    if pages_dir is None:
+        pages_dir = _find_latest_pages_dir_for_saved_pdf(saved_pdf)
+
+    page_images = _list_page_images(pages_dir)
+    total_pages = max(int(extraction.get("total_pages", 0) or 0), len(page_images))
+
+    page_results = extraction.get("pages") or []
+    by_number: dict[int, dict[str, Any]] = {}
+    for item in page_results:
+        page_number = int(item.get("page_number", 0) or 0)
+        if page_number <= 0:
+            continue
+        by_number[page_number] = item
+
+    expanded: list[dict[str, Any]] = []
+    for page_number in range(1, total_pages + 1):
+        existing = by_number.get(page_number)
+        if existing is not None:
+            image_path = existing.get("image_path")
+            if not image_path and pages_dir is not None:
+                candidate = pages_dir / f"page_{page_number:04d}.png"
+                if candidate.exists():
+                    existing = dict(existing)
+                    existing["image_path"] = str(candidate)
+            expanded.append(existing)
+            continue
+
+        image_path = None
+        if pages_dir is not None:
+            candidate = pages_dir / f"page_{page_number:04d}.png"
+            if candidate.exists():
+                image_path = str(candidate)
+
+        expanded.append(
+            {
+                "page_number": page_number,
+                "status": "missing",
+                "image_path": image_path,
+                "result": None,
+                "error": item_error or "Page was not processed; please enter data manually.",
+            }
+        )
+
+    ok_count = sum(1 for item in expanded if str(item.get("status") or "").lower() == "ok")
+    failed_count = len(expanded) - ok_count
+    return expanded, total_pages, ok_count, failed_count
+
+
 def _simple_student_suggestions(
     db,
     *,
@@ -1068,13 +1148,17 @@ def _build_completed_record(batch_id: str, item: dict, *, processed_at: str) -> 
     extraction = item.get("extraction") or {}
     upload = item.get("upload") or {}
     file_name = upload.get("original_filename") or Path(extraction.get("file_path", "unknown.pdf")).name
-    pages = extraction.get("pages") or []
     explicit_error = str(item.get("error") or "").strip()
+    saved_path = upload.get("saved_path") or extraction.get("file_path")
+    saved_pdf = Path(saved_path) if saved_path else Path(file_name)
+    pages, total_pages, ok_pages, failed_pages = _expand_page_results(extraction, saved_pdf, explicit_error)
+
     page_error = next(
         (
             str(page.get("error") or "").strip()
             for page in pages
-            if str(page.get("status") or "").strip().lower() == "failed" and str(page.get("error") or "").strip()
+            if str(page.get("status") or "").strip().lower() in {"failed", "missing"}
+            and str(page.get("error") or "").strip()
         ),
         "",
     )
@@ -1087,9 +1171,9 @@ def _build_completed_record(batch_id: str, item: dict, *, processed_at: str) -> 
         "processed_at": processed_at,
         "status": item.get("status"),
         "error": error_text,
-        "total_pages": int(extraction.get("total_pages", 0) or 0),
-        "ok_pages": int(extraction.get("ok_pages", 0) or 0),
-        "failed_pages": int(extraction.get("failed_pages", 0) or 0),
+        "total_pages": total_pages,
+        "ok_pages": ok_pages,
+        "failed_pages": failed_pages,
         "pages": [
             {
                 "page_number": int(page.get("page_number", 0) or 0),
