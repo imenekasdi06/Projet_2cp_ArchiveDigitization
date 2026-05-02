@@ -46,6 +46,9 @@
   var activeSuggestionDropdown = null;
   var studentSuggestionsByRowKey = {};
   var latestValidationRunId = 0;
+  var liveSuggestionTimersByRowKey = {};
+  var liveSuggestionRunIdByRowKey = {};
+  var liveSuggestionDebounceMs = 220;
   var previewZoom = 1;
   var previewHasImage = false;
   var previewOffsetX = 0;
@@ -2345,6 +2348,7 @@
       cell.style.borderColor = '#F59E0B';
       cell.style.cursor = 'pointer';
       cell.title = message || 'Introuvable dans la BDD';
+      cell.dataset.mismatch = '1';
     });
   }
 
@@ -2355,8 +2359,67 @@
       cell.style.borderColor = '';
       cell.style.cursor = '';
       cell.title = '';
+      delete cell.dataset.mismatch;
       cell.onclick = null;
     });
+  }
+
+  function isStudentNameField(field) {
+    return field === 'nom' || field === 'prenom';
+  }
+
+  function getStudentPrimaryRow(row) {
+    if (!row || !tableBody) {
+      return row;
+    }
+    if (String(row.dataset.sem || '').toUpperCase() === 'S1') {
+      return row;
+    }
+    var studentIndex = String(row.dataset.studentIndex || '').trim();
+    if (!studentIndex) {
+      return row;
+    }
+    return tableBody.querySelector('tr[data-student-index="' + studentIndex + '"][data-sem="S1"]') || row;
+  }
+
+  function closeSuggestionDropdownForRow(row) {
+    if (!row || !activeSuggestionDropdown) {
+      return;
+    }
+    var activeIndex = String(activeSuggestionDropdown.dataset.studentIndex || '');
+    var rowIndex = String(row.dataset.studentIndex || '');
+    if (activeIndex && rowIndex && activeIndex === rowIndex) {
+      closeActiveSuggestionDropdown();
+    }
+  }
+
+  function refreshNameValidationSummaryFromCells() {
+    var box = ensureNameValidationBox();
+    if (!box || !tableBody) {
+      return;
+    }
+
+    var invalidRows = tableBody.querySelectorAll(
+      'tr[data-student-index][data-sem="S1"] td[data-field="nom"][data-mismatch="1"]'
+    ).length;
+
+    if (invalidRows > 0) {
+      box.style.display = 'block';
+      box.textContent = invalidRows + ' etudiant(s) introuvable(s) dans la BDD. Cliquez sur les cellules Nom/Prenom en jaune pour choisir une suggestion.';
+      return;
+    }
+
+    box.style.display = 'none';
+  }
+
+  function resetLiveStudentSuggestionState() {
+    Object.keys(liveSuggestionTimersByRowKey).forEach(function (rowKey) {
+      if (liveSuggestionTimersByRowKey[rowKey]) {
+        clearTimeout(liveSuggestionTimersByRowKey[rowKey]);
+      }
+    });
+    liveSuggestionTimersByRowKey = {};
+    liveSuggestionRunIdByRowKey = {};
   }
 
   function buildStudentSuggestionRowKey(row) {
@@ -2384,12 +2447,13 @@
     openStudentSuggestionDropdown(cell, row, currentSuggestions);
   }
 
-  function openStudentSuggestionDropdown(anchorCell, row, suggestions) {
+  function openStudentSuggestionDropdown(anchorCell, row, suggestions, forceOpen) {
     if (!anchorCell) {
       return;
     }
 
-    if (activeSuggestionDropdown && activeSuggestionDropdown.dataset.studentIndex === row.dataset.studentIndex) {
+    var isSameRowOpen = activeSuggestionDropdown && activeSuggestionDropdown.dataset.studentIndex === row.dataset.studentIndex;
+    if (isSameRowOpen && !forceOpen) {
       closeActiveSuggestionDropdown();
       return;
     }
@@ -2468,6 +2532,145 @@
     activeSuggestionDropdown = dropdown;
   }
 
+  async function runLiveStudentNameValidationForRow(row, anchorCell) {
+    var targetRow = getStudentPrimaryRow(row);
+    if (!targetRow) {
+      return;
+    }
+
+    var rowKey = buildStudentSuggestionRowKey(targetRow);
+    if (!rowKey) {
+      return;
+    }
+
+    var cells = getStudentCells(targetRow);
+    if (!cells.nom || !cells.prenom) {
+      return;
+    }
+
+    var nom = cells.nom.textContent.trim();
+    var prenom = cells.prenom.textContent.trim();
+    var matricule = cells.matricule ? cells.matricule.textContent.trim() : '';
+
+    cells.nom.dataset.originalNom = nom;
+    cells.prenom.dataset.originalPrenom = prenom;
+
+    if (!nom && !prenom) {
+      clearStudentCellsMismatch(cells);
+      delete studentSuggestionsByRowKey[rowKey];
+      [cells.nom, cells.prenom].forEach(function (cell) {
+        if (!cell) return;
+        delete cell.dataset.suggestionRowKey;
+      });
+      closeSuggestionDropdownForRow(targetRow);
+      refreshNameValidationSummaryFromCells();
+      return;
+    }
+
+    var currentRunId = Number(liveSuggestionRunIdByRowKey[rowKey] || 0) + 1;
+    liveSuggestionRunIdByRowKey[rowKey] = currentRunId;
+
+    try {
+      var response = await api.suggestStudents({
+        nom: nom,
+        prenom: prenom,
+        matricule: matricule || null,
+        limit: 5,
+      });
+
+      if (Number(liveSuggestionRunIdByRowKey[rowKey] || 0) !== currentRunId) {
+        return;
+      }
+
+      var suggestions = Array.isArray(response.suggestions) ? response.suggestions : [];
+      var exact = suggestions.some(function (candidate) {
+        return normalizeText(candidate.nom) === normalizeText(nom) &&
+          normalizeText(candidate.prenom) === normalizeText(prenom);
+      });
+
+      if (exact) {
+        clearStudentCellsMismatch(cells);
+        delete studentSuggestionsByRowKey[rowKey];
+        [cells.nom, cells.prenom].forEach(function (cell) {
+          if (!cell) return;
+          delete cell.dataset.suggestionRowKey;
+        });
+        closeSuggestionDropdownForRow(targetRow);
+        refreshNameValidationSummaryFromCells();
+        return;
+      }
+
+      setStudentCellsMismatch(cells, 'Nom/prenom introuvable en base. Cliquez pour voir des suggestions.');
+      [cells.nom, cells.prenom].forEach(function (cell) {
+        if (!cell) return;
+        cell.dataset.mismatch = '1';
+      });
+      studentSuggestionsByRowKey[rowKey] = suggestions.slice();
+      [cells.nom, cells.prenom].forEach(function (cell) {
+        if (!cell) return;
+        cell.dataset.suggestionRowKey = rowKey;
+        cell.onclick = handleStudentSuggestionCellClick;
+      });
+
+      if (anchorCell && (anchorCell === cells.nom || anchorCell === cells.prenom)) {
+        openStudentSuggestionDropdown(anchorCell, targetRow, suggestions, true);
+      }
+
+      refreshNameValidationSummaryFromCells();
+    } catch (_err) {
+      if (Number(liveSuggestionRunIdByRowKey[rowKey] || 0) !== currentRunId) {
+        return;
+      }
+
+      setStudentCellsMismatch(cells, 'Verification BDD indisponible pour cette ligne.');
+      [cells.nom, cells.prenom].forEach(function (cell) {
+        if (!cell) return;
+        cell.dataset.mismatch = '1';
+        cell.onclick = function (evt) {
+          evt.stopPropagation();
+          alert('Suggestions indisponibles: endpoint /students/suggestions non joignable pour le moment. Verifiez que le backend est demarre et a jour.');
+        };
+      });
+      refreshNameValidationSummaryFromCells();
+    }
+  }
+
+  function requestLiveStudentNameValidation(cell, immediate) {
+    if (!cell || !tableBody) {
+      return;
+    }
+    if (getPageType(getCurrentPage()) === 'table_de_matieres') {
+      return;
+    }
+
+    var field = String(cell.dataset && cell.dataset.field || '');
+    if (!isStudentNameField(field)) {
+      return;
+    }
+
+    var row = cell.closest('tr[data-student-index]');
+    var targetRow = getStudentPrimaryRow(row);
+    var rowKey = buildStudentSuggestionRowKey(targetRow);
+    if (!rowKey) {
+      return;
+    }
+
+    if (liveSuggestionTimersByRowKey[rowKey]) {
+      clearTimeout(liveSuggestionTimersByRowKey[rowKey]);
+      delete liveSuggestionTimersByRowKey[rowKey];
+    }
+
+    if (immediate) {
+      runLiveStudentNameValidationForRow(targetRow, cell);
+      return;
+    }
+
+    liveSuggestionTimersByRowKey[rowKey] = setTimeout(function () {
+      delete liveSuggestionTimersByRowKey[rowKey];
+      runLiveStudentNameValidationForRow(targetRow, cell);
+    }, liveSuggestionDebounceMs);
+  }
+
   async function validateStudentNameRows() {
     var page = getCurrentPage();
     var pageType = getPageType(page);
@@ -2530,6 +2733,10 @@
 
         invalidRows += 1;
         setStudentCellsMismatch(cells, 'Nom/prenom introuvable en base. Cliquez pour voir des suggestions.');
+        [cells.nom, cells.prenom].forEach(function (cell) {
+          if (!cell) return;
+          cell.dataset.mismatch = '1';
+        });
         var rowKey = buildStudentSuggestionRowKey(row);
         studentSuggestionsByRowKey[rowKey] = suggestions.slice();
         [cells.nom, cells.prenom].forEach(function (cell) {
@@ -2540,6 +2747,10 @@
       } catch (_err) {
         invalidRows += 1;
         setStudentCellsMismatch(cells, 'Verification BDD indisponible pour cette ligne.');
+        [cells.nom, cells.prenom].forEach(function (cell) {
+          if (!cell) return;
+          cell.dataset.mismatch = '1';
+        });
         [cells.nom, cells.prenom].forEach(function (cell) {
           if (!cell) return;
           cell.onclick = function (evt) {
@@ -2708,6 +2919,7 @@
       tableBody.appendChild(rowS2);
     });
 
+    resetLiveStudentSuggestionState();
     closeActiveSuggestionDropdown();
     applyModuleValidationHighlightsForCurrentPage(page);
     validateStudentNameRows().catch(function () {
@@ -4166,10 +4378,14 @@
     window.addEventListener('resize', syncTableActionsWidth);
 
   function onValidationEditableInput(evt) {
-      var target = evt && evt.target ? evt.target : null;
+      var rawTarget = evt && evt.target ? evt.target : null;
+      var target = getEditableTableCellFromTarget(rawTarget) || rawTarget;
       var field = target && target.dataset ? String(target.dataset.field || '') : '';
       if (target && target.dataset && target.dataset.editable === '1') {
         target.dataset.valueSource = 'manual';
+      }
+      if (target && isStudentNameField(field)) {
+        requestLiveStudentNameValidation(target, false);
       }
       persistCurrentPageEditsLocally();
       refreshModuleValidationState();
@@ -4177,13 +4393,17 @@
     }
 
     function onValidationEditableFocusOut(evt) {
-      var target = evt && evt.target ? evt.target : null;
+      var rawTarget = evt && evt.target ? evt.target : null;
+      var target = getEditableTableCellFromTarget(rawTarget) || rawTarget;
       if (!target || !target.dataset || target.dataset.editable !== '1') {
         return;
       }
       var field = String(target.dataset.field || '');
       if (!field) {
         return;
+      }
+      if (isStudentNameField(field)) {
+        requestLiveStudentNameValidation(target, true);
       }
       persistCurrentPageEditsLocally();
       refreshModuleValidationState();
