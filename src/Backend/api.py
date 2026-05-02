@@ -18,7 +18,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy import func, inspect, text
+from sqlalchemy import MetaData, Table, and_, delete as sa_delete, func, inspect, text
 from sqlalchemy.orm import selectinload
 
 from src.Backend.extraction_service import ExtractionCancelledError, extract_pdf_with_page_mapping_async
@@ -26,6 +26,7 @@ from src.Database.models import (
     AnneeUniversitaire,
     Etudiant,
     Formation,
+    Groupe,
     Inscription,
     InscriptionPeriode,
     Matiere,
@@ -62,7 +63,7 @@ from src.services.excel_export_service import (
     export_notes_s1_excel,
     export_notes_s2_excel,
 )
-from src.services.validation_db_integration import persist_validation_record
+from src.services.validation_db_integration import persist_validation_record, purge_validation_record
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -1461,18 +1462,40 @@ async def get_completed_extractions(limit: int = Query(default=50, ge=1, le=500)
 
 
 @app.delete("/extract/completed/{record_id}")
-async def delete_completed_extraction(record_id: str) -> dict:
+async def delete_completed_extraction(record_id: str, purge_db: bool = Query(default=False)) -> dict:
     deleted_record = _delete_completed_record_with_payload(record_id)
     if not deleted_record:
         raise HTTPException(status_code=404, detail="Completed extraction record not found")
 
     cleanup_report = _cleanup_storage_for_completed_record(deleted_record)
-    return {
+    db_cleanup: dict[str, Any] | None = None
+    db_cleanup_error: str | None = None
+
+    if purge_db:
+        if not _db_writes_enabled():
+            db_cleanup_error = "Database writes are disabled (ALLOW_DB_WRITES=false)."
+        else:
+            try:
+                with get_session() as db:
+                    db_cleanup = purge_validation_record(db, deleted_record)
+            except Exception as exc:
+                logger.exception("DB purge failed for completed record_id=%s: %s", record_id, exc)
+                db_cleanup_error = str(exc)
+
+    response = {
         "status": "ok",
         "deleted_id": record_id,
         "deleted_file_name": deleted_record.get("file_name"),
         "storage_cleanup": cleanup_report,
     }
+    if purge_db:
+        response["db_cleanup"] = db_cleanup
+        if db_cleanup_error:
+            response["db_cleanup_error"] = db_cleanup_error
+            response["db_cleanup_status"] = "failed"
+        else:
+            response["db_cleanup_status"] = "ok"
+    return response
 
 
 @app.get("/students")
@@ -2286,6 +2309,209 @@ async def list_database_table_rows(
             for col in columns_meta
         ],
         "items": items,
+    }
+
+
+def _collect_pk_ids(items: list[Any], pk_column: str = "id") -> tuple[list[UUID], int, int]:
+    ids: list[UUID] = []
+    skipped_missing_pk = 0
+    skipped_invalid_items = 0
+
+    for item in items:
+        if not isinstance(item, dict):
+            skipped_invalid_items += 1
+            continue
+        raw_id = item.get(pk_column)
+        if raw_id is None:
+            skipped_missing_pk += 1
+            continue
+        parsed = _parse_uuid(raw_id)
+        if parsed is None:
+            skipped_invalid_items += 1
+            continue
+        ids.append(parsed)
+
+    unique_ids = list(dict.fromkeys(ids))
+    return unique_ids, skipped_missing_pk, skipped_invalid_items
+
+
+def _delete_formation_dependencies(db, formation_ids: list[UUID]) -> dict[str, int]:
+    if not formation_ids:
+        return {
+            "inscriptions_deleted": 0,
+            "inscription_periodes_deleted": 0,
+            "resultats_deleted": 0,
+            "groupes_deleted": 0,
+            "orphan_students_deleted": 0,
+        }
+
+    inscription_ids = [row[0] for row in db.query(Inscription.id).filter(Inscription.formation_id.in_(formation_ids)).all()]
+    student_ids = [row[0] for row in db.query(Inscription.etudiant_id).filter(Inscription.formation_id.in_(formation_ids)).all()]
+    inscription_periode_ids = (
+        [row[0] for row in db.query(InscriptionPeriode.id).filter(InscriptionPeriode.inscription_id.in_(inscription_ids)).all()]
+        if inscription_ids
+        else []
+    )
+
+    resultats_deleted = (
+        int(db.query(Resultat).filter(Resultat.inscriptionPer_id.in_(inscription_periode_ids)).delete(synchronize_session=False))
+        if inscription_periode_ids
+        else 0
+    )
+    inscription_periodes_deleted = (
+        int(db.query(InscriptionPeriode).filter(InscriptionPeriode.inscription_id.in_(inscription_ids)).delete(synchronize_session=False))
+        if inscription_ids
+        else 0
+    )
+    inscriptions_deleted = (
+        int(db.query(Inscription).filter(Inscription.id.in_(inscription_ids)).delete(synchronize_session=False))
+        if inscription_ids
+        else 0
+    )
+    groupes_deleted = int(db.query(Groupe).filter(Groupe.formation_id.in_(formation_ids)).delete(synchronize_session=False))
+
+    orphan_students_deleted = 0
+    for student_id in {item for item in student_ids if item is not None}:
+        still_has_inscriptions = db.query(Inscription.id).filter(Inscription.etudiant_id == student_id).first()
+        if still_has_inscriptions:
+            continue
+        deleted = int(db.query(Etudiant).filter(Etudiant.id == student_id).delete(synchronize_session=False))
+        orphan_students_deleted += deleted
+
+    return {
+        "inscriptions_deleted": inscriptions_deleted,
+        "inscription_periodes_deleted": inscription_periodes_deleted,
+        "resultats_deleted": resultats_deleted,
+        "groupes_deleted": groupes_deleted,
+        "orphan_students_deleted": orphan_students_deleted,
+    }
+
+
+@app.delete("/database/tables/{table_name}/rows")
+async def delete_database_table_rows(
+    table_name: str,
+    payload: dict = Body(...),
+    cascade: bool = Query(default=False),
+) -> dict:
+    schema = inspect(engine)
+    table_names = set(schema.get_table_names())
+    if table_name not in table_names:
+        raise HTTPException(status_code=404, detail="Table not found")
+
+    items = payload.get("items")
+    if not isinstance(items, list) or not items:
+        raise HTTPException(status_code=400, detail="Payload must contain a non-empty 'items' list")
+
+    primary_key = schema.get_pk_constraint(table_name).get("constrained_columns") or []
+    if not primary_key:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Table '{table_name}' cannot be deleted from browser because it has no primary key",
+        )
+
+    metadata = MetaData()
+    table = Table(table_name, metadata, autoload_with=engine)
+    pk_columns = [column for column in primary_key if column in table.c]
+    if not pk_columns:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Primary key columns for table '{table_name}' were not resolved",
+        )
+
+    if cascade and table_name in {"annee_universitaire", "formation", "programme"}:
+        target_ids, skipped_missing_pk, skipped_invalid_items = _collect_pk_ids(items, pk_column="id")
+        deleted_count = 0
+        cascade_report = {
+            "inscriptions_deleted": 0,
+            "inscription_periodes_deleted": 0,
+            "resultats_deleted": 0,
+            "groupes_deleted": 0,
+            "orphan_students_deleted": 0,
+            "formations_deleted": 0,
+        }
+
+        try:
+            with get_session() as db:
+                formation_ids: list[UUID] = []
+
+                if table_name == "formation":
+                    formation_ids = target_ids
+                elif table_name == "annee_universitaire":
+                    formation_ids = [row[0] for row in db.query(Formation.id).filter(Formation.annee_univ_id.in_(target_ids)).all()]
+                elif table_name == "programme":
+                    formation_ids = [row[0] for row in db.query(Formation.id).filter(Formation.programme_id.in_(target_ids)).all()]
+
+                dep = _delete_formation_dependencies(db, formation_ids)
+                for key, value in dep.items():
+                    cascade_report[key] += int(value)
+
+                if formation_ids:
+                    cascade_report["formations_deleted"] += int(
+                        db.query(Formation).filter(Formation.id.in_(formation_ids)).delete(synchronize_session=False)
+                    )
+
+                if table_name == "annee_universitaire":
+                    deleted_count = int(
+                        db.query(AnneeUniversitaire).filter(AnneeUniversitaire.id.in_(target_ids)).delete(synchronize_session=False)
+                    )
+                elif table_name == "formation":
+                    deleted_count = int(cascade_report["formations_deleted"])
+                else:
+                    deleted_count = int(
+                        db.query(Programme).filter(Programme.id.in_(target_ids)).delete(synchronize_session=False)
+                    )
+        except IntegrityError as exc:
+            raise HTTPException(
+                status_code=409,
+                detail=f"Cascade delete failed for '{table_name}' due to related records",
+            ) from exc
+
+        return {
+            "status": "ok",
+            "table": table_name,
+            "requested_count": len(items),
+            "deleted_count": deleted_count,
+            "skipped_missing_pk": skipped_missing_pk,
+            "skipped_invalid_items": skipped_invalid_items,
+            "primary_key": pk_columns,
+            "cascade": True,
+            "cascade_report": cascade_report,
+        }
+
+    deleted_count = 0
+    skipped_missing_pk = 0
+    skipped_invalid_items = 0
+
+    try:
+        with engine.begin() as conn:
+            for item in items:
+                if not isinstance(item, dict):
+                    skipped_invalid_items += 1
+                    continue
+
+                if any(item.get(column) is None for column in pk_columns):
+                    skipped_missing_pk += 1
+                    continue
+
+                predicates = [table.c[column] == item.get(column) for column in pk_columns]
+                stmt = sa_delete(table).where(and_(*predicates))
+                result = conn.execute(stmt)
+                deleted_count += int(result.rowcount or 0)
+    except IntegrityError as exc:
+        raise HTTPException(
+            status_code=409,
+            detail=f"Cannot delete rows from '{table_name}' due to related records",
+        ) from exc
+
+    return {
+        "status": "ok",
+        "table": table_name,
+        "requested_count": len(items),
+        "deleted_count": deleted_count,
+        "skipped_missing_pk": skipped_missing_pk,
+        "skipped_invalid_items": skipped_invalid_items,
+        "primary_key": pk_columns,
+        "cascade": False,
     }
 
 
