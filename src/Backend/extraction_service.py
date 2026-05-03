@@ -26,7 +26,7 @@ load_dotenv(ENV_FILE)
 # ── Model & extraction defaults ──────────────────────────────────────────────
 DEFAULT_MODEL = "gemini-3-flash-preview"
 DEFAULT_DPI = 200
-DEFAULT_MAX_RETRIES_PER_PAGE = 4
+DEFAULT_MAX_RETRIES_PER_PAGE = 5
 DEFAULT_KEY_COOLDOWN_SECONDS = 20
 
 # ── Security: permission-denied report lives OUTSIDE the /tmp static route ───
