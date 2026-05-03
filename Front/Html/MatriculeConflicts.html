@@ -3,20 +3,29 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Archive Management - Matricule Conflicts</title>
+<title>Resolve Student Conflicts - ESI NEXUS</title>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="../Css/MatriculeConflicts.css" />
+<link rel="stylesheet" href="../Css/MatriculeConflicts.css?v=20260501-2" />
 </head>
 <body>
 <div class="app">
   <div class="sidebar" id="sidebar">
     <div class="sidebar-logo">
-      <div class="sidebar-logo-img">ESI</div>
+      <div class="sidebar-logo-img">
+        <svg viewBox="0 0 64 52" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <rect x="1" y="1" width="62" height="50" rx="8" fill="#eef3ff" stroke="#9eb2de"/>
+          <path d="M7 20 32 6l25 14v24H7Z" fill="#203d6e" opacity=".12"/>
+          <path d="M12 24h40v21H12z" fill="#ffffff" stroke="#203d6e" stroke-width="1.2"/>
+          <path d="M10 22 32 10l22 12" fill="none" stroke="#203d6e" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M24 45V27h16v18" fill="#d7e4fb" stroke="#203d6e" stroke-width="1.2"/>
+          <text x="32" y="37" text-anchor="middle" font-size="11" font-family="Inter, sans-serif" font-weight="700" fill="#1a3755">ESI</text>
+        </svg>
+      </div>
       <div class="esi">E</div>
       <span class="sidebar-logo-title">ESI NEXUS</span>
-      <button type="button" class="sidebar-logo-btn" id="collapseBtn" title="R&eacute;duire">
+      <div class="sidebar-logo-btn" id="collapseBtn" title="Réduire">
         <svg xmlns="http://www.w3.org/2000/svg" height="20" viewBox="0 -960 960 960" width="20" fill="white"><path d="m291-240-51-51 189-189-189-189 51-51 189 189 189-189 51 51-189 189 189 189-51 51-189-189-189 189Z"/></svg>
-      </button>
+      </div>
     </div>
 
     <div class="sidebar-badge">ESI records 1974-1988</div>
@@ -31,7 +40,6 @@
         <span class="nav-label">Dashboard</span>
       </div>
     </a>
-
     <a href="Students.html" class="nav-link">
       <div class="nav-item">
         <svg fill="none" stroke="#266FA3" stroke-width="1.8" viewBox="0 0 24 24">
@@ -42,7 +50,6 @@
         <span class="nav-label">Students</span>
       </div>
     </a>
-
     <a href="Digitization.html" class="nav-link">
       <div class="nav-item">
         <svg fill="none" stroke="#266FA3" stroke-width="1.8" viewBox="0 0 24 24">
@@ -51,7 +58,6 @@
         <span class="nav-label">Digitization</span>
       </div>
     </a>
-
     <a href="Validation.html" class="nav-link">
       <div class="nav-item">
         <svg fill="none" stroke="#266FA3" stroke-width="1.8" viewBox="0 0 24 24">
@@ -61,7 +67,16 @@
         <span class="nav-label">Validation</span>
       </div>
     </a>
-
+    <a href="MatriculeConflicts.html" class="nav-link">
+      <div class="nav-item active">
+        <svg fill="none" stroke="#266FA3" stroke-width="1.8" viewBox="0 0 24 24">
+          <path d="M12 9v4"/>
+          <path d="M12 17h.01"/>
+          <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+        </svg>
+        <span class="nav-label">Conflicts</span>
+      </div>
+    </a>
     <a href="Statistics.html" class="nav-link">
       <div class="nav-item">
         <svg fill="none" stroke="#266FA3" stroke-width="1.8" viewBox="0 0 24 24">
@@ -72,7 +87,6 @@
         <span class="nav-label">Statistics</span>
       </div>
     </a>
-
     <a href="Database.html" class="nav-link">
       <div class="nav-item">
         <svg fill="none" stroke="#266FA3" stroke-width="1.8" viewBox="0 0 24 24">
@@ -81,17 +95,6 @@
           <path d="M3 12c0 1.66 4.03 3 9 3s9-1.34 9-3"/>
         </svg>
         <span class="nav-label">Database</span>
-      </div>
-    </a>
-
-    <a href="MatriculeConflicts.html" class="nav-link">
-      <div class="nav-item active">
-        <svg fill="none" stroke="#266FA3" stroke-width="1.8" viewBox="0 0 24 24">
-          <path d="M12 9v4"/>
-          <path d="M12 17h.01"/>
-          <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
-        </svg>
-        <span class="nav-label">Matricule Conflicts</span>
       </div>
     </a>
 
@@ -104,7 +107,7 @@
         <div class="sidebar-user-role">Administrator</div>
       </div>
       <div class="sidebar-settings-btn">
-        <svg xmlns="http://www.w3.org/2000/svg" height="18" viewBox="0 -960 960 960" width="18" fill="#266FA3">
+        <svg xmlns="http://www.w3.org/2000/svg" height="18px" viewBox="0 -960 960 960" width="18px" fill="#266FA3">
           <path d="m370-80-16-128q-13-5-24.5-12T307-235l-119 50L78-375l103-78q-1-7-1-13.5v-27q0-6.5 1-13.5L78-585l110-190 119 50q11-8 23-15t24-12l16-128h220l16 128q13 5 24.5 12t22.5 15l119-50 110 190-103 78q1 7 1 13.5v27q0 6.5-2 13.5l103 78-110 190-118-50q-11 8-23 15t-24 12L590-80H370Zm70-80h79l14-106q31-8 57.5-23.5T639-327l99 41 39-68-86-65q5-14 7-29.5t2-31.5q0-16-2-31.5t-7-29.5l86-65-39-68-99 42q-22-23-48.5-38.5T533-694l-13-106h-79l-14 106q-31 8-57.5 23.5T321-633l-99-41-39 68 86 64q-5 15-7 30t-2 32q0 16 2 31t7 30l-86 65 39 68 99-42q22 23 48.5 38.5T427-266l13 106Zm42-180q58 0 99-41t41-99q0-58-41-99t-99-41q-59 0-99.5 41T342-480q0 58 40.5 99t99.5 41Zm-2-140Z"/>
         </svg>
       </div>
@@ -114,103 +117,31 @@
   <main class="main">
     <header class="header">
       <div>
-        <div class="header-greeting">Conflict Management</div>
-        <div class="header-title">Matricule Conflict Resolution</div>
+        <h1 class="header-title">Resolve Student Conflicts</h1>
+        <p class="header-subtitle">Manage duplicate and conflicting student records</p>
       </div>
-      <div class="header-right">
-        <span class="header-date" id="currentDate"></span>
-        <div class="header-avatar">AD</div>
-      </div>
+      <span class="header-date" id="currentDate"></span>
     </header>
 
-    <div class="content">
-      <div class="card">
-      <div class="toolbar-card">
-        <p class="toolbar-title">Inspect both profiles, then merge records or choose the final matricule.</p>
-        <div class="header-actions">
-          <select id="statusFilter" class="field small">
-            <option value="open">Open</option>
-            <option value="resolved">Resolved</option>
-            <option value="all">All</option>
-          </select>
-          <button id="refreshBtn" class="btn secondary">Refresh</button>
-        </div>
+    <section class="main-content" aria-label="Conflict resolution content">
+      <div class="tab-list" role="tablist" aria-label="Conflict categories">
+        <button class="tab tab-active" type="button" role="tab" aria-selected="true" aria-controls="same-name-panel" id="same-name-tab">
+          <span>Same Name Conflicts</span>
+          <span class="tab-count" id="sameNameCount">0</span>
+        </button>
+        <button class="tab" type="button" role="tab" aria-selected="false" aria-controls="same-matricule-panel" id="same-matricule-tab" tabindex="-1">
+          <span>Same Matricule Conflicts</span>
+          <span class="tab-count" id="sameMatriculeCount">0</span>
+        </button>
       </div>
 
-      <section class="workspace">
-        <aside class="conflict-list-panel">
-          <div class="panel-title-row">
-            <h2>Conflicts</h2>
-            <span id="conflictCount" class="badge">0</span>
-          </div>
-          <div id="conflictList" class="conflict-list"></div>
-        </aside>
-
-        <section class="detail-panel">
-          <div id="detailEmpty" class="empty-state">
-            Select a conflict to inspect candidate and owner profiles.
-          </div>
-
-          <div id="detailContent" class="hidden">
-            <div class="conflict-meta" id="conflictMeta"></div>
-
-            <div class="profiles-grid">
-              <article class="profile-card">
-                <div class="card-head">
-                  <h3>Candidate Student</h3>
-                  <span id="candidateStudentId" class="chip">-</span>
-                </div>
-                <div class="profile-lines" id="candidateProfile"></div>
-              </article>
-
-              <article class="profile-card">
-                <div class="card-head">
-                  <h3>Owner Student</h3>
-                  <span id="ownerStudentId" class="chip">-</span>
-                </div>
-                <div class="profile-lines" id="ownerProfile"></div>
-              </article>
-            </div>
-
-            <article class="action-card">
-              <h3>Resolution Actions</h3>
-
-              <div class="action-grid">
-                <div class="action-block">
-                  <h4>Choose Matricule</h4>
-                  <label class="label" for="targetStudentSelect">Target Student</label>
-                  <select id="targetStudentSelect" class="field"></select>
-
-                  <label class="label" for="selectedMatriculeInput">Selected Matricule</label>
-                  <input id="selectedMatriculeInput" class="field" type="text" placeholder="e.g. 0079/0004" />
-
-                  <button id="chooseMatriculeBtn" class="btn primary">Apply Matricule</button>
-                </div>
-
-                <div class="action-block">
-                  <h4>Merge Students</h4>
-                  <label class="label" for="sourceStudentSelect">Source Student (will be merged)</label>
-                  <select id="sourceStudentSelect" class="field"></select>
-
-                  <label class="label" for="targetMergeStudentSelect">Target Student (will remain)</label>
-                  <select id="targetMergeStudentSelect" class="field"></select>
-
-                  <label class="label" for="mergeMatriculeInput">Matricule After Merge (optional)</label>
-                  <input id="mergeMatriculeInput" class="field" type="text" placeholder="Leave empty to keep target" />
-
-                  <button id="mergeStudentsBtn" class="btn danger">Merge Students</button>
-                </div>
-              </div>
-            </article>
-          </div>
-        </section>
-      </section>
-      </div>
-    </div>
+      <div class="tab-panel" id="same-name-panel" role="tabpanel" aria-labelledby="same-name-tab"></div>
+      <div class="tab-panel" id="same-matricule-panel" role="tabpanel" aria-labelledby="same-matricule-tab" hidden></div>
+    </section>
   </main>
 </div>
 
-<script src="../Js/apiClient.js"></script>
-<script src="../Js/MatriculeConflicts.js"></script>
+<script src="../Js/apiClient.js?v=20260501-2"></script>
+<script src="../Js/MatriculeConflicts.js?v=20260501-2"></script>
 </body>
 </html>
