@@ -6,6 +6,7 @@ from datetime import date
 from typing import Any
 from uuid import UUID
 
+from sqlalchemy import and_, or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -22,7 +23,7 @@ from src.Database.models import (
     Programme,
     Resultat,
 )
-from src.services.fuzzy_name_service import apply_student_search_keys
+from src.services.fuzzy_name_service import apply_student_search_keys, build_student_search_keys
 from src.services.matricule_service import (
     apply_matricule_lifecycle_rules,
     find_student_by_identity,
@@ -246,6 +247,34 @@ def _build_matiere_candidates(code: str, period: str) -> list[str]:
     return [base, f"{base}_{suffix}"]
 
 
+def _insert_matiere_with_conflict_recovery(
+    db: Session,
+    *,
+    code: str,
+    title: str,
+    coefficient: float,
+) -> Matiere:
+    created = Matiere(code=code, title=title, coefficient=coefficient)
+    try:
+        with db.begin_nested():
+            db.add(created)
+            db.flush()
+        return created
+    except IntegrityError:
+        existing = (
+            db.query(Matiere)
+            .filter(
+                Matiere.code == code,
+                Matiere.title == title,
+                Matiere.coefficient == coefficient,
+            )
+            .first()
+        )
+        if existing is not None:
+            return existing
+        raise
+
+
 def _find_or_create_matiere(
     db: Session,
     *,
@@ -254,60 +283,68 @@ def _find_or_create_matiere(
     coefficient: float,
     period: str,
 ) -> Matiere:
-    clean_title = _clean_text(title) or _clean_text(code) or "Matiere"
+    clean_code = _clean_text(code) or "MATIERE"
+    clean_title = _clean_text(title) or clean_code or "Matiere"
     coef = _to_float(coefficient)
     if coef is None or coef <= 0:
         coef = 1.0
 
+    candidate_codes = _build_matiere_candidates(clean_code, period)
+    fallback_code = f"{clean_code}_{period}_{int(coef * 100)}"
+    preferred_codes: list[str] = []
+    for item in candidate_codes + [fallback_code]:
+        if item and item not in preferred_codes:
+            preferred_codes.append(item)
+
     same_triplet = (
         db.query(Matiere)
         .filter(
-            Matiere.code == _clean_text(code),
+            Matiere.title == clean_title,
+            Matiere.coefficient == coef,
+            Matiere.code.in_(preferred_codes),
+        )
+        .all()
+    )
+    if same_triplet:
+        by_code = {m.code: m for m in same_triplet}
+        for preferred in preferred_codes:
+            if preferred in by_code:
+                return by_code[preferred]
+        return same_triplet[0]
+
+    for candidate_code in candidate_codes:
+        existing = db.query(Matiere).filter(Matiere.code == candidate_code).first()
+        if existing and _clean_text(existing.title) == clean_title and float(existing.coefficient) == float(coef):
+            return existing
+
+    for candidate_code in candidate_codes:
+        occupied = db.query(Matiere).filter(Matiere.code == candidate_code).first()
+        if occupied is None:
+            return _insert_matiere_with_conflict_recovery(
+                db,
+                code=candidate_code,
+                title=clean_title,
+                coefficient=coef,
+            )
+
+    fallback_existing = (
+        db.query(Matiere)
+        .filter(
+            Matiere.code == fallback_code,
             Matiere.title == clean_title,
             Matiere.coefficient == coef,
         )
         .first()
     )
-    if same_triplet:
-        return same_triplet
+    if fallback_existing:
+        return fallback_existing
 
-    for candidate_code in _build_matiere_candidates(code, period):
-        existing = db.query(Matiere).filter(Matiere.code == candidate_code).first()
-        if existing and _clean_text(existing.title) == clean_title and float(existing.coefficient) == float(coef):
-            return existing
-
-    def create_matiere_with_guard(code_value: str) -> Matiere:
-        created = Matiere(code=code_value, title=clean_title, coefficient=coef)
-        try:
-            with db.begin_nested():
-                db.add(created)
-                db.flush()
-            return created
-        except IntegrityError:
-            try:
-                db.expunge(created)
-            except Exception:
-                pass
-            existing_same = (
-                db.query(Matiere)
-                .filter(
-                    Matiere.code == _clean_text(code_value),
-                    Matiere.title == clean_title,
-                    Matiere.coefficient == coef,
-                )
-                .first()
-            )
-            if existing_same:
-                return existing_same
-            raise
-
-    for candidate_code in _build_matiere_candidates(code, period):
-        occupied = db.query(Matiere).filter(Matiere.code == candidate_code).first()
-        if occupied is None:
-            return create_matiere_with_guard(candidate_code)
-
-    fallback_code = f"{_clean_text(code)}_{period}_{int(coef * 100)}"
-    return create_matiere_with_guard(fallback_code)
+    return _insert_matiere_with_conflict_recovery(
+        db,
+        code=fallback_code,
+        title=clean_title,
+        coefficient=coef,
+    )
 
 
 def _find_or_create_module(db: Session, *, matiere_id: int, periode_id: int, coefficient: float | None) -> Module:
@@ -325,9 +362,25 @@ def _find_or_create_module(db: Session, *, matiere_id: int, periode_id: int, coe
         return module
 
     module = Module(matiere_id=matiere_id, periode_id=periode_id, coefficient=_to_float(coefficient))
-    db.add(module)
-    db.flush()
-    return module
+    try:
+        with db.begin_nested():
+            db.add(module)
+            db.flush()
+        return module
+    except IntegrityError:
+        existing = (
+            db.query(Module)
+            .filter(
+                Module.matiere_id == matiere_id,
+                Module.periode_id == periode_id,
+            )
+            .first()
+        )
+        if existing is not None:
+            existing.coefficient = _to_float(coefficient)
+            db.flush()
+            return existing
+        raise
 
 
 def _find_or_create_inscription(
@@ -395,9 +448,38 @@ def _find_or_create_inscription(
         decisionJury=_clean_text(decision_jury) or None,
         observation=_clean_text(observation) or None,
     )
-    db.add(inscription)
-    db.flush()
-    return inscription
+    try:
+        with db.begin_nested():
+            db.add(inscription)
+            db.flush()
+        return inscription
+    except IntegrityError:
+        existing = (
+            db.query(Inscription)
+            .filter(
+                Inscription.etudiant_id == etudiant_id,
+                Inscription.formation_id == formation_id,
+            )
+            .first()
+        )
+        if existing is not None:
+            existing.groupe_id = groupe_id
+            if level is not None:
+                existing.niveau = level
+            if academic_year_start is not None:
+                existing.academic_year_start = academic_year_start
+            if academic_year_end is not None:
+                existing.academic_year_end = academic_year_end
+            existing.moy = moy
+            existing.rachat = 1 if rattrapage else 0
+            existing.rattrapage = 1 if rattrapage else 0
+            if rang is not None:
+                existing.rang = rang
+            existing.decisionJury = _clean_text(decision_jury) or None
+            existing.observation = _clean_text(observation) or None
+            db.flush()
+            return existing
+        raise
 
 
 def recalculate_formation_ranks(db: Session, *, formation_id: int) -> dict[str, int]:
@@ -480,9 +562,26 @@ def _find_or_create_inscription_periode(
         groupe_id=groupe_id,
         moy=moy,
     )
-    db.add(item)
-    db.flush()
-    return item
+    try:
+        with db.begin_nested():
+            db.add(item)
+            db.flush()
+        return item
+    except IntegrityError:
+        existing = (
+            db.query(InscriptionPeriode)
+            .filter(
+                InscriptionPeriode.inscription_id == inscription_id,
+                InscriptionPeriode.periodepgm_id == periode_id,
+            )
+            .first()
+        )
+        if existing is not None:
+            existing.groupe_id = groupe_id
+            existing.moy = moy
+            db.flush()
+            return existing
+        raise
 
 
 def _upsert_resultat(db: Session, *, inscription_periode_id: int, module_id: int, moy: float | None) -> Resultat:
@@ -501,10 +600,27 @@ def _upsert_resultat(db: Session, *, inscription_periode_id: int, module_id: int
         return item
 
     item = Resultat(inscriptionPer_id=inscription_periode_id, module_id=module_id, moy=moy)
-    db.add(item)
-    db.flush()
-    item._upsert_action = "created"
-    return item
+    try:
+        with db.begin_nested():
+            db.add(item)
+            db.flush()
+        item._upsert_action = "created"
+        return item
+    except IntegrityError:
+        existing = (
+            db.query(Resultat)
+            .filter(
+                Resultat.inscriptionPer_id == inscription_periode_id,
+                Resultat.module_id == module_id,
+            )
+            .first()
+        )
+        if existing is not None:
+            existing.moy = moy
+            db.flush()
+            existing._upsert_action = "updated"
+            return existing
+        raise
 
 
 def _upsert_etudiant_from_payload(
@@ -515,6 +631,13 @@ def _upsert_etudiant_from_payload(
 ) -> tuple[Etudiant, dict[str, Any]]:
     nom = _clean_text(student_payload.get("nom"))
     prenom = _clean_text(student_payload.get("prenom"))
+    raw_birth_date = _clean_text(student_payload.get("date_naissance"))
+    parsed_birth_date: date | None = None
+    if raw_birth_date:
+        try:
+            parsed_birth_date = date.fromisoformat(raw_birth_date)
+        except ValueError:
+            parsed_birth_date = None
     if not nom or not prenom:
         raise ValueError("Student nom and prenom are required")
 
@@ -525,29 +648,90 @@ def _upsert_etudiant_from_payload(
         annee_univ=annee_univ,
         is_first_year=False,
         provided_matricule=student_payload.get("matricule"),
-        date_naissance=student_payload.get("date_naissance"),
+        date_naissance=raw_birth_date or None,
         source={"student": student_payload},
     )
 
     matricule = str(matricule_info.get("matricule") or "").strip()
     matched_id = matricule_info.get("matched_student_id")
+    identity_match_source = "none"
+    fuzzy_match: dict[str, Any] | None = None
 
     existing: Etudiant | None = None
     if matched_id is not None:
         matched_uuid = _parse_uuid(matched_id)
         if matched_uuid is not None:
             existing = db.query(Etudiant).filter(Etudiant.id == matched_uuid).first()
+            if existing is not None:
+                identity_match_source = "resolve_matricule"
 
     if existing is None:
         existing = find_student_by_identity(
             db,
             nom=nom,
             prenom=prenom,
-            date_naissance=student_payload.get("date_naissance"),
+            date_naissance=raw_birth_date or None,
         )
+        if existing is not None:
+            identity_match_source = "exact_identity"
 
     if existing is None and matricule:
         existing = db.query(Etudiant).filter(Etudiant.matricule == matricule).first()
+        if existing is not None:
+            identity_match_source = "existing_matricule"
+
+    if existing is None:
+        keys = build_student_search_keys(nom, prenom)
+        fuzzy_filters = []
+        if keys.get("nom_soundex") and keys.get("prenom_soundex"):
+            fuzzy_filters.append(
+                and_(
+                    Etudiant.nom_soundex == keys["nom_soundex"],
+                    Etudiant.prenom_soundex == keys["prenom_soundex"],
+                )
+            )
+        if keys.get("nom_metaphone") and keys.get("prenom_metaphone"):
+            fuzzy_filters.append(
+                and_(
+                    Etudiant.nom_metaphone == keys["nom_metaphone"],
+                    Etudiant.prenom_metaphone == keys["prenom_metaphone"],
+                )
+            )
+
+        if fuzzy_filters:
+            fuzzy_candidates = (
+                db.query(Etudiant)
+                .filter(or_(*fuzzy_filters))
+                .order_by(Etudiant.id.asc())
+                .limit(5)
+                .all()
+            )
+
+            selected_candidate: Etudiant | None = None
+            if parsed_birth_date is not None:
+                birth_matches = [row for row in fuzzy_candidates if row.date_naissance == parsed_birth_date]
+                if len(birth_matches) == 1:
+                    selected_candidate = birth_matches[0]
+
+            if selected_candidate is None and matricule:
+                matricule_matches = [row for row in fuzzy_candidates if str(row.matricule or "").strip() == matricule]
+                if len(matricule_matches) == 1:
+                    selected_candidate = matricule_matches[0]
+
+            if selected_candidate is None and len(fuzzy_candidates) == 1:
+                selected_candidate = fuzzy_candidates[0]
+
+            if selected_candidate is not None:
+                existing = selected_candidate
+                identity_match_source = "fuzzy_phonetic"
+                fuzzy_match = {
+                    "student_id": str(selected_candidate.id),
+                    "candidate_count": len(fuzzy_candidates),
+                    "nom_soundex": keys.get("nom_soundex"),
+                    "prenom_soundex": keys.get("prenom_soundex"),
+                    "nom_metaphone": keys.get("nom_metaphone"),
+                    "prenom_metaphone": keys.get("prenom_metaphone"),
+                }
 
     if existing:
         existing.nom = nom
@@ -560,12 +744,16 @@ def _upsert_etudiant_from_payload(
             existing.sexe = student_payload.get("sexe")
         if student_payload.get("lieu_naissance") is not None:
             existing.lieu_naissance = student_payload.get("lieu_naissance")
+        if parsed_birth_date is not None and existing.date_naissance is None:
+            existing.date_naissance = parsed_birth_date
         apply_student_search_keys(existing)
         db.flush()
         return existing, {
             "action": "updated",
             "matricule": existing.matricule,
             "matricule_source": matricule_info.get("source"),
+            "identity_match_source": identity_match_source,
+            "fuzzy_match": fuzzy_match,
             "needs_matricule_review": bool(matricule_info.get("needs_review", False)),
             "pending_case": matricule_info.get("pending_case"),
             "conflict": matricule_info.get("conflict"),
@@ -576,6 +764,7 @@ def _upsert_etudiant_from_payload(
         prenom=prenom,
         matricule=matricule,
         sexe=student_payload.get("sexe"),
+        date_naissance=parsed_birth_date,
         lieu_naissance=student_payload.get("lieu_naissance"),
     )
     apply_student_search_keys(created)
@@ -585,6 +774,8 @@ def _upsert_etudiant_from_payload(
         "action": "created",
         "matricule": matricule,
         "matricule_source": matricule_info.get("source"),
+        "identity_match_source": "new_student",
+        "fuzzy_match": None,
         "needs_matricule_review": bool(matricule_info.get("needs_review", False)),
         "pending_case": matricule_info.get("pending_case"),
         "conflict": matricule_info.get("conflict"),
@@ -694,6 +885,124 @@ def _extract_students(record: dict[str, Any]) -> list[StudentPersistPayload]:
                 )
 
     return [item for item in result if item.nom and item.prenom]
+
+
+def purge_validation_record(db: Session, record: dict[str, Any]) -> dict[str, Any]:
+    shared_meta = record.get("shared_meta") or {}
+    specialization = _clean_text(shared_meta.get("spec")) or "UNKNOWN"
+    level = _clean_text(shared_meta.get("level")) or "UNKNOWN"
+    academic_year = _clean_text(shared_meta.get("year"))
+    annee_date_debut, annee_date_fin = _parse_academic_year_bounds(academic_year)
+
+    report: dict[str, Any] = {
+        "programme_code": specialization,
+        "level": level,
+        "academic_year": academic_year,
+        "formation_id": None,
+        "students_in_record": 0,
+        "matched_students": 0,
+        "removed_inscriptions": 0,
+        "removed_inscription_periodes": 0,
+        "removed_resultats": 0,
+        "not_found_students": [],
+        "formation_deleted": False,
+        "annee_deleted": False,
+    }
+
+    programme = db.query(Programme).filter(Programme.code == specialization).first()
+    if programme is None:
+        report["reason"] = "programme_not_found"
+        return report
+
+    annee_univ = (
+        db.query(AnneeUniversitaire)
+        .filter(
+            AnneeUniversitaire.annee == level,
+            AnneeUniversitaire.date_debut == annee_date_debut,
+            AnneeUniversitaire.date_fin == annee_date_fin,
+        )
+        .first()
+    )
+    if annee_univ is None:
+        report["reason"] = "annee_not_found"
+        return report
+
+    formation = (
+        db.query(Formation)
+        .filter(Formation.programme_id == programme.id, Formation.annee_univ_id == annee_univ.id)
+        .first()
+    )
+    if formation is None:
+        report["reason"] = "formation_not_found"
+        return report
+
+    report["formation_id"] = formation.id
+    students = _extract_students(record)
+    report["students_in_record"] = len(students)
+
+    for item in students:
+        etudiant: Etudiant | None = None
+        if item.matricule:
+            etudiant = db.query(Etudiant).filter(Etudiant.matricule == item.matricule).first()
+        if etudiant is None:
+            etudiant = find_student_by_identity(db, nom=item.nom, prenom=item.prenom, date_naissance=None)
+
+        if etudiant is None:
+            report["not_found_students"].append(
+                {
+                    "nom": item.nom,
+                    "prenom": item.prenom,
+                    "matricule": item.matricule,
+                }
+            )
+            continue
+
+        report["matched_students"] += 1
+        inscription = (
+            db.query(Inscription)
+            .filter(
+                Inscription.etudiant_id == etudiant.id,
+                Inscription.formation_id == formation.id,
+            )
+            .first()
+        )
+        if inscription is None:
+            continue
+
+        inscription_periode_ids = [
+            row[0]
+            for row in db.query(InscriptionPeriode.id)
+            .filter(InscriptionPeriode.inscription_id == inscription.id)
+            .all()
+        ]
+
+        if inscription_periode_ids:
+            report["removed_resultats"] += int(
+                db.query(Resultat).filter(Resultat.inscriptionPer_id.in_(inscription_periode_ids)).count()
+            )
+        report["removed_inscription_periodes"] += len(inscription_periode_ids)
+        db.delete(inscription)
+        report["removed_inscriptions"] += 1
+
+    db.flush()
+
+    has_remaining_inscriptions = (
+        db.query(Inscription.id).filter(Inscription.formation_id == formation.id).first() is not None
+    )
+    if not has_remaining_inscriptions:
+        db.delete(formation)
+        report["formation_deleted"] = True
+        db.flush()
+
+        has_remaining_formations_for_year = (
+            db.query(Formation.id).filter(Formation.annee_univ_id == annee_univ.id).first() is not None
+        )
+        if not has_remaining_formations_for_year:
+            db.delete(annee_univ)
+            report["annee_deleted"] = True
+            db.flush()
+
+    return report
 
 
 def persist_validation_record(db: Session, payload: dict[str, Any]) -> dict[str, Any]:
@@ -1093,6 +1402,8 @@ def persist_validation_record(db: Session, payload: dict[str, Any]) -> dict[str,
                     "id": etudiant.id,
                     "action": etudiant_report.get("action"),
                     "matricule_source": etudiant_report.get("matricule_source"),
+                    "identity_match_source": etudiant_report.get("identity_match_source"),
+                    "fuzzy_match": etudiant_report.get("fuzzy_match"),
                     "needs_matricule_review": etudiant_report.get("needs_matricule_review", False),
                     "pending_case": etudiant_report.get("pending_case"),
                     "conflict": etudiant_report.get("conflict"),

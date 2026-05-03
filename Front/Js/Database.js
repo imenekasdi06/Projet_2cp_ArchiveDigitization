@@ -3,10 +3,12 @@
 var dbData = {
   spec: [],
   mod: [],
+  validated: [],
   activeTab: 'spec',
   filters: {
     spec: { diploma: '', q: '' },
-    mod: { period: '', linkedOnly: false, q: '' }
+    mod: { period: '', linkedOnly: false, q: '' },
+    validated: { q: '' }
   },
   browser: {
     tables: [],
@@ -115,17 +117,41 @@ function getFilteredMod() {
   });
 }
 
+function getFilteredValidated() {
+  var q = (dbData.filters.validated.q || '').toLowerCase().trim();
+  if (!q) return dbData.validated.slice();
+
+  return dbData.validated.filter(function(item) {
+    var sharedMeta = item.shared_meta || {};
+    var haystack = [
+      item.file_name || '',
+      sharedMeta.spec || '',
+      sharedMeta.title || '',
+      sharedMeta.level || '',
+      sharedMeta.year || '',
+      item.status || ''
+    ].join(' ').toLowerCase();
+    return haystack.includes(q);
+  });
+}
+
 function switchTab(tab) {
   dbData.activeTab = tab;
   document.getElementById('panelSpec').style.display = tab === 'spec' ? 'block' : 'none';
   document.getElementById('panelMod').style.display = tab === 'mod' ? 'block' : 'none';
+  document.getElementById('panelValidated').style.display = tab === 'validated' ? 'block' : 'none';
   document.getElementById('panelBrowser').style.display = tab === 'browser' ? 'block' : 'none';
   document.getElementById('tabSpec').classList.toggle('active', tab === 'spec');
   document.getElementById('tabMod').classList.toggle('active', tab === 'mod');
+  document.getElementById('tabValidated').classList.toggle('active', tab === 'validated');
   document.getElementById('tabBrowser').classList.toggle('active', tab === 'browser');
 
   if (tab !== 'browser') {
     resetBrowserSelection(false);
+  }
+
+  if (tab === 'validated' && !dbData.validated.length) {
+    loadValidatedRecords();
   }
 
   if (tab === 'browser' && !dbData.browser.tables.length) {
@@ -143,16 +169,17 @@ function renderSpec(data) {
   }
 
   tbody.innerHTML = data.map(function(item) {
+    var encodedId = encodeURIComponent(String(item.id || ''));
     return '<tr>' +
       '<td class="td-code">' + escapeHtml(item.code) + '</td>' +
       '<td class="td-name">' + escapeHtml(item.title) + '</td>' +
       '<td class="td-diploma">' + escapeHtml(item.diploma_label) + '</td>' +
       '<td class="td-cap">' + item.periods_count + ' periods / ' + item.formations_count + ' formations</td>' +
       '<td class="td-actions">' +
-        '<button class="action-edit" onclick="openEditModal(\'spec\',' + item.id + ')" title="Edit">' +
+        '<button class="action-edit" onclick="openEditModal(\'spec\',decodeURIComponent(\'' + encodedId + '\'))" title="Edit">' +
           editIcon() +
         '</button>' +
-        '<button class="action-del" onclick="confirmDelete(' + item.id + ',\'spec\')" title="Delete">' +
+        '<button class="action-del" onclick="confirmDelete(decodeURIComponent(\'' + encodedId + '\'),\'spec\')" title="Delete">' +
           deleteIcon() +
         '</button>' +
       '</td>' +
@@ -170,6 +197,7 @@ function renderMod(data) {
   }
 
   tbody.innerHTML = data.map(function(item) {
+    var encodedId = encodeURIComponent(String(item.id || ''));
     return '<tr>' +
       '<td class="subject">' + escapeHtml(item.code) + '</td>' +
       '<td>' + escapeHtml(item.title) + '</td>' +
@@ -177,10 +205,43 @@ function renderMod(data) {
       '<td>' + escapeHtml(item.periods_label) + '</td>' +
       '<td>' + item.module_count + '</td>' +
       '<td class="td-actions">' +
-        '<button class="action-edit" onclick="openEditModal(\'mod\',' + item.id + ')" title="Edit">' +
+        '<button class="action-edit" onclick="openEditModal(\'mod\',decodeURIComponent(\'' + encodedId + '\'))" title="Edit">' +
           editIcon() +
         '</button>' +
-        '<button class="action-del" onclick="confirmDelete(' + item.id + ',\'mod\')" title="Delete">' +
+        '<button class="action-del" onclick="confirmDelete(decodeURIComponent(\'' + encodedId + '\'),\'mod\')" title="Delete">' +
+          deleteIcon() +
+        '</button>' +
+      '</td>' +
+    '</tr>';
+  }).join('');
+}
+
+function renderValidated(data) {
+  var tbody = document.getElementById('validatedTbody');
+  if (!tbody) return;
+
+  if (!data.length) {
+    tbody.innerHTML = '<tr><td colspan="6"><div class="db-empty">No validated PDF records found.</div></td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = data.map(function(item) {
+    var sharedMeta = item.shared_meta || {};
+    var encodedId = encodeURIComponent(String(item.id || ''));
+    var statusLabel = escapeHtml(String(item.status || 'unknown'));
+    var pageSummary = String(item.ok_pages || 0) + '/' + String(item.total_pages || 0);
+
+    return '<tr>' +
+      '<td class="td-name">' + escapeHtml(item.file_name || '-') + '</td>' +
+      '<td>' + escapeHtml(sharedMeta.spec || '-') + '</td>' +
+      '<td>' + escapeHtml(sharedMeta.year || '-') + '</td>' +
+      '<td>' + escapeHtml(pageSummary) + '</td>' +
+      '<td>' + statusLabel + '</td>' +
+      '<td class="td-actions">' +
+        '<button class="action-edit" onclick="openValidationEditModal(decodeURIComponent(\'' + encodedId + '\'))" title="Modify">' +
+          editIcon() +
+        '</button>' +
+        '<button class="action-del" onclick="confirmDeleteValidationRecord(decodeURIComponent(\'' + encodedId + '\'))" title="Delete">' +
           deleteIcon() +
         '</button>' +
       '</td>' +
@@ -197,6 +258,11 @@ function filterTable(type) {
 
   dbData.filters.mod.q = document.getElementById('modSearch').value || '';
   renderMod(getFilteredMod());
+}
+
+function filterValidatedRecords() {
+  dbData.filters.validated.q = (document.getElementById('validatedSearch').value || '').trim();
+  renderValidated(getFilteredValidated());
 }
 
 function openAddModal(type) {
@@ -249,7 +315,7 @@ function openEditModal(type, itemId) {
   html += '' +
     '<div class="db-modal-btns">' +
       '<button class="db-modal-cancel" onclick="closeModal()">Cancel</button>' +
-      '<button class="db-modal-save" onclick="saveEdit(\'' + type + '\',' + itemId + ')">Update</button>' +
+      '<button class="db-modal-save" onclick="saveEdit(\'' + type + '\',\'' + escapeAttr(String(itemId || '')) + '\')">Update</button>' +
     '</div>';
 
   openModal(html);
@@ -274,9 +340,10 @@ function saveAdd(type) {
 
 function saveEdit(type, itemId) {
   var payload = buildPayload(type);
+  var safeId = encodeURIComponent(String(itemId || '').trim());
   var endpoint = type === 'spec'
-    ? '/database/programmes/' + itemId
-    : '/database/matieres/' + itemId;
+    ? '/database/programmes/' + safeId
+    : '/database/matieres/' + safeId;
 
   apiFetch(endpoint, {
     method: 'PUT',
@@ -297,15 +364,102 @@ function confirmDelete(itemId, type) {
   var label = type === 'spec' ? item.title : item.code + ' - ' + item.title;
   if (!window.confirm('Delete "' + label + '" from the database?')) return;
 
+  var safeId = encodeURIComponent(String(itemId || '').trim());
   var endpoint = type === 'spec'
-    ? '/database/programmes/' + itemId
-    : '/database/matieres/' + itemId;
+    ? '/database/programmes/' + safeId
+    : '/database/matieres/' + safeId;
 
   apiFetch(endpoint, { method: 'DELETE' }).then(function() {
     showToast('Entry deleted.');
     refreshData(type);
   }).catch(function(error) {
     showToast(error.message || 'Unable to delete entry.');
+  });
+}
+
+function findValidatedRecord(recordId) {
+  var target = String(recordId || '');
+  for (var i = 0; i < dbData.validated.length; i += 1) {
+    if (String(dbData.validated[i].id || '') === target) return dbData.validated[i];
+  }
+  return null;
+}
+
+function openValidationEditModal(recordId) {
+  var record = findValidatedRecord(recordId);
+  if (!record) return;
+
+  var meta = record.shared_meta || {};
+  var html = modalHeader('Modify Validated PDF');
+  html += '' +
+    '<div class="db-form-group"><label>File Name</label><input id="vr_file_name" type="text" value="' + escapeAttr(String(record.file_name || '')) + '" /></div>' +
+    '<div class="db-form-group"><label>Specialization</label><input id="vr_spec" type="text" value="' + escapeAttr(String(meta.spec || '')) + '" /></div>' +
+    '<div class="db-form-group"><label>Title</label><input id="vr_title" type="text" value="' + escapeAttr(String(meta.title || '')) + '" /></div>' +
+    '<div class="db-form-group"><label>Level</label><input id="vr_level" type="text" value="' + escapeAttr(String(meta.level || '')) + '" /></div>' +
+    '<div class="db-form-group"><label>Academic Year</label><input id="vr_year" type="text" value="' + escapeAttr(String(meta.year || '')) + '" /></div>' +
+    '<div class="db-modal-btns">' +
+      '<button class="db-modal-cancel" onclick="closeModal()">Cancel</button>' +
+      '<button class="db-modal-save" onclick="saveValidationRecordEdits(\'' + escapeAttr(String(recordId || '')) + '\')">Validate and Save</button>' +
+    '</div>';
+  openModal(html);
+}
+
+function saveValidationRecordEdits(recordId) {
+  var original = findValidatedRecord(recordId);
+  if (!original) {
+    showToast('Validated record not found.');
+    return;
+  }
+
+  var updated = JSON.parse(JSON.stringify(original));
+  updated.file_name = (document.getElementById('vr_file_name').value || '').trim() || updated.file_name;
+  if (!updated.shared_meta || typeof updated.shared_meta !== 'object') {
+    updated.shared_meta = {};
+  }
+  updated.shared_meta.spec = (document.getElementById('vr_spec').value || '').trim();
+  updated.shared_meta.title = (document.getElementById('vr_title').value || '').trim();
+  updated.shared_meta.level = (document.getElementById('vr_level').value || '').trim();
+  updated.shared_meta.year = (document.getElementById('vr_year').value || '').trim();
+
+  apiFetch('/verify/validation-record/save', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      record_id: String(recordId || ''),
+      source: 'validation_submit',
+      record: updated
+    })
+  }).then(function(payload) {
+    closeModal();
+    if (payload && payload.db_sync_status && payload.db_sync_status !== 'ok') {
+      showToast('Record updated, but DB sync reported an issue.');
+    } else {
+      showToast('Validated record updated and synced.');
+    }
+    loadValidatedRecords();
+  }).catch(function(error) {
+    showToast(error.message || 'Unable to update validated record.');
+  });
+}
+
+function confirmDeleteValidationRecord(recordId) {
+  var record = findValidatedRecord(recordId);
+  if (!record) return;
+  var label = String(record.file_name || record.id || 'this record');
+  if (!window.confirm('Delete validated record "' + label + '" and remove related DB data for this year/spec?')) {
+    return;
+  }
+
+  var endpoint = '/extract/completed/' + encodeURIComponent(String(recordId || '')) + '?purge_db=true';
+  apiFetch(endpoint, { method: 'DELETE' }).then(function(payload) {
+    if (payload && payload.db_cleanup_status === 'failed') {
+      showToast('Record deleted, but DB cleanup failed.');
+    } else {
+      showToast('Validated record and related DB data deleted.');
+    }
+    loadValidatedRecords();
+  }).catch(function(error) {
+    showToast(error.message || 'Unable to delete validated record.');
   });
 }
 
@@ -394,6 +548,10 @@ function refreshData(type) {
     return loadMatieres();
   }
 
+  if (type === 'validated') {
+    return loadValidatedRecords();
+  }
+
   return loadBrowserRows();
 }
 
@@ -414,6 +572,22 @@ function loadMatieres() {
   }).catch(function(error) {
     renderMod([]);
     showToast(error.message || 'Unable to load matieres.');
+  });
+}
+
+function loadValidatedRecords() {
+  var tbody = document.getElementById('validatedTbody');
+  if (tbody) {
+    tbody.innerHTML = '<tr><td colspan="6"><div class="db-empty">Loading validated files...</div></td></tr>';
+  }
+
+  return apiFetch('/extract/completed?limit=200').then(function(payload) {
+    dbData.validated = payload.records || [];
+    renderValidated(getFilteredValidated());
+  }).catch(function(error) {
+    dbData.validated = [];
+    renderValidated([]);
+    showToast(error.message || 'Unable to load validated files.');
   });
 }
 
@@ -826,15 +1000,18 @@ function deleteSelectedBrowserRows() {
       return apiFetch('/database/matieres/' + encodeURIComponent(row.id), { method: 'DELETE' });
     }));
   } else {
-    deletePromise = apiFetch('/database/tables/' + encodeURIComponent(table) + '/rows', {
+    deletePromise = apiFetch('/database/tables/' + encodeURIComponent(table) + '/rows?cascade=true', {
       method: 'DELETE',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ items: rows })
     });
   }
 
-  deletePromise.then(function() {
-    showToast('Selected rows deleted.');
+  deletePromise.then(function(payload) {
+    var deletedCount = payload && typeof payload.deleted_count === 'number'
+      ? payload.deleted_count
+      : rows.length;
+    showToast('Selected rows deleted (' + deletedCount + ').');
     exitBrowserSelectionMode();
     loadBrowserTables();
   }).catch(function(error) {
@@ -860,8 +1037,9 @@ function buildPayload(type) {
 
 function findItem(type, itemId) {
   var pool = type === 'spec' ? dbData.spec : dbData.mod;
+  var target = String(itemId || '');
   for (var i = 0; i < pool.length; i += 1) {
-    if (pool[i].id === itemId) return pool[i];
+    if (String(pool[i].id || '') === target) return pool[i];
   }
   return null;
 }
@@ -919,5 +1097,6 @@ document.addEventListener('DOMContentLoaded', function() {
 
   loadProgrammes();
   loadMatieres();
+  loadValidatedRecords();
   loadBrowserTables();
 });

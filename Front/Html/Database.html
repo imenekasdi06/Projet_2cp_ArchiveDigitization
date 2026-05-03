@@ -164,6 +164,7 @@
         <div class="db-tabs-row">
           <button class="db-tab active" id="tabSpec" onclick="switchTab('spec')">Specializations</button>
           <button class="db-tab" id="tabMod" onclick="switchTab('mod')">Module</button>
+          <button class="db-tab" id="tabValidated" onclick="switchTab('validated')">Validated PDFs</button>
           <button class="db-tab" id="tabBrowser" onclick="switchTab('browser')">Database browser</button>
         </div>
 
@@ -262,6 +263,41 @@
 
         </div>
 
+        <div class="db-panel" id="panelValidated" style="display:none;">
+          <div class="db-toolbar">
+            <div class="db-search-wrap">
+              <svg width="16" height="16" viewBox="0 0 20 20" fill="none" style="position:absolute;left:14px;top:50%;transform:translateY(-50%);">
+                <circle cx="8.5" cy="8.5" r="5.5" stroke="#99A1AF" stroke-width="1.8"/>
+                <path d="M14.5 14.5l3 3" stroke="#99A1AF" stroke-width="1.8" stroke-linecap="round"/>
+              </svg>
+              <input type="text" id="validatedSearch" placeholder="Search validated files..." oninput="filterValidatedRecords()" />
+            </div>
+            <button class="db-btn-filter" onclick="loadValidatedRecords()">Refresh</button>
+          </div>
+
+          <div class="db-table-wrap">
+            <table class="db-table" id="validatedTable">
+              <thead>
+                <tr>
+                  <th>File</th>
+                  <th>Specialization</th>
+                  <th>Academic Year</th>
+                  <th>Pages</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="validatedTbody">
+                <tr>
+                  <td colspan="6">
+                    <div class="db-empty">Loading validated files...</div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
         <div class="db-panel" id="panelBrowser" style="display:none;">
           <div class="db-browser-layout">
             <aside class="db-browser-sidebar">
@@ -325,6 +361,6 @@
 
 <script src="../Js/Dashboard.js"></script>
 <script src="../Js/apiClient.js"></script>
-<script src="../Js/Database.js?v=20260420b"></script>
+<script src="../Js/Database.js?v=20260502a"></script>
 </body>
 </html>

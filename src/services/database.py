@@ -37,6 +37,10 @@ def create_database_engine(database_url: str | None = None):
     connect_args: dict[str, Any] = {}
     if "options=" not in target_url and "search_path" not in target_url:
         connect_args["options"] = "-csearch_path=public"
+    if target_url.lower().startswith("postgresql+psycopg"):
+        # Supabase often fronts Postgres with PgBouncer in transaction pooling mode.
+        # Disabling server-side prepared statements avoids DuplicatePreparedStatement.
+        connect_args.setdefault("prepare_threshold", None)
 
     engine_kwargs: dict[str, Any] = {
         "future": True,

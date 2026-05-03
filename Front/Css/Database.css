@@ -107,6 +107,7 @@ padding-bottom: 100px;;
 .db-tabs-row {
   display: flex;
   align-items: flex-end;
+  flex-wrap: wrap;
   gap: 4px;
   padding: 0 28px 5px;
   padding-top: 0;
@@ -633,6 +634,7 @@ td {
   gap: 16px;
   padding: 0 20px 18px;
   align-items: center;
+  flex-wrap: wrap;
 }
 
 .db-tab {
