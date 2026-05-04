@@ -216,6 +216,7 @@ class Inscription(Base):
 	academic_year_end = Column(Integer)
 	decisionJury = Column(String)
 	observation = Column(Text)
+	note_de_stage = Column(Float)
 	date_inscription = Column(DateTime, server_default=func.current_timestamp())
 	created_at = Column(DateTime, server_default=func.current_timestamp())
 	updated_at = Column(DateTime, server_default=func.current_timestamp())

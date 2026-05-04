@@ -396,6 +396,7 @@ def _find_or_create_inscription(
     rang: int | None,
     decision_jury: str | None,
     observation: str | None,
+    note_de_stage: float | None = None,
 ) -> Inscription:
     inscription = (
         db.query(Inscription)
@@ -431,6 +432,8 @@ def _find_or_create_inscription(
             inscription.rang = rang
         inscription.decisionJury = _clean_text(decision_jury) or None
         inscription.observation = _clean_text(observation) or None
+        if note_de_stage is not None:
+            inscription.note_de_stage = note_de_stage
         db.flush()
         return inscription
 
@@ -447,6 +450,7 @@ def _find_or_create_inscription(
         rang=rang if rang is not None else None,
         decisionJury=_clean_text(decision_jury) or None,
         observation=_clean_text(observation) or None,
+        note_de_stage=note_de_stage,
     )
     try:
         with db.begin_nested():
@@ -477,6 +481,8 @@ def _find_or_create_inscription(
                 existing.rang = rang
             existing.decisionJury = _clean_text(decision_jury) or None
             existing.observation = _clean_text(observation) or None
+            if note_de_stage is not None:
+                existing.note_de_stage = note_de_stage
             db.flush()
             return existing
         raise
@@ -793,6 +799,7 @@ class StudentPersistPayload:
     annual_rank: int | None
     decision_jury: str | None
     observation: str | None
+    note_de_stage: float | None
     s1_moy: float | None
     s2_moy: float | None
     modules: list[dict[str, Any]]
@@ -854,6 +861,7 @@ def _extract_students(record: dict[str, Any]) -> list[StudentPersistPayload]:
                     annual_rank=_to_int(_first_non_empty(edited.get("annual_rank"), summary.get("general_rang"))),
                     decision_jury=_clean_text(_first_non_empty(edited.get("final_decision"), summary.get("decision"))) or None,
                     observation=_clean_text(summary.get("observation")) or None,
+                    note_de_stage=_to_float(_first_non_empty(edited.get("stage"), edited.get("noteDeStage"))),
                     s1_moy=_to_float(_first_non_empty(edited.get("avg_s1"), summary.get("semestre1_moyenne"))),
                     s2_moy=_to_float(_first_non_empty(edited.get("avg_s2"), summary.get("semestre2_moyenne"))),
                     modules=modules,
@@ -878,6 +886,7 @@ def _extract_students(record: dict[str, Any]) -> list[StudentPersistPayload]:
                         annual_rank=_to_int(_first_non_empty(student.get("annual_rank"), rang.get("annuel"))),
                         decision_jury=_clean_text(_first_non_empty(student.get("final_decision"), student.get("decisionFinaleDuConseil"))) or None,
                         observation=None,
+                        note_de_stage=_to_float(_first_non_empty(student.get("stage"), student.get("noteDeStage"))),
                         s1_moy=_to_float(_first_non_empty(student.get("avg_s1"), moyenne.get("S1"), moyenne.get("s1"))),
                         s2_moy=_to_float(_first_non_empty(student.get("avg_s2"), moyenne.get("S2"), moyenne.get("s2"))),
                         modules=student.get("modules") or [],
@@ -1189,6 +1198,7 @@ def persist_validation_record(db: Session, payload: dict[str, Any]) -> dict[str,
             rang=item.annual_rank,
             decision_jury=item.decision_jury,
             observation=item.observation if item.page_type == "single_student" else None,
+            note_de_stage=item.note_de_stage,
         )
 
         matricule_lifecycle = apply_matricule_lifecycle_rules(
