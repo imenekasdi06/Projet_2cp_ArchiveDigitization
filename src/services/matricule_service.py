@@ -25,7 +25,8 @@ from src.Database.models import (
 
 PENDING_MATRICULES_FILE = Path("tmp/pending_matricules.jsonl")
 MATRICULE_CONFLICTS_FILE = Path("tmp/matricule_conflicts.jsonl")
-PERMANENT_MATRICULE_RE = re.compile(r"^00(?P<yy>\d{2})/(?P<rank>\d{4})$")
+PERMANENT_MATRICULE_RE = re.compile(r"^(?P<yy>\d{2})/(?P<rank>\d{4})$")
+LEGACY_PERMANENT_MATRICULE_RE = re.compile(r"^00(?P<yy>\d{2})/(?P<rank>\d{4})$")
 
 
 def _to_iso_z(value: datetime | None) -> str | None:
@@ -109,6 +110,33 @@ def _matricule_exists(db: Session, matricule: str) -> bool:
     return db.query(Etudiant.id).filter(Etudiant.matricule == matricule).first() is not None
 
 
+def _normalize_permanent_matricule(value: str | None) -> str:
+    cleaned = str(value or "").strip()
+    match = LEGACY_PERMANENT_MATRICULE_RE.match(cleaned)
+    if not match:
+        return cleaned
+    return f"{match.group('yy')}/{match.group('rank')}"
+
+
+def _matricule_variants(value: str | None) -> set[str]:
+    cleaned = str(value or "").strip()
+    if not cleaned:
+        return set()
+    normalized = _normalize_permanent_matricule(cleaned)
+    variants = {cleaned, normalized}
+    match = PERMANENT_MATRICULE_RE.match(normalized)
+    if match:
+        variants.add(f"00{match.group('yy')}/{match.group('rank')}")
+    return {item for item in variants if item}
+
+
+def _find_matricule_owner(db: Session, matricule: str) -> Etudiant | None:
+    candidates = list(_matricule_variants(matricule))
+    if not candidates:
+        return None
+    return db.query(Etudiant).filter(Etudiant.matricule.in_(candidates)).first()
+
+
 def _is_temporary_matricule(matricule: str | None) -> bool:
     return str(matricule or "").strip().upper().startswith("TMP-")
 
@@ -180,12 +208,17 @@ def find_student_by_identity(
 
 
 def _next_permanent_matricule(db: Session, *, yy: str) -> str:
-    prefix = f"00{yy}/"
-    rows = db.query(Etudiant.matricule).filter(Etudiant.matricule.like(f"{prefix}%")).all()
+    prefix = f"{yy}/"
+    rows = db.query(Etudiant.matricule).filter(
+        or_(
+            Etudiant.matricule.like(f"{prefix}%"),
+            Etudiant.matricule.like(f"00{prefix}%"),
+        )
+    ).all()
     max_rank = 0
 
     for row in rows:
-        value = str(row[0] or "").strip()
+        value = _normalize_permanent_matricule(row[0])
         match = PERMANENT_MATRICULE_RE.match(value)
         if not match:
             continue
@@ -196,7 +229,7 @@ def _next_permanent_matricule(db: Session, *, yy: str) -> str:
             max_rank = rank
 
     for offset in range(1, 10000):
-        candidate = f"00{yy}/{max_rank + offset:04d}"
+        candidate = f"{yy}/{max_rank + offset:04d}"
         if not _matricule_exists(db, candidate):
             return candidate
 
@@ -540,9 +573,9 @@ def resolve_student_matricule(
         date_naissance=date_naissance,
     )
 
-    normalized_input = (provided_matricule or "").strip()
+    normalized_input = _normalize_permanent_matricule(provided_matricule)
     if normalized_input:
-        owner = db.query(Etudiant).filter(Etudiant.matricule == normalized_input).first()
+        owner = _find_matricule_owner(db, normalized_input)
         if owner and matched_student and owner.id != matched_student.id:
             conflict = append_matricule_conflict_case(
                 db,
@@ -637,9 +670,9 @@ def convert_temporary_matricule_to_permanent(
             "reason": "already_permanent_or_non_temporary",
         }
 
-    explicit_permanent = (provided_permanent_matricule or "").strip()
+    explicit_permanent = _normalize_permanent_matricule(provided_permanent_matricule)
     if explicit_permanent:
-        current_owner = db.query(Etudiant).filter(Etudiant.matricule == explicit_permanent).first()
+        current_owner = _find_matricule_owner(db, explicit_permanent)
         if current_owner and current_owner.id != student.id:
             raise ValueError("provided_permanent_matricule is already assigned to another student")
         new_matricule = explicit_permanent
@@ -788,7 +821,7 @@ def apply_provided_matricule(
     if not student:
         raise ValueError("Student not found")
 
-    value = str(provided_matricule or "").strip()
+    value = _normalize_permanent_matricule(provided_matricule)
     if not value:
         return {
             "changed": False,
@@ -798,7 +831,7 @@ def apply_provided_matricule(
             "conflict": None,
         }
 
-    owner = db.query(Etudiant).filter(Etudiant.matricule == value).first()
+    owner = _find_matricule_owner(db, value)
     if owner and owner.id != student.id:
         conflict = append_matricule_conflict_case(
             db,
@@ -845,7 +878,7 @@ def apply_matricule_lifecycle_rules(
     provided_matricule: str | None,
     context: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    provided = str(provided_matricule or "").strip()
+    provided = _normalize_permanent_matricule(provided_matricule)
     if provided:
         return {
             "path": "provided",
@@ -877,11 +910,11 @@ def choose_student_matricule(
     if not student:
         raise ValueError("Student not found")
 
-    matricule = str(selected_matricule or "").strip()
+    matricule = _normalize_permanent_matricule(selected_matricule)
     if not matricule:
         raise ValueError("selected_matricule is required")
 
-    owner = db.query(Etudiant).filter(Etudiant.matricule == matricule).first()
+    owner = _find_matricule_owner(db, matricule)
     if owner and owner.id != student.id:
         raise ValueError("Selected matricule is already assigned to another student")
 
