@@ -176,6 +176,7 @@
     var graduationStatusEl = document.getElementById('prof-graduation-status');
     var yearlyAverageEl = document.getElementById('prof-yearly-average');
     var yearlyRankEl = document.getElementById('prof-yearly-rank');
+    var noteDeStageEl = document.getElementById('prof-note-de-stage');
     var retakeEl = document.getElementById('prof-retake');
 
     if (matriculeEl) matriculeEl.textContent = matNum;
@@ -188,6 +189,7 @@
     if (formationLineEl) formationLineEl.textContent = String(data.formation_line || formatFormationLine(data));
     if (yearlyAverageEl) yearlyAverageEl.textContent = formatNumber(data.yearly_average);
     if (yearlyRankEl) yearlyRankEl.textContent = data.yearly_rank == null ? 'N/A' : String(data.yearly_rank);
+    if (noteDeStageEl) noteDeStageEl.textContent = data.note_de_stage == null ? 'N/A' : String(data.note_de_stage);
     if (retakeEl) retakeEl.textContent = data.retake ? 'Yes' : 'No';
 
     if (juryBadgeEl) {

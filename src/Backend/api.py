@@ -284,6 +284,7 @@ def _build_student_profile(student: Etudiant, academic_year: str | None = None) 
     jury_decision = "N/A"
     yearly_average: float | None = None
     yearly_rank: int | None = None
+    note_de_stage: float | None = None
     retake = False
     selected_level = "N/A"
     periods: list[dict[str, Any]] = []
@@ -298,6 +299,7 @@ def _build_student_profile(student: Etudiant, academic_year: str | None = None) 
         jury_decision = str(selected_inscription.decisionJury or "").strip() or "N/A"
         yearly_average = float(selected_inscription.moy) if selected_inscription.moy is not None else None
         yearly_rank = int(selected_inscription.rang) if selected_inscription.rang is not None else None
+        note_de_stage = float(selected_inscription.note_de_stage) if hasattr(selected_inscription, 'note_de_stage') and selected_inscription.note_de_stage is not None else None
         retake = bool(selected_inscription.rattrapage)
         selected_level = str(annee_univ.annee if annee_univ else "").strip() or "N/A"
 
@@ -368,6 +370,7 @@ def _build_student_profile(student: Etudiant, academic_year: str | None = None) 
         "jury_decision": jury_decision,
         "yearly_average": yearly_average,
         "yearly_rank": yearly_rank,
+        "note_de_stage": note_de_stage,
         "retake": retake,
         "periods": periods,
         "overall_result": f"Ingenieur en Informatique - {specialization}",
