@@ -561,6 +561,33 @@ def resolve_student_matricule(
                 "conflict": conflict,
             }
 
+        if owner and matched_student is None:
+            temporary = _generate_unique_matricule(
+                db,
+                nom=nom,
+                prenom=prenom,
+                annee_univ=annee_univ,
+                temporary=True,
+            )
+            pending = append_pending_matricule_case(
+                db,
+                nom=nom,
+                prenom=prenom,
+                generated_matricule=temporary,
+                annee_univ=annee_univ,
+                source=source,
+                pending_file=pending_file,
+            )
+            final_matricule = str(pending.get("generated_matricule") or "").strip() or temporary
+            return {
+                "matricule": final_matricule,
+                "source": "provided_conflict_temporary",
+                "needs_review": True,
+                "pending_case": pending,
+                "matched_student_id": None,
+                "conflict": None,
+            }
+
         return {
             "matricule": normalized_input,
             "source": "provided",
