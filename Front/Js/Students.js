@@ -377,6 +377,24 @@
     if (profilePage) profilePage.classList.add('active');
   }
 
+  async function openProfileFromQuery() {
+    var search = window.location && window.location.search ? window.location.search : '';
+    if (!search) return;
+
+    var params = new URLSearchParams(search);
+    var studentId = String(params.get('student_id') || '').trim();
+    if (!studentId) return;
+
+    try {
+      await viewProfile(studentId);
+    } finally {
+      if (window.history && window.history.replaceState) {
+        var cleanUrl = window.location.pathname;
+        window.history.replaceState({}, document.title, cleanUrl);
+      }
+    }
+  }
+
   function showStudentsList() {
     var profilePage  = document.getElementById('page-profile');
     var studentsPage = document.getElementById('page-students');
@@ -500,4 +518,5 @@
   setupAcademicYearSelect();
   setupTranscriptExport();
   loadStudents();
+  openProfileFromQuery();
 })();

@@ -8,6 +8,7 @@
   var sameMatriculePanel = document.getElementById('same-matricule-panel');
   var sameNameCount = document.getElementById('sameNameCount');
   var sameMatriculeCount = document.getElementById('sameMatriculeCount');
+  var initialView = (new URLSearchParams(window.location.search).get('view') || 'same-name').toLowerCase();
 
   function escapeHtml(value) {
     return String(value || '')
@@ -29,8 +30,18 @@
   function initSidebar() {
     var sidebar = document.getElementById('sidebar');
     var collapseBtn = document.getElementById('collapseBtn');
+    var logoImg = document.querySelector('.sidebar-logo-img');
+    var esiLogo = document.querySelector('.sidebar-logo .esi');
     if (sidebar && collapseBtn) {
       collapseBtn.addEventListener('click', function () { sidebar.classList.toggle('collapsed'); });
+    }
+    if (logoImg) {
+      logoImg.style.cursor = 'pointer';
+      logoImg.addEventListener('click', function () { window.location.href = 'Dashboard.html'; });
+    }
+    if (esiLogo) {
+      esiLogo.style.cursor = 'pointer';
+      esiLogo.addEventListener('click', function () { window.location.href = 'Dashboard.html'; });
     }
   }
 
@@ -40,12 +51,14 @@
     var notice = document.createElement('div');
     notice.className = 'notice ' + (ok ? 'ok' : 'err');
     notice.textContent = message;
-    (sameNamePanel || document.body).prepend(notice);
+    (sameNamePanel || sameMatriculePanel || document.body).prepend(notice);
     setTimeout(function () { if (notice.parentNode) notice.parentNode.removeChild(notice); }, 4000);
   }
 
   function categoryFor(conflict) {
     var reason = String(conflict && conflict.reason || '').toLowerCase();
+    if (reason.indexOf('provided_matricule_already_assigned') !== -1) return 'same-matricule';
+    if (reason.indexOf('real_matricule_already_assigned') !== -1) return 'same-matricule';
     var hasSameName = reason.indexOf('same name') !== -1;
     var hasSameMatricule = reason.indexOf('same matricule') !== -1;
 
@@ -88,10 +101,10 @@
     return ((profile && profile.last_name) || '') + ' ' + ((profile && profile.first_name) || '');
   }
 
-  function toCardHtml(conflictId, detail, category) {
-    var conflict = detail.conflict || {};
-    var candidate = detail.candidate_profile || {};
-    var owner = detail.owner_profile || {};
+  function toCardHtml(conflictId, detail, category, fallbackConflict) {
+    var conflict = (detail && detail.conflict) || fallbackConflict || {};
+    var candidate = (detail && detail.candidate_profile) || conflict.candidate_student || {};
+    var owner = (detail && detail.owner_profile) || conflict.owner_student || {};
     var title = category === 'same-name' ? 'Same Name, Different Matricules' : 'Same Matricule, Different Names';
     var cardClass = category === 'same-matricule' ? 'conflict-card same-matricule-card' : 'conflict-card';
     var actionsHtml = category === 'same-matricule'
@@ -137,143 +150,61 @@
   }
 
   function emptyPreviewHtml(category) {
-    var title = category === 'same-name' ? 'Same Name, Different Matricules' : 'Same Matricule, Different Names';
-    if (category === 'same-matricule') {
-      return '' +
-        '<article class="conflict-card same-matricule-card">' +
-          '<div class="conflict-head">' +
-            '<h2 class="conflict-title">' + escapeHtml(title) + '</h2>' +
-            '<span class="conflict-id">ID: CNF101</span>' +
-          '</div>' +
-          '<div class="profiles-row">' +
-            '<section class="student-profile">' +
-              '<span class="label">FULL NAME</span>' +
-              '<p class="value-name">Rachid Hamidi</p>' +
-              '<span class="label">MATRICULE</span>' +
-              '<p class="value-mat">79/0156</p>' +
-            '</section>' +
-            '<div class="warning-dot">!</div>' +
-            '<section class="student-profile">' +
-              '<span class="label">FULL NAME</span>' +
-              '<p class="value-name">Sofiane Khelifi</p>' +
-              '<span class="label">MATRICULE</span>' +
-              '<p class="value-mat">79/0156</p>' +
-            '</section>' +
-          '</div>' +
-          '<div class="view-row">' +
-            '<button class="view-btn" type="button" disabled><span class="btn-ic view-ic" aria-hidden="true"></span><span class="btn-txt">View Full Profile</span></button>' +
-            '<button class="view-btn" type="button" disabled><span class="btn-ic view-ic" aria-hidden="true"></span><span class="btn-txt">View Full Profile</span></button>' +
-          '</div>' +
-          '<div class="actions-row actions-row-matricule">' +
-            '<button class="merge-btn" type="button" disabled><span class="btn-ic merge-ic" aria-hidden="true"></span><span class="btn-txt">Merge Profiles</span></button>' +
-            '<button class="ghost-btn" type="button" disabled><span class="btn-ic edit-ic" aria-hidden="true"></span><span class="btn-txt">Edit Matricule #1</span></button>' +
-            '<button class="ghost-btn" type="button" disabled><span class="btn-ic edit-ic" aria-hidden="true"></span><span class="btn-txt">Edit Matricule #2</span></button>' +
-          '</div>' +
-        '</article>' +
-        '<article class="conflict-card same-matricule-card">' +
-          '<div class="conflict-head">' +
-            '<h2 class="conflict-title">' + escapeHtml(title) + '</h2>' +
-            '<span class="conflict-id">ID: CNF102</span>' +
-          '</div>' +
-          '<div class="profiles-row">' +
-            '<section class="student-profile">' +
-              '<span class="label">FULL NAME</span>' +
-              '<p class="value-name">Youcef Meziane</p>' +
-              '<span class="label">MATRICULE</span>' +
-              '<p class="value-mat">81/0089</p>' +
-            '</section>' +
-            '<div class="warning-dot">!</div>' +
-            '<section class="student-profile">' +
-              '<span class="label">FULL NAME</span>' +
-              '<p class="value-name">Mehdi Saidi</p>' +
-              '<span class="label">MATRICULE</span>' +
-              '<p class="value-mat">81/0089</p>' +
-            '</section>' +
-          '</div>' +
-          '<div class="view-row">' +
-            '<button class="view-btn" type="button" disabled><span class="btn-ic view-ic" aria-hidden="true"></span><span class="btn-txt">View Full Profile</span></button>' +
-            '<button class="view-btn" type="button" disabled><span class="btn-ic view-ic" aria-hidden="true"></span><span class="btn-txt">View Full Profile</span></button>' +
-          '</div>' +
-          '<div class="actions-row actions-row-matricule">' +
-            '<button class="merge-btn" type="button" disabled><span class="btn-ic merge-ic" aria-hidden="true"></span><span class="btn-txt">Merge Profiles</span></button>' +
-            '<button class="ghost-btn" type="button" disabled><span class="btn-ic edit-ic" aria-hidden="true"></span><span class="btn-txt">Edit Matricule #1</span></button>' +
-            '<button class="ghost-btn" type="button" disabled><span class="btn-ic edit-ic" aria-hidden="true"></span><span class="btn-txt">Edit Matricule #2</span></button>' +
-          '</div>' +
-        '</article>';
-    }
-
-    var cardClass = category === 'same-matricule' ? 'conflict-card same-matricule-card' : 'conflict-card';
-    var actionsHtml = category === 'same-matricule'
-      ? '' +
-        '<div class="actions-row actions-row-matricule">' +
-          '<button class="merge-btn" type="button" disabled><span class="btn-ic merge-ic" aria-hidden="true"></span><span class="btn-txt">Merge Profiles</span></button>' +
-          '<button class="ghost-btn" type="button" disabled><span class="btn-ic edit-ic" aria-hidden="true"></span><span class="btn-txt">Edit Matricule #1</span></button>' +
-          '<button class="ghost-btn" type="button" disabled><span class="btn-ic edit-ic" aria-hidden="true"></span><span class="btn-txt">Edit Matricule #2</span></button>' +
-        '</div>'
-      : '' +
-        '<div class="actions-row">' +
-          '<button class="ghost-btn" type="button" disabled><span class="btn-ic keep-ic" aria-hidden="true"></span><span class="btn-txt">Keep Both</span></button>' +
-          '<button class="merge-btn" type="button" disabled><span class="btn-ic merge-ic" aria-hidden="true"></span><span class="btn-txt">Merge Profiles</span></button>' +
-        '</div>';
-
-    return '' +
-      '<article class="' + cardClass + '">' +
-        '<div class="conflict-head">' +
-          '<h2 class="conflict-title">' + escapeHtml(title) + '</h2>' +
-          '<span class="conflict-id">PREVIEW</span>' +
-        '</div>' +
-        '<div class="profiles-row">' +
-          '<section class="student-profile">' +
-            '<span class="label">FULL NAME</span>' +
-            '<p class="value-name">' + (category === 'same-name' ? 'Mohammed Belkacem' : 'Mohammed Belkacem') + '</p>' +
-            '<span class="label">MATRICULE</span>' +
-            '<p class="value-mat">' + (category === 'same-name' ? '74/0156' : '76/0234') + '</p>' +
-          '</section>' +
-          '<div class="warning-dot">!</div>' +
-          '<section class="student-profile">' +
-            '<span class="label">FULL NAME</span>' +
-            '<p class="value-name">' + (category === 'same-name' ? 'Mohammed Belkacem' : 'Ahmed Benali') + '</p>' +
-            '<span class="label">MATRICULE</span>' +
-            '<p class="value-mat">' + (category === 'same-name' ? '76/0234' : '76/0234') + '</p>' +
-          '</section>' +
-        '</div>' +
-        '<div class="view-row">' +
-          '<button class="view-btn" type="button" disabled><span class="btn-ic view-ic" aria-hidden="true"></span><span class="btn-txt">View Full Profile</span></button>' +
-          '<button class="view-btn" type="button" disabled><span class="btn-ic view-ic" aria-hidden="true"></span><span class="btn-txt">View Full Profile</span></button>' +
-        '</div>' +
-        actionsHtml +
-      '</article>';
+    var label = category === 'same-name'
+      ? 'Same Name, Different Matricules'
+      : 'Same Matricule, Different Names';
+    return '<div class="empty">No open conflicts found for "' + escapeHtml(label) + '".</div>';
   }
 
   async function renderPanels() {
-    sameNamePanel.innerHTML = '<div class="empty">Loading...</div>';
-    sameMatriculePanel.innerHTML = '<div class="empty">Loading...</div>';
+    if (sameNamePanel) sameNamePanel.innerHTML = '<div class="empty">Loading...</div>';
+    if (sameMatriculePanel) sameMatriculePanel.innerHTML = '<div class="empty">Loading...</div>';
 
     var sameNameParts = [];
     var sameMatriculeParts = [];
 
     for (var i = 0; i < conflicts.length; i += 1) {
-      var id = String(conflicts[i] && conflicts[i].conflict_id || '');
+      var conflictItem = conflicts[i] || {};
+      var id = String(conflictItem.conflict_id || '');
       if (!id) continue;
 
-      var detail = await api.getMatriculeConflictDetail(id);
-      var detailCategory = categoryFromDetail(detail);
+      var detail = null;
+      try {
+        detail = await api.getMatriculeConflictDetail(id);
+      } catch (_detailErr) {
+        detail = { conflict: conflictItem, candidate_profile: conflictItem.candidate_student || {}, owner_profile: conflictItem.owner_student || {} };
+      }
 
-      if (detailCategory === 'same-name') {
-        sameNameParts.push(toCardHtml(id, detail, 'same-name'));
-      } else if (detailCategory === 'same-matricule') {
-        sameMatriculeParts.push(toCardHtml(id, detail, 'same-matricule'));
+      var listCategory = categoryFor(conflictItem);
+      var detailCategory = categoryFromDetail(detail);
+      var category = listCategory !== 'unknown' ? listCategory : detailCategory;
+
+      if (category === 'same-name') {
+        sameNameParts.push(toCardHtml(id, detail, 'same-name', conflictItem));
+      } else if (category === 'same-matricule') {
+        sameMatriculeParts.push(toCardHtml(id, detail, 'same-matricule', conflictItem));
       }
     }
 
-    sameNameCount.textContent = String(sameNameParts.length);
-    sameMatriculeCount.textContent = String(sameMatriculeParts.length);
+    if (sameNameCount) sameNameCount.textContent = String(sameNameParts.length);
+    if (sameMatriculeCount) sameMatriculeCount.textContent = String(sameMatriculeParts.length);
 
-    sameNamePanel.innerHTML = sameNameParts.length ? sameNameParts.join('') : emptyPreviewHtml('same-name');
-    sameMatriculePanel.innerHTML = sameMatriculeParts.length ? sameMatriculeParts.join('') : emptyPreviewHtml('same-matricule');
+    var activeView = initialView === 'same-matricule' ? 'same-matricule' : 'same-name';
+    if (sameNameTab && sameNameTab.classList.contains('tab-active')) activeView = 'same-name';
+    if (sameMatriculeTab && sameMatriculeTab.classList.contains('tab-active')) activeView = 'same-matricule';
+
+    if (activeView === 'same-matricule') {
+      if (sameNamePanel) sameNamePanel.innerHTML = '';
+      if (sameMatriculePanel) sameMatriculePanel.innerHTML = sameMatriculeParts.length ? sameMatriculeParts.join('') : emptyPreviewHtml('same-matricule');
+      return;
+    }
+
+    if (sameMatriculePanel) sameMatriculePanel.innerHTML = '';
+    if (sameNamePanel) sameNamePanel.innerHTML = sameNameParts.length ? sameNameParts.join('') : emptyPreviewHtml('same-name');
   }
 
   function switchTab(target) {
+    if (!sameNameTab || !sameMatriculeTab || !sameNamePanel || !sameMatriculePanel) return;
     var sameNameActive = target === 'same-name';
     sameNameTab.classList.toggle('tab-active', sameNameActive);
     sameMatriculeTab.classList.toggle('tab-active', !sameNameActive);
@@ -286,11 +217,23 @@
   async function loadConflicts() {
     try {
       var response = await api.getMatriculeConflicts('open');
-      conflicts = Array.isArray(response.conflicts) ? response.conflicts : [];
+      var openConflicts = Array.isArray(response.conflicts) ? response.conflicts : [];
+
+      if (!openConflicts.length) {
+        try {
+          await api.applyPendingMatricules(false);
+          response = await api.getMatriculeConflicts('open');
+          openConflicts = Array.isArray(response.conflicts) ? response.conflicts : [];
+        } catch (_syncErr) {
+          // If writes are disabled, we keep graceful read-only behavior.
+        }
+      }
+
+      conflicts = openConflicts;
       await renderPanels();
     } catch (err) {
-      sameNamePanel.innerHTML = '<div class="empty">Failed to load conflicts.</div>';
-      sameMatriculePanel.innerHTML = '<div class="empty">Failed to load conflicts.</div>';
+      if (sameNamePanel) sameNamePanel.innerHTML = '<div class="empty">Failed to load conflicts.</div>';
+      if (sameMatriculePanel) sameMatriculePanel.innerHTML = '<div class="empty">Failed to load conflicts.</div>';
       setNotice(String(err && err.message || 'Failed to load conflicts'), false);
     }
   }
@@ -302,12 +245,13 @@
     if (!conflictId || !candidateId) return;
 
     var selectedMatricule = window.prompt('Enter new matricule for this profile to keep both records:', currentMatricule);
+    selectedMatricule = String(selectedMatricule || '').trim();
     if (!selectedMatricule) return;
 
     try {
       await api.resolveMatriculeConflictChoose(conflictId, {
         target_student_id: candidateId,
-        selected_matricule: selectedMatricule.trim()
+        selected_matricule: selectedMatricule
       });
       setNotice('Keep Both applied successfully.', true);
       await loadConflicts();
@@ -343,12 +287,13 @@
     if (!conflictId || !targetId) return;
 
     var selectedMatricule = window.prompt('Edit matricule for this profile:', currentMatricule);
+    selectedMatricule = String(selectedMatricule || '').trim();
     if (!selectedMatricule) return;
 
     try {
       await api.resolveMatriculeConflictChoose(conflictId, {
         target_student_id: targetId,
-        selected_matricule: selectedMatricule.trim()
+        selected_matricule: selectedMatricule
       });
       setNotice('Matricule updated successfully.', true);
       await loadConflicts();
@@ -358,9 +303,6 @@
   }
 
   function bindEvents() {
-    sameNameTab.addEventListener('click', function () { switchTab('same-name'); });
-    sameMatriculeTab.addEventListener('click', function () { switchTab('same-matricule'); });
-
     function panelClickHandler(event) {
       var viewBtn = event.target.closest('[data-action="view"]');
       if (viewBtn) {
@@ -387,13 +329,13 @@
       }
     }
 
-    sameNamePanel.addEventListener('click', panelClickHandler);
-    sameMatriculePanel.addEventListener('click', panelClickHandler);
+    if (sameNamePanel) sameNamePanel.addEventListener('click', panelClickHandler);
+    if (sameMatriculePanel) sameMatriculePanel.addEventListener('click', panelClickHandler);
   }
 
   setCurrentDate();
   initSidebar();
   bindEvents();
-  switchTab('same-name');
+  switchTab(initialView === 'same-matricule' ? 'same-matricule' : 'same-name');
   loadConflicts();
 })();

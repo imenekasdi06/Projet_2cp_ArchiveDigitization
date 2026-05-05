@@ -166,6 +166,13 @@
     return this._request('/matricules/conflicts' + suffix);
   };
 
+  ApiClient.prototype.applyPendingMatricules = async function (preview) {
+    var flag = typeof preview === 'boolean' ? preview : true;
+    return this._request('/matricules/pending/apply?preview=' + encodeURIComponent(String(flag)), {
+      method: 'POST',
+    });
+  };
+
   ApiClient.prototype.getMatriculeConflictDetail = async function (conflictId) {
     return this._request('/matricules/conflicts/' + encodeURIComponent(conflictId));
   };
