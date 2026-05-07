@@ -1201,26 +1201,36 @@
     var type = result.type || 'unknown';
 
     if (type === 'single_student') {
-      var student = result.student || {};
-      var split = splitName(student.name);
-      var avgS1Value = pickFirstNonEmpty([student.avg_s1, student.semestre1_moyenne, result.semestre1_moyenne]);
-      var avgS2Value = pickFirstNonEmpty([student.avg_s2, student.semestre2_moyenne, result.semestre2_moyenne]);
-      var annualAvgValue = pickFirstNonEmpty([student.annual_avg, student.general_moyenne, result.general_moyenne]);
-      var rankS1Value = pickFirstNonEmpty([student.rank_s1, student.semestre1_rang, result.semestre1_rang]);
-      var rankS2Value = pickFirstNonEmpty([student.rank_s2, student.semestre2_rang, result.semestre2_rang]);
-      var annualRankValue = pickFirstNonEmpty([student.annual_rank, student.general_rang, result.general_rang]);
+      var legacyStudent = result.student || {};
+      var editedStudents = Array.isArray(result.students) ? result.students : [];
+      var editedStudent = editedStudents.length ? (editedStudents[0] || {}) : {};
+
+      var split = splitName(legacyStudent.name);
+      var nomValue = pickFirstNonEmpty([editedStudent.nom, split.nom]) || '';
+      var prenomValue = pickFirstNonEmpty([editedStudent.prenom, split.prenom]) || '';
+      var matriculeValue = pickFirstNonEmpty([editedStudent.matricule, legacyStudent.matricule]) || null;
+
+      var avgS1Value = pickFirstNonEmpty([editedStudent.avg_s1, legacyStudent.avg_s1, legacyStudent.semestre1_moyenne, result.semestre1_moyenne]);
+      var avgS2Value = pickFirstNonEmpty([editedStudent.avg_s2, legacyStudent.avg_s2, legacyStudent.semestre2_moyenne, result.semestre2_moyenne]);
+      var annualAvgValue = pickFirstNonEmpty([editedStudent.annual_avg, legacyStudent.annual_avg, legacyStudent.general_moyenne, result.general_moyenne]);
+      var rankS1Value = pickFirstNonEmpty([editedStudent.rank_s1, legacyStudent.rank_s1, legacyStudent.semestre1_rang, result.semestre1_rang]);
+      var rankS2Value = pickFirstNonEmpty([editedStudent.rank_s2, legacyStudent.rank_s2, legacyStudent.semestre2_rang, result.semestre2_rang]);
+      var annualRankValue = pickFirstNonEmpty([editedStudent.annual_rank, legacyStudent.annual_rank, legacyStudent.general_rang, result.general_rang]);
       var avgS1Source = toFiniteNumberOrNull(avgS1Value) != null ? 'extracted' : 'missing';
       var avgS2Source = toFiniteNumberOrNull(avgS2Value) != null ? 'extracted' : 'missing';
       var annualAvgSource = toFiniteNumberOrNull(annualAvgValue) != null ? 'extracted' : 'missing';
       var rankS1Source = toFiniteNumberOrNull(rankS1Value) != null ? 'extracted' : 'missing';
       var rankS2Source = toFiniteNumberOrNull(rankS2Value) != null ? 'extracted' : 'missing';
       var annualRankSource = toFiniteNumberOrNull(annualRankValue) != null ? 'extracted' : 'missing';
+      var moduleSource = (Array.isArray(editedStudent.modules) && editedStudent.modules.length)
+        ? editedStudent.modules
+        : (Array.isArray(result.modules) ? result.modules : []);
       return [{
-        nom: split.nom,
-        prenom: split.prenom,
-        matricule: student.matricule || null,
-        section_group: getStudentGroupValue(student),
-        modules: (Array.isArray(result.modules) ? result.modules : []).map(function (module) {
+        nom: nomValue,
+        prenom: prenomValue,
+        matricule: matriculeValue,
+        section_group: getStudentGroupValue(editedStudent) || getStudentGroupValue(legacyStudent),
+        modules: moduleSource.map(function (module) {
           return {
             code: module.code || module.name || module.module || '',
             name: module.name || module.code || module.module || '',
@@ -1233,11 +1243,14 @@
           };
         }),
         decision: pickFirstNonEmpty([
-          student.final_decision,
-          student.decisionFinaleDuConseil,
-          student.decision_june,
-          student.decisionDeJuin,
-          student.decision,
+          editedStudent.final_decision,
+          editedStudent.decision_june,
+          editedStudent.decision,
+          legacyStudent.final_decision,
+          legacyStudent.decisionFinaleDuConseil,
+          legacyStudent.decision_june,
+          legacyStudent.decisionDeJuin,
+          legacyStudent.decision,
           (result.summary && result.summary.observation),
         ]),
         avg_s1: toFiniteNumberOrNull(avgS1Value),
@@ -1252,16 +1265,16 @@
         rank_s1_source: rankS1Source,
         rank_s2_source: rankS2Source,
         annual_rank_source: annualRankSource,
-        avg_s1_explicit_empty: student.avg_s1_explicit_empty === true || result.avg_s1_explicit_empty === true,
-        avg_s2_explicit_empty: student.avg_s2_explicit_empty === true || result.avg_s2_explicit_empty === true,
-        annual_avg_explicit_empty: student.annual_avg_explicit_empty === true || result.annual_avg_explicit_empty === true,
-        rank_s1_explicit_empty: student.rank_s1_explicit_empty === true || result.rank_s1_explicit_empty === true,
-        rank_s2_explicit_empty: student.rank_s2_explicit_empty === true || result.rank_s2_explicit_empty === true,
-        annual_rank_explicit_empty: student.annual_rank_explicit_empty === true || result.annual_rank_explicit_empty === true,
-        decision_june: pickFirstNonEmpty([student.decision_june, student.decisionDeJuin, student.decision, (result.summary && result.summary.observation)]),
-        final_decision: pickFirstNonEmpty([student.final_decision, student.decisionFinaleDuConseil, student.decision, (result.summary && result.summary.observation)]),
-        stage: pickFirstNonEmpty([student.stage, student.noteDeStage, student.stageEligible, student.stage_eligible]),
-        diploma: pickFirstNonEmpty([student.diploma, student.diplome]),
+        avg_s1_explicit_empty: editedStudent.avg_s1_explicit_empty === true || legacyStudent.avg_s1_explicit_empty === true || result.avg_s1_explicit_empty === true,
+        avg_s2_explicit_empty: editedStudent.avg_s2_explicit_empty === true || legacyStudent.avg_s2_explicit_empty === true || result.avg_s2_explicit_empty === true,
+        annual_avg_explicit_empty: editedStudent.annual_avg_explicit_empty === true || legacyStudent.annual_avg_explicit_empty === true || result.annual_avg_explicit_empty === true,
+        rank_s1_explicit_empty: editedStudent.rank_s1_explicit_empty === true || legacyStudent.rank_s1_explicit_empty === true || result.rank_s1_explicit_empty === true,
+        rank_s2_explicit_empty: editedStudent.rank_s2_explicit_empty === true || legacyStudent.rank_s2_explicit_empty === true || result.rank_s2_explicit_empty === true,
+        annual_rank_explicit_empty: editedStudent.annual_rank_explicit_empty === true || legacyStudent.annual_rank_explicit_empty === true || result.annual_rank_explicit_empty === true,
+        decision_june: pickFirstNonEmpty([editedStudent.decision_june, editedStudent.decision, legacyStudent.decision_june, legacyStudent.decisionDeJuin, legacyStudent.decision, (result.summary && result.summary.observation)]),
+        final_decision: pickFirstNonEmpty([editedStudent.final_decision, editedStudent.decision, legacyStudent.final_decision, legacyStudent.decisionFinaleDuConseil, legacyStudent.decision, (result.summary && result.summary.observation)]),
+        stage: pickFirstNonEmpty([editedStudent.stage, editedStudent.noteDeStage, legacyStudent.stage, legacyStudent.noteDeStage, legacyStudent.stageEligible, legacyStudent.stage_eligible]),
+        diploma: pickFirstNonEmpty([editedStudent.diploma, legacyStudent.diploma, legacyStudent.diplome]),
       }];
     }
 
@@ -3480,8 +3493,74 @@
         modules: modules,
       };
     }).filter(function (student) {
-      return student.nom && student.prenom;
+      return hasAnyStudentContent(student);
     });
+  }
+
+  function hasAnyModuleNoteContent(modules) {
+    return (Array.isArray(modules) ? modules : []).some(function (module) {
+      if (!module || typeof module !== 'object') {
+        return false;
+      }
+      var noteS1Text = String(module.noteS1Text == null ? '' : module.noteS1Text).trim();
+      var noteS2Text = String(module.noteS2Text == null ? '' : module.noteS2Text).trim();
+      return module.noteS1 != null ||
+        module.noteS2 != null ||
+        module.noteS1ExplicitEmpty === true ||
+        module.noteS2ExplicitEmpty === true ||
+        noteS1Text !== '' ||
+        noteS2Text !== '';
+    });
+  }
+
+  function hasAnyStudentContent(student) {
+    if (!student || typeof student !== 'object') {
+      return false;
+    }
+    var scalarFields = [
+      student.nom,
+      student.prenom,
+      student.matricule,
+      student.section_group,
+      student.decision_june,
+      student.stage,
+      student.final_decision,
+      student.diploma,
+    ];
+    var hasScalar = scalarFields.some(function (value) {
+      return String(value == null ? '' : value).trim() !== '';
+    });
+    if (hasScalar) {
+      return true;
+    }
+
+    var numericFields = [
+      student.avg_s1,
+      student.avg_s2,
+      student.annual_avg,
+      student.rank_s1,
+      student.rank_s2,
+      student.annual_rank,
+    ];
+    var hasNumeric = numericFields.some(function (value) {
+      return value != null && String(value).trim() !== '';
+    });
+    if (hasNumeric) {
+      return true;
+    }
+
+    if (
+      student.avg_s1_explicit_empty === true ||
+      student.avg_s2_explicit_empty === true ||
+      student.annual_avg_explicit_empty === true ||
+      student.rank_s1_explicit_empty === true ||
+      student.rank_s2_explicit_empty === true ||
+      student.annual_rank_explicit_empty === true
+    ) {
+      return true;
+    }
+
+    return hasAnyModuleNoteContent(student.modules);
   }
 
   function collectMatieresFromTable() {
@@ -4000,30 +4079,33 @@
 
     result.modules = toResultModules(collectModuleDefinitionsFromHeader());
     var students = collectStudentsFromTable();
-    if (students.length || opts.allowEmptyStudents === true) {
-      result.students = students;
+    var resultType = String(result.type || '').toLowerCase();
+    var existingStudents = Array.isArray(result.students) ? result.students : [];
+    var allowEmptyOverwrite = opts.allowEmptyStudents === true && (resultType !== 'single_student' || !existingStudents.length);
 
-      var resultType = String(result.type || '').toLowerCase();
-      if (resultType === 'multiple_students') {
-        result.students = (Array.isArray(result.students) ? result.students : []).map(function (studentItem) {
-          var item = studentItem || {};
-          var groupCode = String(item.section_group == null ? '' : item.section_group).trim();
-          var metadata = item.metadata && typeof item.metadata === 'object' ? item.metadata : {};
-          if (groupCode) {
-            metadata.sousGroupe = groupCode;
-          }
-          item.metadata = metadata;
-          return item;
-        });
-      } else if (resultType === 'single_student') {
-        var firstStudent = Array.isArray(result.students) && result.students.length ? result.students[0] : null;
-        var singleGroupCode = firstStudent ? String(firstStudent.section_group == null ? '' : firstStudent.section_group).trim() : '';
-        if (!result.student || typeof result.student !== 'object') {
-          result.student = {};
+    if (students.length || allowEmptyOverwrite) {
+      result.students = students;
+    }
+
+    if (resultType === 'multiple_students') {
+      result.students = (Array.isArray(result.students) ? result.students : []).map(function (studentItem) {
+        var item = studentItem || {};
+        var groupCode = String(item.section_group == null ? '' : item.section_group).trim();
+        var metadata = item.metadata && typeof item.metadata === 'object' ? item.metadata : {};
+        if (groupCode) {
+          metadata.sousGroupe = groupCode;
         }
-        if (singleGroupCode) {
-          result.student.group = singleGroupCode;
-        }
+        item.metadata = metadata;
+        return item;
+      });
+    } else if (resultType === 'single_student') {
+      var firstStudent = Array.isArray(result.students) && result.students.length ? result.students[0] : null;
+      var singleGroupCode = firstStudent ? String(firstStudent.section_group == null ? '' : firstStudent.section_group).trim() : '';
+      if (!result.student || typeof result.student !== 'object') {
+        result.student = {};
+      }
+      if (singleGroupCode) {
+        result.student.group = singleGroupCode;
       }
     }
 
