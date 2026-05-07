@@ -481,7 +481,19 @@
 
   function getSortedPages(record) {
     var pages = Array.isArray(record && record.pages) ? record.pages.slice() : [];
-    pages.sort(function (a, b) { return Number(a.page_number || 0) - Number(b.page_number || 0); });
+    pages.sort(function (a, b) {
+      var aNum = Number(a.page_number || 0);
+      var bNum = Number(b.page_number || 0);
+      if (aNum !== bNum) {
+        return aNum - bNum;
+      }
+      var aOrder = Number(a && a.sort_order != null ? a.sort_order : (a && a._auto_table_de_matieres ? -1 : 0));
+      var bOrder = Number(b && b.sort_order != null ? b.sort_order : (b && b._auto_table_de_matieres ? -1 : 0));
+      if (aOrder !== bOrder) {
+        return aOrder - bOrder;
+      }
+      return 0;
+    });
     return pages;
   }
 
@@ -652,6 +664,17 @@
     return null;
   }
 
+  function hasAnyMatieresPage(record) {
+    var pages = getSortedPages(record);
+    for (var i = 0; i < pages.length; i += 1) {
+      var page = pages[i];
+      if (String(getPageType(page) || '').toLowerCase() === 'table_de_matieres') {
+        return true;
+      }
+    }
+    return false;
+  }
+
   function findResultsPageForRecord(record) {
     var pages = getSortedPages(record);
     for (var i = 0; i < pages.length; i += 1) {
@@ -666,6 +689,113 @@
       }
     }
     return null;
+  }
+
+  function findFirstSingleStudentPage(record) {
+    var pages = getSortedPages(record);
+    for (var i = 0; i < pages.length; i += 1) {
+      var page = pages[i];
+      if (String(getPageType(page) || '').toLowerCase() === 'single_student') {
+        return { page: page, index: i };
+      }
+    }
+    return null;
+  }
+
+  function buildMatieresFromSingleStudentPage(page) {
+    var result = page && page.result ? page.result : {};
+    var modules = Array.isArray(result.modules) ? result.modules : [];
+    var matieres = [];
+
+    modules.forEach(function (module) {
+      var item = module || {};
+      var abrev = String(item.code || item.name || item.module || item.libelle || '').trim();
+      var libelle = String(item.libelle || item.name || item.code || item.module || '').trim();
+
+      if (!abrev && libelle) {
+        abrev = libelle;
+      }
+      if (!libelle && abrev) {
+        libelle = abrev;
+      }
+      if (!abrev && !libelle) {
+        return;
+      }
+
+      var noteS1Raw = pickFirstNonEmpty([item.noteS1, item.note_s1]);
+      var noteS2Raw = pickFirstNonEmpty([item.noteS2, item.note_s2]);
+      var explicitEmptyS1 = item.noteS1ExplicitEmpty === true || item.note_s1_explicit_empty === true;
+      var explicitEmptyS2 = item.noteS2ExplicitEmpty === true || item.note_s2_explicit_empty === true;
+      var hasS1 = !explicitEmptyS1 && toFiniteNumberOrNull(noteS1Raw) != null;
+      var hasS2 = !explicitEmptyS2 && toFiniteNumberOrNull(noteS2Raw) != null;
+
+      var coefS1 = pickFirstNonEmpty([item.coefS1, item.coef_s1]);
+      var coefS2 = pickFirstNonEmpty([item.coefS2, item.coef_s2]);
+      var genericCoef = pickFirstNonEmpty([item.coef, item.coefficient, item.credit, item.credits]);
+
+      if (coefS1 == null && genericCoef != null && hasS1) {
+        coefS1 = genericCoef;
+      }
+      if (coefS2 == null && genericCoef != null && hasS2) {
+        coefS2 = genericCoef;
+      }
+
+      matieres.push({
+        abrev: abrev,
+        libelle: libelle,
+        coef: {
+          S1: coefS1 != null ? coefS1 : null,
+          S2: coefS2 != null ? coefS2 : null,
+        },
+        moyenne: {},
+      });
+    });
+
+    return matieres;
+  }
+
+  function createAutoMatieresPageFromSingle(sourcePage, matieres) {
+    return {
+      page_number: sourcePage ? sourcePage.page_number : null,
+      image_path: sourcePage ? sourcePage.image_path : null,
+      status: sourcePage ? sourcePage.status : null,
+      result: {
+        type: 'table_de_matieres',
+        matieres: Array.isArray(matieres) ? matieres : [],
+        moyennePromotion: {},
+      },
+      _auto_table_de_matieres: true,
+      sort_order: -1,
+    };
+  }
+
+  function ensureAutoMatieresPageForRecord(record) {
+    if (!record || !Array.isArray(record.pages)) {
+      return false;
+    }
+    if (record._auto_matieres_single_student === true) {
+      return false;
+    }
+    if (hasAnyMatieresPage(record)) {
+      record._auto_matieres_single_student = true;
+      return false;
+    }
+
+    var firstSingle = findFirstSingleStudentPage(record);
+    if (!firstSingle || !firstSingle.page) {
+      record._auto_matieres_single_student = true;
+      return false;
+    }
+
+    var matieres = buildMatieresFromSingleStudentPage(firstSingle.page);
+    if (!matieres.length) {
+      record._auto_matieres_single_student = true;
+      return false;
+    }
+
+    record.pages.push(createAutoMatieresPageFromSingle(firstSingle.page, matieres));
+    record._auto_matieres_single_student = true;
+    return true;
   }
 
   function buildModuleDefsFromMatieresPage(page) {
@@ -1204,6 +1334,7 @@
       var legacyStudent = result.student || {};
       var editedStudents = Array.isArray(result.students) ? result.students : [];
       var editedStudent = editedStudents.length ? (editedStudents[0] || {}) : {};
+      var fallbackStudent = editedStudent && typeof editedStudent === 'object' ? editedStudent : {};
 
       var split = splitName(legacyStudent.name);
       var nomValue = pickFirstNonEmpty([editedStudent.nom, split.nom]) || '';
@@ -1224,13 +1355,15 @@
       var annualRankSource = toFiniteNumberOrNull(annualRankValue) != null ? 'extracted' : 'missing';
       var moduleSource = (Array.isArray(editedStudent.modules) && editedStudent.modules.length)
         ? editedStudent.modules
-        : (Array.isArray(result.modules) ? result.modules : []);
+        : (Array.isArray(result.modules) && result.modules.length
+          ? result.modules
+          : ((fallbackStudent && Array.isArray(fallbackStudent.modules)) ? fallbackStudent.modules : []));
       return [{
         nom: nomValue,
         prenom: prenomValue,
         matricule: matriculeValue,
         section_group: getStudentGroupValue(editedStudent) || getStudentGroupValue(legacyStudent),
-        modules: moduleSource.map(function (module) {
+        modules: (Array.isArray(moduleSource) ? moduleSource : []).map(function (module) {
           return {
             code: module.code || module.name || module.module || '',
             name: module.name || module.code || module.module || '',
@@ -2947,6 +3080,11 @@
   function renderSelectedPage() {
     moduleDragSourceIndex = null;
     moduleDragTargetIndex = null;
+    var record = getSelectedRecord();
+    var autoInserted = record ? ensureAutoMatieresPageForRecord(record) : false;
+    if (autoInserted) {
+      saveCurrentRecordLocally();
+    }
     renderPreview();
     try {
       renderMetadata();
@@ -2958,6 +3096,9 @@
     syncTableActionsWidth();
     if (editMode) {
       applyEditMode(true);
+    }
+    if (autoInserted) {
+      requestAutosave('auto-matieres', false);
     }
   }
 
@@ -4106,6 +4247,32 @@
       }
       if (singleGroupCode) {
         result.student.group = singleGroupCode;
+      }
+      if (firstStudent && Array.isArray(firstStudent.modules)) {
+        result.modules = firstStudent.modules.map(function (moduleItem) {
+          var item = moduleItem || {};
+          var name = item.name != null ? item.name : '';
+          var code = item.code != null ? item.code : (name || '');
+          return {
+            name: name,
+            code: code,
+            coef: item.coef != null ? item.coef : null,
+            noteS1: item.noteS1 != null ? item.noteS1 : null,
+            noteS2: item.noteS2 != null ? item.noteS2 : null,
+            note_s1: item.noteS1 != null ? item.noteS1 : null,
+            note_s2: item.noteS2 != null ? item.noteS2 : null,
+            noteS1ExplicitEmpty: item.noteS1ExplicitEmpty === true,
+            noteS2ExplicitEmpty: item.noteS2ExplicitEmpty === true,
+            note_s1_explicit_empty: item.noteS1ExplicitEmpty === true,
+            note_s2_explicit_empty: item.noteS2ExplicitEmpty === true,
+            noteS1Source: item.noteS1Source || null,
+            noteS2Source: item.noteS2Source || null,
+            note_s1_source: item.noteS1Source || null,
+            note_s2_source: item.noteS2Source || null,
+            noteS1Text: item.noteS1Text || '',
+            noteS2Text: item.noteS2Text || '',
+          };
+        });
       }
     }
 
