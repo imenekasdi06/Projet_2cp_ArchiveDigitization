@@ -314,6 +314,52 @@
     return '';
   }
 
+  function hasLocalValidationEdits(record) {
+    return Boolean(record && record._validation_saved_at);
+  }
+
+  function getRecordPagesScore(record) {
+    var pages = Array.isArray(record && record.pages) ? record.pages : [];
+    var total = pages.length;
+    var withImages = 0;
+    var withResult = 0;
+    var okPages = 0;
+
+    pages.forEach(function (page) {
+      if (page && page.image_path) {
+        withImages += 1;
+      }
+      if (page && page.result) {
+        withResult += 1;
+      }
+      if (String(page && page.status || '').toLowerCase() === 'ok') {
+        okPages += 1;
+      }
+    });
+
+    return (withImages * 1000) + (withResult * 100) + (okPages * 10) + total;
+  }
+
+  function pickPreferredRecord(localRecord, backendRecord) {
+    if (!localRecord) {
+      return backendRecord;
+    }
+    if (!backendRecord) {
+      return localRecord;
+    }
+
+    if (hasLocalValidationEdits(localRecord)) {
+      return localRecord;
+    }
+
+    var localScore = getRecordPagesScore(localRecord);
+    var backendScore = getRecordPagesScore(backendRecord);
+    if (backendScore > localScore) {
+      return backendRecord;
+    }
+    return localRecord;
+  }
+
   function mergeRecordsPreferLocal(backendRecords, localRecords) {
     var backend = Array.isArray(backendRecords) ? backendRecords : [];
     var local = Array.isArray(localRecords) ? localRecords : [];
@@ -337,7 +383,7 @@
       var key = getRecordIdentityKey(record);
       if (key && localByKey[key]) {
         usedKeys[key] = true;
-        return localByKey[key];
+        return pickPreferredRecord(localByKey[key], record);
       }
       return record;
     });

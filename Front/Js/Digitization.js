@@ -204,17 +204,32 @@
     var failedPages = Number(record.failed_pages || 0);
     var processedPercent = getCompletionPercent(totalPages, okPages, failedPages);
     var isCompleted = failedPages === 0 && totalPages > 0 && okPages >= totalPages;
+    var recordStatus = normalizeStatusValue(record && record.status);
     var explicitError = String(record && record.error || '').trim();
     var derivedFailureMessage = buildPartialFailureMessage(okPages, totalPages, explicitError);
+    var status = isCompleted ? 'completed' : 'failed';
+    if (recordStatus === 'cancelled') {
+      status = 'cancelled';
+    } else if (recordStatus === 'failed') {
+      status = 'failed';
+    } else if (recordStatus === 'completed') {
+      status = 'completed';
+    }
+    var errorMessage = null;
+    if (status === 'cancelled') {
+      errorMessage = explicitError || 'Extraction cancelled by user.';
+    } else if (status === 'failed') {
+      errorMessage = explicitError ? derivedFailureMessage : derivedFailureMessage;
+    }
 
     return {
       id: (record.id || nextId()),
       name: record.file_name || 'Unknown.pdf',
       pages: Math.max(1, totalPages || 1),
       uploadedAt: toUploadedDate(),
-      status: isCompleted ? 'completed' : 'failed',
+      status: status,
       progress: Math.max(0, Math.min(100, processedPercent)),
-      error: isCompleted ? null : derivedFailureMessage,
+      error: errorMessage,
       source: 'upload',
       operationId: null,
       extractionSummary: {
@@ -255,6 +270,11 @@
         : indexByName[fileName];
 
       if (typeof existingIndex === 'number') {
+        var existingDoc = documents[existingIndex];
+        var existingStatus = getEffectiveStatus(existingDoc);
+        if (existingDoc && existingStatus === 'processing' && existingDoc.operationId) {
+          return;
+        }
         documents[existingIndex] = Object.assign({}, documents[existingIndex], nextDoc, {
           id: nextDoc.id || documents[existingIndex].id,
           name: documents[existingIndex].name || nextDoc.name,
@@ -405,7 +425,15 @@
       return '<button class="doc-btn doc-btn-outline" data-action="start" data-id="' + doc.id + '">Start Extraction</button>';
     }
 
+    if (status === 'cancelled') {
+      return [
+        '<button class="doc-btn doc-btn-primary" data-action="show-results" data-id="' + doc.id + '">Show Results</button>',
+        '<button class="doc-btn doc-btn-outline" data-action="retry" data-id="' + doc.id + '">Retry</button>'
+      ].join('');
+    }
+
     return [
+      '<button class="doc-btn doc-btn-primary" data-action="show-results" data-id="' + doc.id + '">Show Results</button>',
       '<button class="doc-btn doc-btn-danger" data-action="view-error" data-id="' + doc.id + '">View Error</button>',
       '<button class="doc-btn doc-btn-primary" data-action="retry" data-id="' + doc.id + '">Retry</button>'
     ].join('');
@@ -454,8 +482,23 @@
   }
 
   function resolveRecordIdForDocument(doc) {
+    function isBackendCompletedRecordId(value) {
+      var text = String(value || '').trim();
+      if (!text || text.indexOf('::') === -1) {
+        return false;
+      }
+      var lowered = text.toLowerCase();
+      if (lowered.indexOf('manual::') === 0) {
+        return false;
+      }
+      if (lowered.indexOf('batch_local::') === 0) {
+        return false;
+      }
+      return true;
+    }
+
     var rawId = String(doc && doc.id || '').trim();
-    if (rawId && rawId.indexOf('::') !== -1) {
+    if (isBackendCompletedRecordId(rawId)) {
       return rawId;
     }
 
@@ -476,7 +519,7 @@
 
         if (matched) {
           var recordId = String(matched.id || '').trim();
-          if (recordId) {
+          if (isBackendCompletedRecordId(recordId)) {
             return recordId;
           }
 
@@ -514,6 +557,94 @@
     }
   }
 
+  function buildManualMissingPages(totalPages, errorMessage) {
+    var pageCount = Math.max(1, Number(totalPages || 0));
+    var pages = [];
+    for (var i = 1; i <= pageCount; i += 1) {
+      pages.push({
+        page_number: i,
+        status: 'missing',
+        image_path: null,
+        result: null,
+        error: errorMessage || 'Page was not processed; please enter data manually.',
+      });
+    }
+    return pages;
+  }
+
+  function buildManualRecordFromDocument(doc, statusOverride, errorOverride) {
+    function isBackendCompletedRecordId(value) {
+      var text = String(value || '').trim();
+      if (!text || text.indexOf('::') === -1) {
+        return false;
+      }
+      var lowered = text.toLowerCase();
+      if (lowered.indexOf('manual::') === 0) {
+        return false;
+      }
+      if (lowered.indexOf('batch_local::') === 0) {
+        return false;
+      }
+      return true;
+    }
+
+    var target = doc || {};
+    var summary = target.extractionSummary && typeof target.extractionSummary === 'object' ? target.extractionSummary : {};
+    var fileName = String(target.name || '').trim() || 'Unknown.pdf';
+    var batchId = String(summary.batchId || '').trim();
+    var resolvedId = String(resolveRecordIdForDocument(target) || '').trim();
+    var backendResolvedId = isBackendCompletedRecordId(resolvedId) ? resolvedId : '';
+    var recordId = backendResolvedId || (batchId ? (batchId + '::' + fileName) : ('manual::' + fileName));
+    var totalPages = Math.max(1, Number(summary.totalPages || target.pages || 1));
+    var okPages = Math.max(0, Number(summary.okPages || 0));
+    var failedPages = Math.max(0, Number(summary.failedPages || 0));
+    var statusValue = String(statusOverride || target.status || 'cancelled').toLowerCase();
+    var errorMessage = String(
+      errorOverride ||
+      target.error ||
+      (statusValue === 'cancelled'
+        ? 'Extraction cancelled by user. Open this record in Validation and fill data manually.'
+        : 'Extraction did not complete. Open this record in Validation and fill data manually.')
+    ).trim();
+
+    return {
+      id: recordId,
+      batch_id: batchId || null,
+      file_name: fileName,
+      processed_at: new Date().toISOString(),
+      status: statusValue,
+      error: errorMessage,
+      total_pages: totalPages,
+      ok_pages: okPages,
+      failed_pages: failedPages,
+      pages: buildManualMissingPages(totalPages, 'Page was not processed; please enter data manually.'),
+    };
+  }
+
+  function upsertCompletedExtractionRecord(record) {
+    if (!record || typeof record !== 'object') {
+      return;
+    }
+
+    var list = readCompletedExtractionsFromStorage();
+    var recordId = String(record.id || '').trim();
+    var fileName = String(record.file_name || '').trim().toLowerCase();
+    var next = list.filter(function (item) {
+      var currentId = String(item && item.id || '').trim();
+      var currentFile = String(item && item.file_name || '').trim().toLowerCase();
+      if (recordId && currentId && currentId === recordId) {
+        return false;
+      }
+      if (!recordId && fileName && currentFile && currentFile === fileName) {
+        return false;
+      }
+      return true;
+    });
+
+    next.unshift(record);
+    writeCompletedExtractionsToStorage(next.slice(0, 200));
+  }
+
   function findCompletedRecordForDocument(doc, records) {
     var list = Array.isArray(records) ? records : [];
     var fileName = String(doc && doc.name || '').trim().toLowerCase();
@@ -540,6 +671,13 @@
       }
       return false;
     }) || null;
+  }
+
+  function hasRecordPreviewImages(record) {
+    var pages = Array.isArray(record && record.pages) ? record.pages : [];
+    return pages.some(function (page) {
+      return Boolean(page && page.image_path);
+    });
   }
 
   function cacheValidationSelection(doc) {
@@ -832,6 +970,7 @@
               totalPages: totalPages,
               okPages: processedPages,
               failedPages: failedPages,
+              batchId: progress.batch_id || (doc.extractionSummary && doc.extractionSummary.batchId) || null,
             }),
           };
 
@@ -868,6 +1007,11 @@
           var message = (err && err.message) || '';
 
           if (/unknown operation_id/i.test(message)) {
+            var currentDoc = documents.find(function (item) { return item.id === docId; });
+            if (currentDoc && getEffectiveStatus(currentDoc) === 'cancelled') {
+              stopProgress(docId);
+              return;
+            }
             stopProgress(docId);
             setDocumentState(docId, {
               status: 'failed',
@@ -1054,6 +1198,26 @@
         if (result.error) {
           showToast(result.error, 'info');
         }
+      } else if (result.status === 'cancelled' || result.status === 'canceled') {
+        stopProgress(uploadItem.doc.id);
+        var cancelledProgress = result.processing_progress || {};
+        var cancelledDoc = documents.find(function (item) { return item.id === uploadItem.doc.id; }) || uploadItem.doc;
+        setDocumentState(uploadItem.doc.id, {
+          id: backendRecordId,
+          status: 'cancelled',
+          progress: Math.max(0, Math.min(100, Math.round(Number(cancelledProgress.processed_percentage || cancelledDoc.progress || 0)))),
+          operationId: null,
+          error: result.error || 'Extraction cancelled by user.',
+          extractionSummary: Object.assign({}, cancelledDoc.extractionSummary || {}, {
+            totalPages: Number(cancelledProgress.total_pages || cancelledDoc.pages || 1),
+            okPages: Number(cancelledProgress.processed_pages || 0),
+            failedPages: Number(cancelledProgress.failed_pages || 0),
+            batchId: response.batch_id || (cancelledDoc.extractionSummary && cancelledDoc.extractionSummary.batchId) || null,
+          }),
+        });
+        var cancelledUpdatedDoc = documents.find(function (item) { return item.id === backendRecordId || item.id === uploadItem.doc.id; }) || cancelledDoc;
+        upsertCompletedExtractionRecord(buildManualRecordFromDocument(cancelledUpdatedDoc, 'cancelled', result.error || 'Extraction cancelled by user. Open this record in Validation and fill data manually.'));
+        showToast('Extraction cancelled. You can open Show Results and fill data manually.', 'info');
       } else {
         stopProgress(uploadItem.doc.id);
         var failedExtraction = result.extraction || {};
@@ -1093,8 +1257,9 @@
   async function reprocessDocument(doc) {
     var targetDoc = doc;
     var recordId = resolveRecordIdForDocument(targetDoc);
+    var canUseRecordId = Boolean(recordId && recordId.indexOf('::') !== -1);
 
-    if (!recordId || recordId.indexOf('::') === -1) {
+    if (!canUseRecordId) {
       await hydrateCompletedExtractionsIntoDocuments();
       var refreshed = documents.find(function (item) {
         return String(item.id || '').trim() === String(targetDoc && targetDoc.id || '').trim()
@@ -1103,15 +1268,8 @@
       if (refreshed) {
         targetDoc = refreshed;
         recordId = resolveRecordIdForDocument(targetDoc);
+        canUseRecordId = Boolean(recordId && recordId.indexOf('::') !== -1);
       }
-    }
-
-    if (!recordId || recordId.indexOf('::') === -1) {
-      showToast('This document cannot be re-processed automatically. Please re-upload the PDF file.', 'info');
-      if (fileInput) {
-        fileInput.click();
-      }
-      return;
     }
 
     var operationId = 'op_reprocess_' + targetDoc.id + '_' + Date.now();
@@ -1128,7 +1286,9 @@
         function (attempt, maxAttempts) {
           return withTimeout(
             api.reprocessExtraction({
-              record_id: recordId,
+              record_id: canUseRecordId ? recordId : null,
+              file_name: String(targetDoc && targetDoc.name || '').trim() || null,
+              batch_id: String(targetDoc && targetDoc.extractionSummary && targetDoc.extractionSummary.batchId || '').trim() || null,
               operation_id: operationId,
             }),
             EXTRACTION_TIMEOUT_MS,
@@ -1195,6 +1355,17 @@
         if (result.error) {
           showToast(result.error, 'info');
         }
+      } else if (result.status === 'cancelled' || result.status === 'canceled') {
+        stopProgress(targetDoc.id);
+        setDocumentState(targetDoc.id, {
+          status: 'cancelled',
+          progress: Number(targetDoc.progress || 0),
+          operationId: null,
+          error: result.error || 'Re-process cancelled by user.',
+        });
+        var cancelledReprocessDoc = documents.find(function (item) { return item.id === targetDoc.id; }) || targetDoc;
+        upsertCompletedExtractionRecord(buildManualRecordFromDocument(cancelledReprocessDoc, 'cancelled', result.error || 'Re-process cancelled by user. Open this record in Validation and fill data manually.'));
+        showToast('Re-process cancelled. You can open Show Results and fill data manually.', 'info');
       } else {
         stopProgress(targetDoc.id);
         setDocumentState(targetDoc.id, {
@@ -1207,14 +1378,35 @@
 
       persistCompletedExtractions(response, [{ doc: targetDoc, file: { name: targetDoc.name } }], [result]);
     } catch (err) {
+      var message = String((err && err.message) || '').trim();
+      if (/completed extraction record not found/i.test(message)) {
+        try {
+          await hydrateCompletedExtractionsIntoDocuments();
+        } catch (_hydrateErr) {
+          // keep graceful fallback below
+        }
+        var refreshedDoc = documents.find(function (item) {
+          return String(item && item.id || '').trim() === String(targetDoc && targetDoc.id || '').trim()
+            || String(item && item.name || '').trim().toLowerCase() === String(targetDoc && targetDoc.name || '').trim().toLowerCase();
+        }) || targetDoc;
+        setDocumentState(refreshedDoc.id, {
+          status: getEffectiveStatus(refreshedDoc) === 'processing' ? 'processing' : 'cancelled',
+          progress: Number(refreshedDoc.progress || 0),
+          operationId: null,
+          error: 'Record not ready yet after cancel. Wait a few seconds, then click Retry again.',
+        });
+        showToast('Record is still being finalized after cancel. Retry again in a few seconds.', 'info');
+        return;
+      }
+
       stopProgress(targetDoc.id);
       setDocumentState(targetDoc.id, {
         status: 'failed',
         progress: 0,
         operationId: null,
-        error: (err && err.message) || 'Re-process failed.',
+        error: message || 'Re-process failed.',
       });
-      showToast((err && err.message) || 'Re-process failed.', 'error');
+      showToast(message || 'Re-process failed.', 'error');
     }
   }
 
@@ -1415,6 +1607,25 @@
         window.location.assign(buildValidationUrlFromLegacyRow(row));
         return;
       }
+
+      if (getEffectiveStatus(doc) === 'cancelled') {
+        for (var attempt = 0; attempt < 3; attempt += 1) {
+          try {
+            await hydrateCompletedExtractionsIntoDocuments();
+          } catch (_hydrateErr) {
+            // Keep fallback path below.
+          }
+          var records = readCompletedExtractionsFromStorage();
+          var matched = findCompletedRecordForDocument(doc, records);
+          if (matched && hasRecordPreviewImages(matched)) {
+            break;
+          }
+          if (attempt < 2) {
+            await sleep(700);
+          }
+        }
+      }
+
       cacheValidationSelection(doc);
       window.location.assign(buildValidationUrl(doc));
       return;
@@ -1453,7 +1664,9 @@
           operationId: null,
           error: 'Extraction cancelled by user.',
         });
-        showToast('Extraction cancelled.', 'info');
+        var cancelledDoc = documents.find(function (item) { return item.id === doc.id; }) || doc;
+        upsertCompletedExtractionRecord(buildManualRecordFromDocument(cancelledDoc, 'cancelled', 'Extraction cancelled by user. Open this record in Validation and fill data manually.'));
+        showToast('Extraction cancelled. You can open Show Results and fill data manually.', 'info');
       } catch (err) {
         showToast((err && err.message) || 'Unable to cancel extraction.', 'error');
       }

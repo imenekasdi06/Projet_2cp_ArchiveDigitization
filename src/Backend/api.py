@@ -556,7 +556,7 @@ def _is_terminal_status(status: str | None) -> bool:
 
 
 def _should_persist_completed_result(status: str | None) -> bool:
-    return status in {"ok", "failed"}
+    return status in {"ok", "failed", "cancelled", "canceled"}
 
 
 def _get_cancel_event(operation_id: str) -> threading.Event:
@@ -812,6 +812,27 @@ def _find_saved_pdf_for_completed_record(record: dict[str, Any]) -> Path | None:
 
     if not candidates:
         candidates.extend([path for path in UPLOAD_ROOT.glob(f"**/{file_name}") if path.is_file()])
+
+    if not candidates:
+        return None
+
+    candidates.sort(key=lambda p: p.stat().st_mtime, reverse=True)
+    return candidates[0]
+
+
+def _find_latest_saved_pdf_by_name(file_name: str, *, batch_id: str | None = None) -> Path | None:
+    safe_name = Path(str(file_name or "").strip()).name
+    if not safe_name:
+        return None
+
+    candidates: list[Path] = []
+    if batch_id:
+        batch_dir = UPLOAD_ROOT / str(batch_id).strip()
+        if batch_dir.exists():
+            candidates.extend([path for path in batch_dir.glob(f"**/{safe_name}") if path.is_file()])
+
+    if not candidates:
+        candidates.extend([path for path in UPLOAD_ROOT.glob(f"**/{safe_name}") if path.is_file()])
 
     if not candidates:
         return None
@@ -1204,14 +1225,32 @@ def _persist_completed_batch(batch_id: str, results: list[dict]) -> None:
     if not records:
         return
 
+    path = COMPLETED_EXTRACTIONS_ROOT / f"{batch_id}.json"
+    existing_records: list[dict] = []
+    if path.exists():
+        try:
+            existing_payload = json.loads(path.read_text(encoding="utf-8"))
+            existing_records = existing_payload.get("records") or []
+        except Exception:
+            existing_records = []
+
+    merged_by_id: dict[str, dict] = {}
+    ordered_ids: list[str] = []
+    for item in existing_records + records:
+        rid = str(item.get("id") or "").strip()
+        if not rid:
+            continue
+        if rid not in merged_by_id:
+            ordered_ids.append(rid)
+        merged_by_id[rid] = item
+
+    merged_records = [merged_by_id[rid] for rid in ordered_ids if rid in merged_by_id]
     payload = {
         "batch_id": batch_id,
         "processed_at": processed_at,
-        "count": len(records),
-        "records": records,
+        "count": len(merged_records),
+        "records": merged_records,
     }
-
-    path = COMPLETED_EXTRACTIONS_ROOT / f"{batch_id}.json"
     path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
@@ -1451,19 +1490,34 @@ async def extract_pdfs(files: list[UploadFile] = File(...), operation_id: str | 
 @app.post("/extract/reprocess")
 async def reprocess_extraction(payload: dict = Body(...)) -> dict:
     record_id = str(payload.get("record_id") or "").strip()
+    file_name_hint = str(payload.get("file_name") or "").strip()
+    batch_id_hint = str(payload.get("batch_id") or "").strip()
     operation_id = str(payload.get("operation_id") or "").strip() or f"op_reprocess_{uuid4().hex[:10]}"
 
-    if not record_id:
-        raise HTTPException(status_code=400, detail="record_id is required")
+    if not record_id and not file_name_hint:
+        raise HTTPException(status_code=400, detail="record_id or file_name is required")
 
     records = _load_completed_records(limit=500)
-    record = next((item for item in records if str(item.get("id") or "") == record_id), None)
-    if not record:
-        raise HTTPException(status_code=404, detail="Completed extraction record not found")
+    record = next((item for item in records if str(item.get("id") or "") == record_id), None) if record_id else None
 
-    saved_pdf = _find_saved_pdf_for_completed_record(record)
+    saved_pdf: Path | None = None
+    if record:
+        saved_pdf = _find_saved_pdf_for_completed_record(record)
+        if saved_pdf is None:
+            saved_pdf = _find_latest_saved_pdf_by_name(
+                str(record.get("file_name") or "").strip(),
+                batch_id=str(record.get("batch_id") or "").strip() or None,
+            )
+    else:
+        saved_pdf = _find_latest_saved_pdf_by_name(
+            file_name_hint,
+            batch_id=batch_id_hint or None,
+        )
+
     if not saved_pdf:
-        raise HTTPException(status_code=404, detail="Original uploaded PDF for this record was not found")
+        if record_id:
+            raise HTTPException(status_code=404, detail="Completed extraction record not found")
+        raise HTTPException(status_code=404, detail="Original uploaded PDF for this file was not found")
 
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     batch_id = f"batch_{timestamp}_{uuid4().hex[:8]}"
@@ -1531,6 +1585,23 @@ async def cancel_extraction(operation_id: str) -> dict:
             "error": "Cancellation requested by user.",
         },
     )
+
+    batch_id = str(progress.get("batch_id") or "").strip()
+    saved_path = str(progress.get("saved_path") or "").strip()
+    if batch_id and saved_path:
+        saved_pdf = Path(saved_path)
+        cancel_result = {
+            "upload": {
+                "original_filename": saved_pdf.name,
+                "saved_path": str(saved_pdf),
+                "bytes": int(saved_pdf.stat().st_size) if saved_pdf.exists() else 0,
+            },
+            "status": "cancelled",
+            "extraction": None,
+            "processing_progress": _build_processing_progress(None),
+            "error": str(progress.get("error") or "Cancellation requested by user."),
+        }
+        _persist_completed_batch(batch_id, [cancel_result])
 
     return {
         "operation_id": operation_id,
