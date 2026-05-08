@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from alembic import op
 import sqlalchemy as sa
+from sqlalchemy import inspect
 
 
 
@@ -19,8 +20,16 @@ depends_on = None
 
 
 def upgrade() -> None:
-    op.add_column('inscription', sa.Column('note_de_stage', sa.Float(), nullable=True))
+    bind = op.get_bind()
+    inspector = inspect(bind)
+    columns = {column["name"] for column in inspector.get_columns("inscription")}
+    if "note_de_stage" not in columns:
+        op.add_column("inscription", sa.Column("note_de_stage", sa.Float(), nullable=True))
 
 
 def downgrade() -> None:
-    op.drop_column('inscription', 'note_de_stage')
+    bind = op.get_bind()
+    inspector = inspect(bind)
+    columns = {column["name"] for column in inspector.get_columns("inscription")}
+    if "note_de_stage" in columns:
+        op.drop_column("inscription", "note_de_stage")
