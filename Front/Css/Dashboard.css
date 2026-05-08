@@ -448,3 +448,18 @@ color: rgba(72, 93, 114, 1);
   .promo-legend { display: flex; align-items: center; justify-content: center; gap: 22px; margin-top: 12px; }
   .promo-legend-item { display: flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 500; }
   .promo-legend-dot  { width: 14px; height: 14px; border-radius: 3px; flex-shrink: 0; }
+
+  @media (max-width: 1100px) {
+    .stat-grid { grid-template-columns: repeat(2, 1fr); }
+    .metric-grid { grid-template-columns: 1fr; grid-template-rows: none; }
+    .charts-grid { grid-template-columns: 1fr; }
+    .promo-best-worst { grid-template-columns: 1fr; }
+  }
+
+  @media (max-width: 760px) {
+    .main { padding: 8px; }
+    .content { padding: 16px; }
+    .stat-grid { grid-template-columns: 1fr; }
+    .header { padding: 14px 16px; }
+    .header-title { font-size: 22px; }
+  }

@@ -3,10 +3,12 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import math
 import os
 import re
 import shutil
 import threading
+from collections import defaultdict
 from datetime import datetime
 from datetime import date
 from pathlib import Path
@@ -206,6 +208,31 @@ def _build_students_main_row(student: Etudiant) -> dict[str, Any]:
         "graduation": graduation,
         "jury_decision": jury_decision,
     }
+
+
+def _latest_valid_inscription(student: Etudiant) -> Inscription | None:
+    valid_inscriptions: list[Inscription] = []
+    for inscription in student.inscriptions or []:
+        formation = inscription.formation
+        if formation is None or formation.annee_universitaire is None:
+            continue
+        valid_inscriptions.append(inscription)
+
+    if not valid_inscriptions:
+        return None
+
+    valid_inscriptions.sort(
+        key=lambda item: (
+            item.formation.annee_universitaire.date_fin or date.min,
+            str(item.id or ""),
+        )
+    )
+    return valid_inscriptions[-1]
+
+
+def _is_admitted(decision: str | None) -> bool:
+    normalized = _normalize_decision(decision)
+    return normalized in {"admis", "admitted", "graduate"}
 
 
 def _format_academic_year(annee_univ: AnneeUniversitaire | None) -> str:
@@ -1646,6 +1673,311 @@ async def list_students(
         "page_size": page_size,
         "total": total,
         "items": rows[start:end],
+    }
+
+
+@app.get("/dashboard/overview")
+async def dashboard_overview() -> dict[str, Any]:
+    years = list(range(1974, 1985))
+    per_year = {year: {"total": 0, "success": 0, "failure": 0, "avg_sum": 0.0} for year in years}
+    gender_counts = defaultdict(int)
+
+    with get_session() as db:
+        students = (
+            db.query(Etudiant)
+            .options(
+                selectinload(Etudiant.inscriptions)
+                .selectinload(Inscription.formation)
+                .selectinload(Formation.programme),
+                selectinload(Etudiant.inscriptions)
+                .selectinload(Inscription.formation)
+                .selectinload(Formation.annee_universitaire),
+                selectinload(Etudiant.inscriptions).selectinload(Inscription.groupe),
+            )
+            .order_by(Etudiant.nom.asc(), Etudiant.prenom.asc(), Etudiant.id.asc())
+            .all()
+        )
+
+        mapped_students: list[dict[str, Any]] = []
+        for student in students:
+            row = _build_students_main_row(student)
+            latest = _latest_valid_inscription(student)
+            admitted = _is_admitted(latest.decisionJury if latest else None)
+            avg = float(latest.moy) if latest and latest.moy is not None else (12.0 if admitted else 9.0)
+            gender_counts[str(student.sexe or "Autre").strip() or "Autre"] += 1
+            match = re.search(r"(\d{4})-(\d{4})", str(row.get("formation") or ""))
+            promo = match.group(0) if match else "N/A"
+            mapped_students.append(
+                {
+                    "student_id": row["student_id"],
+                    "mat": str(row.get("matricule") or "N/A"),
+                    "name": f"{str(row.get('first_name') or '').strip()} {str(row.get('last_name') or '').strip()}".strip() or "N/A",
+                    "promo": promo,
+                    "avg": round(float(avg), 2),
+                    "status": "Graduate" if admitted else "Non-Graduate",
+                }
+            )
+
+        mapped_students.sort(key=lambda item: item["avg"], reverse=True)
+        for idx, item in enumerate(mapped_students, start=1):
+            item["rank"] = idx
+
+        module_rows = (
+            db.query(
+                Matiere.code.label("code"),
+                Matiere.title.label("name"),
+                Resultat.moy.label("moy"),
+            )
+            .join(Module, Module.id == Resultat.module_id)
+            .join(Matiere, Matiere.id == Module.matiere_id)
+            .all()
+        )
+
+        # Yearly distribution based on inscriptions in each academic year
+        for student in students:
+            for inscription in student.inscriptions or []:
+                formation = inscription.formation
+                annee = formation.annee_universitaire if formation else None
+                if not annee or not annee.date_debut:
+                    continue
+                year_start = int(annee.date_debut.year)
+                if year_start not in per_year:
+                    continue
+                admitted = _is_admitted(inscription.decisionJury)
+                grade = float(inscription.moy) if inscription.moy is not None else (12.0 if admitted else 9.0)
+                per_year[year_start]["total"] += 1
+                per_year[year_start]["avg_sum"] += grade
+                if admitted:
+                    per_year[year_start]["success"] += 1
+                else:
+                    per_year[year_start]["failure"] += 1
+
+    module_buckets: dict[str, dict[str, Any]] = {}
+    for row in module_rows:
+        code = str(row.code or "N/A")
+        name = str(row.name or "N/A")
+        key = f"{code}::{name}"
+        bucket = module_buckets.setdefault(
+            key,
+            {
+                "code": code,
+                "name": name,
+                "grades": [],
+            },
+        )
+        if row.moy is not None:
+            bucket["grades"].append(float(row.moy))
+
+    modules_data: list[dict[str, Any]] = []
+    for bucket in module_buckets.values():
+        grades = bucket["grades"]
+        students_count = len(grades)
+        if students_count:
+            avg_grade = sum(grades) / students_count
+            success_count = sum(1 for value in grades if value >= 10)
+            failure_count = students_count - success_count
+            success_rate = (success_count / students_count) * 100
+            failure_rate = (failure_count / students_count) * 100
+            mean = avg_grade
+            variance = sum((value - mean) ** 2 for value in grades) / students_count
+            dispersion = math.sqrt(variance)
+        else:
+            avg_grade = 0.0
+            success_rate = 0.0
+            failure_rate = 0.0
+            dispersion = 0.0
+
+        modules_data.append(
+            {
+                "code": bucket["code"],
+                "name": bucket["name"],
+                "students": students_count,
+                "grade": round(avg_grade, 2),
+                "success": round(success_rate, 2),
+                "failure": round(failure_rate, 2),
+                "disp": round(dispersion, 2),
+            }
+        )
+
+    modules_data.sort(key=lambda item: item["success"], reverse=True)
+    top_modules = modules_data[:10]
+    students_count = len(mapped_students)
+    admitted_count = sum(1 for item in mapped_students if item["status"] == "Graduate")
+    failed_count = students_count - admitted_count
+    denom = students_count if students_count else 1
+
+    success_series = []
+    failure_series = []
+    avg_series = []
+    students_series = []
+    for year in years:
+        bucket = per_year[year]
+        total = bucket["total"]
+        success_series.append(round((bucket["success"] / total) * 100, 2) if total else 0.0)
+        failure_series.append(round((bucket["failure"] / total) * 100, 2) if total else 0.0)
+        avg_series.append(round((bucket["avg_sum"] / total), 2) if total else 0.0)
+        students_series.append(total)
+
+    male_count = gender_counts.get("M", 0)
+    female_count = gender_counts.get("F", 0)
+    male_pct = round((male_count / denom) * 100, 2)
+    female_pct = round((female_count / denom) * 100, 2)
+
+    return {
+        "kpis": {
+            "students_count": students_count,
+            "success_rate": round((admitted_count / denom) * 100, 2),
+            "failure_rate": round((failed_count / denom) * 100, 2),
+            "avg_grade": round((sum(item["avg"] for item in mapped_students) / denom), 2),
+        },
+        "promotion_series": {
+            "years": years,
+            "success": success_series,
+            "failure": failure_series,
+            "average": avg_series,
+            "students": students_series,
+        },
+        "gender_distribution": {
+            "male_count": male_count,
+            "female_count": female_count,
+            "male": male_pct,
+            "female": female_pct,
+        },
+        "students": {
+            "count": len(mapped_students),
+            "top10": mapped_students[:10],
+            "all": mapped_students,
+        },
+        "modules": {
+            "table": modules_data,
+            "top10_success": top_modules,
+        },
+    }
+
+
+@app.get("/statistics/overview")
+async def statistics_overview() -> dict[str, Any]:
+    years = list(range(1974, 1985))
+    per_year = {year: {"total": 0, "success": 0, "failure": 0, "grade_sum": 0.0} for year in years}
+
+    total_students = 0
+    total_success = 0
+    total_failure = 0
+    total_grade_sum = 0.0
+    grade_distribution = [0, 0, 0, 0, 0, 0, 0]
+    gender_counts = defaultdict(int)
+
+    with get_session() as db:
+        students = (
+            db.query(Etudiant)
+            .options(
+                selectinload(Etudiant.inscriptions)
+                .selectinload(Inscription.formation)
+                .selectinload(Formation.annee_universitaire),
+            )
+            .all()
+        )
+
+        for student in students:
+            valid = _latest_valid_inscription(student)
+            if valid is None:
+                continue
+            total_students += 1
+            gender = str(student.sexe or "Autre").strip() or "Autre"
+            gender_counts[gender] += 1
+
+            # Global KPIs are based on latest valid inscription
+            admitted_latest = _is_admitted(valid.decisionJury)
+            grade_latest = float(valid.moy) if valid.moy is not None else (12.0 if admitted_latest else 9.0)
+            total_grade_sum += grade_latest
+            if admitted_latest:
+                total_success += 1
+            else:
+                total_failure += 1
+
+            # Yearly series are based on all inscriptions by academic year
+            for inscription in student.inscriptions or []:
+                formation = inscription.formation
+                annee = formation.annee_universitaire if formation else None
+                if not annee or not annee.date_debut:
+                    continue
+                year_start = int(annee.date_debut.year)
+                if year_start not in per_year:
+                    continue
+
+                admitted = _is_admitted(inscription.decisionJury)
+                grade = float(inscription.moy) if inscription.moy is not None else (12.0 if admitted else 9.0)
+
+                bucket = per_year[year_start]
+                bucket["total"] += 1
+                bucket["grade_sum"] += grade
+                if admitted:
+                    bucket["success"] += 1
+                else:
+                    bucket["failure"] += 1
+
+                if grade < 5:
+                    grade_distribution[0] += 1
+                elif grade < 10:
+                    grade_distribution[1] += 1
+                elif grade < 12:
+                    grade_distribution[2] += 1
+                elif grade < 14:
+                    grade_distribution[3] += 1
+                elif grade < 16:
+                    grade_distribution[4] += 1
+                elif grade < 18:
+                    grade_distribution[5] += 1
+                else:
+                    grade_distribution[6] += 1
+
+    students_series = []
+    success_series = []
+    failure_series = []
+    average_series = []
+    used_promotions = 0
+
+    for year in years:
+        bucket = per_year[year]
+        total = bucket["total"]
+        if total > 0:
+            used_promotions += 1
+        success_rate = (bucket["success"] / total) * 100 if total else 0.0
+        failure_rate = (bucket["failure"] / total) * 100 if total else 0.0
+        avg = (bucket["grade_sum"] / total) if total else 0.0
+        students_series.append(total)
+        success_series.append(round(success_rate, 2))
+        failure_series.append(round(failure_rate, 2))
+        average_series.append(round(avg, 2))
+
+    total_for_rates = total_students if total_students else 1
+    male_count = gender_counts.get("M", 0)
+    female_count = gender_counts.get("F", 0)
+    male_pct = round((male_count / total_for_rates) * 100, 2)
+    female_pct = round((female_count / total_for_rates) * 100, 2)
+
+    return {
+        "years": years,
+        "kpis": {
+            "total_students": total_students,
+            "success_rate": round((total_success / total_for_rates) * 100, 2),
+            "failure_rate": round((total_failure / total_for_rates) * 100, 2),
+            "avg_grade": round((total_grade_sum / total_for_rates), 2),
+            "promotions_count": used_promotions,
+        },
+        "series": {
+            "students": students_series,
+            "success": success_series,
+            "failure": failure_series,
+            "average": average_series,
+        },
+        "grade_distribution": grade_distribution,
+        "gender_distribution": {
+            "male_count": male_count,
+            "female_count": female_count,
+            "male": male_pct,
+            "female": female_pct,
+        },
     }
 
 
