@@ -241,6 +241,7 @@ class InscriptionPeriode(Base):
 	periodepgm_id = Column(UUID(as_uuid=True), ForeignKey("periode_programme.id", ondelete="RESTRICT"), nullable=False)
 	groupe_id = Column(UUID(as_uuid=True), ForeignKey("groupe.id", ondelete="RESTRICT"), nullable=False)
 	moy = Column(Float)
+	rank_periode = Column(Integer)
 	created_at = Column(DateTime, server_default=func.current_timestamp())
 	updated_at = Column(DateTime, server_default=func.current_timestamp())
 
