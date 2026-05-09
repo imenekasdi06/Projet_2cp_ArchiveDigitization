@@ -206,6 +206,14 @@
 
     setAcademicYearOptions(data.academic_years || [], data.selected_academic_year || '');
     renderPeriods(data.periods || []);
+
+    // Show export button only when a profile is loaded
+    try {
+      var exportBtn = document.querySelector('.transcript-btn');
+      if (exportBtn) exportBtn.style.display = 'inline-flex';
+    } catch (e) {
+      /* ignore */
+    }
   }
 
   function getSearchValue() {
@@ -487,8 +495,25 @@
 
   function setupTranscriptExport() {
     var exportBtn = document.querySelector('.transcript-btn');
-    if (!exportBtn) return;
-    exportBtn.style.display = 'none';
+    var academicYearSelect = document.getElementById('academicYearSelect');
+
+    if (!exportBtn || exportBtn.dataset.bound === 'true') return;
+
+    exportBtn.dataset.bound = 'true';
+    exportBtn.addEventListener('click', function () {
+      if (!currentProfileStudentId) {
+        alert('Open a student profile first.');
+        return;
+      }
+
+      var academicYear = academicYearSelect ? String(academicYearSelect.value || '').trim() : '';
+      var reportUrl = new URL('/students/' + encodeURIComponent(currentProfileStudentId) + '/report', window.location.origin);
+      if (academicYear) {
+        reportUrl.searchParams.set('academic_year', academicYear);
+      }
+
+      window.location.href = reportUrl.toString();
+    });
   }
 
   function filterTable() {

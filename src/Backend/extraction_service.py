@@ -12,7 +12,11 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Callable
 
-from dotenv import load_dotenv
+try:
+    from dotenv import load_dotenv  # type: ignore
+except Exception:
+    def load_dotenv(_=None):
+        return
 from google import genai
 from google.genai import types
 from pdf2image import convert_from_path

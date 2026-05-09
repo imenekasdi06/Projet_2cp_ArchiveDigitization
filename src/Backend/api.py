@@ -17,7 +17,7 @@ from uuid import UUID, uuid4
 
 from fastapi import Body, FastAPI, File, Form, HTTPException, Query, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import RedirectResponse, Response
+from fastapi.responses import RedirectResponse, Response, FileResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy import MetaData, Table, and_, delete as sa_delete, func, inspect, text
@@ -65,6 +65,7 @@ from src.services.excel_export_service import (
     export_notes_s1_excel,
     export_notes_s2_excel,
 )
+from src.services.student_report_service import build_student_report_pdf
 from src.services.validation_db_integration import persist_validation_record, purge_validation_record
 
 
@@ -382,6 +383,16 @@ def _build_student_profile(student: Etudiant, academic_year: str | None = None) 
         else "Not Graduated (requires at least 4 admitted years)"
     )
 
+    # Derive semester averages for legacy template keys
+    moyenne_s1 = None
+    moyenne_s2 = None
+    for p in periods:
+        lbl = str(p.get("label") or "").strip().lower()
+        if "1" in lbl or lbl.startswith("s1"):
+            moyenne_s1 = float(p.get("average")) if p.get("average") is not None else None
+        if "2" in lbl or lbl.startswith("s2"):
+            moyenne_s2 = float(p.get("average")) if p.get("average") is not None else None
+
     return {
         "student_id": str(student.id),
         "matricule": student.matricule,
@@ -397,6 +408,13 @@ def _build_student_profile(student: Etudiant, academic_year: str | None = None) 
         "jury_decision": jury_decision,
         "yearly_average": yearly_average,
         "yearly_rank": yearly_rank,
+        # Backwards-compatible summary keys expected by the DOCX template
+        "moyenne_s1": moyenne_s1,
+        "moyenne_s2": moyenne_s2,
+        "moyenne_general": yearly_average,
+        "rank_s1": None,
+        "rank_s2": None,
+        "rank_general": yearly_rank,
         "note_de_stage": note_de_stage,
         "retake": retake,
         "periods": periods,
@@ -572,21 +590,27 @@ def _make_progress_callback(operation_id: str):
         current = EXTRACTION_PROGRESS_STATE.get(operation_id) or {}
         current_status = str(current.get("status") or "").strip().lower()
         if current_status in {"cancelled", "canceled"}:
-            return
-        _upsert_operation_progress(operation_id, progress)
-
-    return _callback
-
-
-def _is_terminal_status(status: str | None) -> bool:
-    return status in {"ok", "failed", "completed", "cancelled", "canceled"}
-
-
-def _should_persist_completed_result(status: str | None) -> bool:
-    return status in {"ok", "failed", "cancelled", "canceled"}
-
-
-def _get_cancel_event(operation_id: str) -> threading.Event:
+            try:
+                pdf_bytes = build_student_report_pdf(profile)
+                return Response(
+                    content=pdf_bytes,
+                    media_type="application/pdf",
+                    headers={"Content-Disposition": 'attachment; filename="student_report_last.pdf"'},
+                )
+            except HTTPException:
+                raise
+            except RuntimeError as exc:
+                # PDF conversion not available: fall back to returning the DOCX file for compatibility
+                logger.warning("PDF conversion unavailable, falling back to DOCX: %s", exc)
+                docx_path = build_student_report_docx(profile)
+                return FileResponse(
+                    path=str(docx_path),
+                    media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                    filename=os.path.basename(str(docx_path)),
+                )
+            except Exception as exc:
+                logger.exception("Failed to generate student report: %s", exc)
+                raise HTTPException(status_code=500, detail="Failed to generate report") from exc
     event = EXTRACTION_CANCEL_FLAGS.get(operation_id)
     if event is None:
         event = threading.Event()
@@ -2114,6 +2138,54 @@ async def get_student_profile(student_id: str, academic_year: str | None = Query
             raise HTTPException(status_code=404, detail="Student not found")
 
         return _build_student_profile(student, academic_year=academic_year)
+
+
+@app.get("/students/{student_id}/report")
+async def get_student_report(student_id: str, academic_year: str | None = Query(default=None)) -> Response:
+    student_uuid = _parse_uuid(student_id)
+    if student_uuid is None:
+        raise HTTPException(status_code=400, detail="student_id must be a valid UUID")
+
+    try:
+        with get_session() as db:
+            student = (
+                db.query(Etudiant)
+                .options(
+                    selectinload(Etudiant.inscriptions).selectinload(Inscription.formation).selectinload(Formation.programme),
+                    selectinload(Etudiant.inscriptions).selectinload(Inscription.formation).selectinload(Formation.annee_universitaire),
+                    selectinload(Etudiant.inscriptions).selectinload(Inscription.groupe),
+                    selectinload(Etudiant.inscriptions)
+                    .selectinload(Inscription.periodes)
+                    .selectinload(InscriptionPeriode.periode_programme),
+                    selectinload(Etudiant.inscriptions)
+                    .selectinload(Inscription.periodes)
+                    .selectinload(InscriptionPeriode.resultats)
+                    .selectinload(Resultat.module)
+                    .selectinload(Module.matiere),
+                )
+                .filter(Etudiant.id == student_uuid)
+                .first()
+            )
+
+            if not student:
+                raise HTTPException(status_code=404, detail="Student not found")
+
+            profile = _build_student_profile(student, academic_year=academic_year)
+
+        pdf_bytes = build_student_report_pdf(profile)
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.exception("Failed to generate student report: %s", exc)
+        raise HTTPException(status_code=500, detail="Failed to generate report") from exc
+
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": 'attachment; filename="student_report_last.pdf"',
+        },
+    )
 
 
 @app.post("/verify/students/save")
