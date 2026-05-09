@@ -978,6 +978,9 @@
             showToast(progress.error, 'info');
             timeoutNoticeShown = true;
           }
+          if (progress.status === 'processing') {
+            patch.uploadedAt = toUploadedDate();
+          }
 
           if (progress.status === 'failed') {
             patch.status = 'failed';
@@ -1025,6 +1028,7 @@
           if (pollingFailures >= 8) {
             setDocumentState(docId, {
               status: 'processing',
+              uploadedAt: toUploadedDate(),
               operationId: operationId,
               error: 'Temporary sync issue while polling progress. Still retrying...'
             });
@@ -1108,6 +1112,7 @@
             onRetry: function (meta) {
               setDocumentState(uploadItem.doc.id, {
                 status: 'processing',
+                uploadedAt: toUploadedDate(),
                 operationId: operationId,
                 error: 'Extraction is taking longer than expected. Retrying (' + meta.nextAttempt + '/' + meta.maxAttempts + ')...',
               });
@@ -1189,6 +1194,7 @@
       } else if (result.status === 'processing') {
         setDocumentState(uploadItem.doc.id, {
           status: 'processing',
+          uploadedAt: toUploadedDate(),
           operationId: operationId,
           error: result.error || 'Extraction is still running in background.',
           extractionSummary: Object.assign({}, uploadItem.doc.extractionSummary || {}, {
@@ -1276,6 +1282,7 @@
     setDocumentState(targetDoc.id, {
       status: 'processing',
       progress: 1,
+      uploadedAt: toUploadedDate(),
       operationId: operationId,
       error: null,
     });
@@ -1300,6 +1307,7 @@
           onRetry: function (meta) {
             setDocumentState(targetDoc.id, {
               status: 'processing',
+              uploadedAt: toUploadedDate(),
               operationId: operationId,
               error: 'Re-process is taking longer than expected. Retrying (' + meta.nextAttempt + '/' + meta.maxAttempts + ')...',
             });
@@ -1349,6 +1357,7 @@
       } else if (result.status === 'processing') {
         setDocumentState(targetDoc.id, {
           status: 'processing',
+          uploadedAt: toUploadedDate(),
           operationId: operationId,
           error: result.error || 'Re-process is still running in background.',
         });

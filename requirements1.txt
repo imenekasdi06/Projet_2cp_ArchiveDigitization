@@ -9,3 +9,4 @@ uvicorn
 python-multipart
 Metaphone
 openpyxl
+python-dotenv
