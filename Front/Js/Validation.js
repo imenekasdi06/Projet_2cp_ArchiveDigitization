@@ -3226,6 +3226,44 @@
     }
   }
 
+  function syncRejectedRecordWithDigitizationQueue(record) {
+    var target = record || {};
+    var targetId = String(target.id || '').trim();
+    var targetFile = String(target.file_name || '').trim().toLowerCase();
+    var docsKey = 'digitizationDocuments';
+    var completedKey = COMPLETED_EXTRACTIONS_STORAGE_KEY;
+
+    try {
+      var docsRaw = window.localStorage.getItem(docsKey);
+      var docs = docsRaw ? JSON.parse(docsRaw) : [];
+      if (Array.isArray(docs)) {
+        docs = docs.filter(function(doc) {
+          var docId = String(doc && doc.id || '').trim();
+          var docFile = String(doc && doc.name || '').trim().toLowerCase();
+          if (targetId && docId && docId === targetId) return false;
+          if (targetFile && docFile && docFile === targetFile) return false;
+          return true;
+        });
+        window.localStorage.setItem(docsKey, JSON.stringify(docs));
+      }
+    } catch (_err) {}
+
+    try {
+      var completedRaw = window.localStorage.getItem(completedKey);
+      var completed = completedRaw ? JSON.parse(completedRaw) : [];
+      if (Array.isArray(completed)) {
+        completed = completed.filter(function(item) {
+          var itemId = String(item && item.id || '').trim();
+          var itemFile = String(item && item.file_name || '').trim().toLowerCase();
+          if (targetId && itemId && itemId === targetId) return false;
+          if (targetFile && itemFile && itemFile === targetFile) return false;
+          return true;
+        });
+        window.localStorage.setItem(completedKey, JSON.stringify(completed));
+      }
+    } catch (_err2) {}
+  }
+
   async function rejectRecordAtIndex(index, options) {
     var opts = options || {};
     var recordIndex = Number(index);
@@ -3266,6 +3304,7 @@
       }
       currentPageIndex = 0;
       writeLocalRecords(records);
+      syncRejectedRecordWithDigitizationQueue(record);
       closePreviewModal();
       renderQueue();
       return true;

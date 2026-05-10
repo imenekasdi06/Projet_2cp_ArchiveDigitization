@@ -3,7 +3,7 @@ Chart.defaults.font.family = "'Inter', sans-serif";
 Chart.defaults.font.size = 11;
 Chart.defaults.color = '#30456a';
 
-const YEARS = [1974,1975,1976,1977,1978,1979,1980,1981,1982,1983,1984];
+const YEARS = [];
 
 // Dashed grid lines like in captures
 const GRID_DASHED = {
@@ -30,14 +30,14 @@ const chart1 = new Chart(document.getElementById('c1'), {
     datasets: [
       {
         label: 'Success Rate (%)',
-        data: [2,3,5,4,6,3,4,5,3,4,2],
+        data: [],
         backgroundColor: '#10b981',
         borderRadius: 0,
         barPercentage: 0.65,
       },
       {
         label: 'Failure Rate (%)',
-        data: [98,97,95,96,94,97,96,95,97,96,98],
+        data: [],
         backgroundColor: '#ef4444',
         borderRadius: 0,
         barPercentage: 0.65,
@@ -76,7 +76,7 @@ const chart2 = new Chart(document.getElementById('c2'), {
     labels: YEARS,
     datasets: [{
       label: 'Avg Grade (/20)',
-      data: [11.6,11.4,11.5,11.6,11.5,11.4,11.5,11.6,11.5,11.4,11.5],
+      data: [],
       borderColor: '#4a7bff',
       backgroundColor: 'rgba(74,123,255,0.0)',
       tension: 0,
@@ -130,7 +130,7 @@ const chart3 = new Chart(document.getElementById('c3'), {
   data: {
     labels: YEARS,
     datasets:[{
-      data:[920,865,910,935,905,915,950,908,960,895,933],
+      data:[],
       backgroundColor:'#7c3aed',
       borderRadius:3,
       barPercentage:0.65,
@@ -151,9 +151,9 @@ const chart3 = new Chart(document.getElementById('c3'), {
 const chart4 = new Chart(document.getElementById('c4'), {
   type: 'pie',
   data: {
-    labels: ['Male: 85.3%', 'Female: 14.7%'],
+    labels: ['No data', 'No data'],
     datasets:[{
-      data:[85.3, 14.7],
+      data:[1, 1],
       backgroundColor:['#00BFFF','#ff2d9b'],
       borderWidth: 2,
       borderColor: '#ffffff',
@@ -216,7 +216,7 @@ const chart5 = new Chart(document.getElementById('c5'), {
   data:{
     labels:['0-5','5-10','10-12','12-14','14-16','16-18','18-20'],
     datasets:[{
-      data:[0,480,6760,2810,35,0,0],
+      data:[0,0,0,0,0,0,0],
       backgroundColor:'#e34298',
       borderRadius:4,
       barPercentage:0.68,
@@ -237,9 +237,9 @@ const chart5 = new Chart(document.getElementById('c5'), {
 const chart6 = new Chart(document.getElementById('c6'), {
   type: 'bar',
   data:{
-    labels:['LNG201','INF201','INF401','MAT202','MAT102','MAT201','INF403','INF101','INF302','INF303'],
+    labels:[],
     datasets:[{
-      data:[62.76,62.43,62.39,62.27,62.18,62.17,62.13,62.01,62.00,61.79],
+      data:[],
       backgroundColor:'#1cb98a',
       borderRadius:3,
       barPercentage:0.72,

@@ -81,14 +81,32 @@ function handlePdfSelect(input) {
 function simulateImport() {
   var status = document.getElementById('pdfStatus');
   var btn = document.getElementById('importConfirmBtn');
-  if (status) status.innerHTML = '<span style="color:#3c8bc1;">⏳ Importing...</span>';
+  var input = document.getElementById('pdfFileInput');
+  var file = input && input.files ? input.files[0] : null;
+  if (!file) {
+    alert('Please select a PDF file first.');
+    return;
+  }
+  if (status) status.innerHTML = '<span style="color:#3c8bc1;">Importing...</span>';
   if (btn) btn.disabled = true;
-  setTimeout(function() {
-    if (status) status.innerHTML = '<span style="color:#00a63e;font-weight:600;">✓ Import successful!</span>';
-    setTimeout(closeModal, 1200);
-  }, 1500);
+  if (!window.DigitizationApiClient) {
+    if (status) status.innerHTML = '<span style="color:#e7000b;font-weight:600;">Import unavailable</span>';
+    if (btn) btn.disabled = false;
+    alert('Import service is not loaded (DigitizationApiClient missing).');
+    return;
+  }
+  var api = new window.DigitizationApiClient();
+  api.extractPdf(file)
+    .then(function() {
+      if (status) status.innerHTML = '<span style="color:#00a63e;font-weight:600;">Import successful!</span>';
+      setTimeout(closeModal, 1200);
+    })
+    .catch(function(err) {
+      if (status) status.innerHTML = '<span style="color:#e7000b;font-weight:600;">Import failed</span>';
+      if (btn) btn.disabled = false;
+      alert('Import failed: ' + String(err && err.message ? err.message : err));
+    });
 }
-
 function simulateGenerate(exportType) {
   var endpointMap = {
     matieres: { endpoint: '/exports/matieres', type: 'matieres' },
@@ -313,8 +331,8 @@ document.addEventListener('DOMContentLoaded', function() {
   safeChart('lineChart', {
     type: 'line',
     data: {
-      labels: ['1974','1975','1976','1977','1978','1979','1980','1981','1982','1983','1984'],
-      datasets: [{ label: 'Success Rate (%)', data: [1.0,1.65,0.8,1.05,1.85,0.65,1.95,0.45,1.1,1.45,1.75], borderColor: '#5b8def', borderWidth: 2.5, pointBackgroundColor: '#ffffff', pointBorderColor: '#5b8def', pointRadius: 4, pointHoverRadius: 6, pointBorderWidth: 2, fill: false, tension: 0 }]
+      labels: [],
+      datasets: [{ label: 'Success Rate (%)', data: [], borderColor: '#5b8def', borderWidth: 2.5, pointBackgroundColor: '#ffffff', pointBorderColor: '#5b8def', pointRadius: 4, pointHoverRadius: 6, pointBorderWidth: 2, fill: false, tension: 0 }]
     },
     options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: Object.assign({}, tooltipBase, { callbacks: { label: function(ctx) { return ' ' + ctx.parsed.y + '%'; } } }) }, scales: { x: { grid: { color: gc, borderDash: [4,4] }, ticks: { color: '#8a9cc0', font: { size: 11 }, maxTicksLimit: 7 }, border: { display: false } }, y: { min: 0, max: 100, grid: { color: gc, borderDash: [4,4] }, ticks: { color: '#8a9cc0', font: { size: 11 }, stepSize: 10 }, border: { display: false } } } }
   });
@@ -322,16 +340,16 @@ document.addEventListener('DOMContentLoaded', function() {
   /* Donut Chart */
   safeChart('donutChart', {
     type: 'pie',
-    data: { labels: ['Male','Female'], datasets: [{ data: [85,15], backgroundColor: ['#00BFFF','#ff2d9b'], borderWidth: 2, borderColor: '#ffffff', hoverOffset: 6 }] },
+    data: { labels: ['No data','No data'], datasets: [{ data: [1,1], backgroundColor: ['#cbd5e1','#e2e8f0'], borderWidth: 2, borderColor: '#ffffff', hoverOffset: 6 }] },
     options: { responsive: true, maintainAspectRatio: false, rotation: -215, plugins: { legend: { display: false }, tooltip: Object.assign({}, tooltipBase, { callbacks: { label: function(ctx) { return ' ' + ctx.label + ': ' + ctx.parsed + '%'; } } }) }, layout: { padding: { left: 20, right: 20, top: 10, bottom: 10 } } }
   });
 
   /* Promo charts */
-  var promoLabels4yr = ['1974-1978','1975-1979','1976-1980','1977-1981','1978-1982','1979-1983','1980-1984','1981-1985','1982-1986','1983-1987','1984-1988'];
-  var promoLabelsYr  = ['1974','1975','1976','1977','1978','1979','1980','1981','1982','1983','1984'];
-  var promoSuccess   = [1.0,1.2,0.9,1.05,1.3,0.7,1.8,0.5,1.1,1.4,1.6];
-  var promoFailure   = [99.0,98.8,99.1,98.95,98.7,99.3,98.2,99.5,98.9,98.6,98.4];
-  var promoAvgGrade  = [14.6,15.2,15.5,14.8,14.9,14.7,15.1,14.9,13.1,14.5,15.0];
+  var promoLabels4yr = [];
+  var promoLabelsYr  = [];
+  var promoSuccess   = [];
+  var promoFailure   = [];
+  var promoAvgGrade  = [];
 
   safeChart('promoSuccessChart', {
     type: 'bar',
@@ -341,7 +359,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
   safeChart('promoFailureChart', {
     type: 'bar',
-    data: { labels: promoLabels4yr, datasets: [{ label: 'Failure Rate (%)', data: [0,0,0,0,0,0,0,0,0,0,0], backgroundColor: 'rgba(239,68,68,0.7)', borderRadius: 3, barPercentage: 0.5 }] },
+    data: { labels: promoLabels4yr, datasets: [{ label: 'Failure Rate (%)', data: [], backgroundColor: 'rgba(239,68,68,0.7)', borderRadius: 3, barPercentage: 0.5 }] },
     options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: tooltipBase }, scales: { x: { grid: { color: gc, borderDash: [4,4] }, ticks: { color: tc, font: { size: 10 }, maxRotation: 45, minRotation: 45 }, border: { display: false } }, y: { min: 0, max: 100, ticks: { color: tc, font: { size: 11 }, stepSize: 10 }, grid: { color: gc, borderDash: [4,4] }, border: { display: false } } } }
   });
 
@@ -352,10 +370,10 @@ document.addEventListener('DOMContentLoaded', function() {
   });
 
   /* Module charts */
-  var modLabels  = ['INF101','INF102','MAT101','INF201','INF202','MAT102','PHY101','MAT201','MAT202','PHY102'];
-  var modGrades  = [14.0,14.3,14.2,14.5,13.3,14.1,13.9,14.0,14.0,14.5];
-  var modSuccess = [100,100,100,100,100,100,100,100,100,100];
-  var modFailure = [0,0,0,0,0,0,0,0,0,0];
+  var modLabels  = [];
+  var modGrades  = [];
+  var modSuccess = [];
+  var modFailure = [];
 
   safeChart('modSuccessChart', {
     type: 'bar',
@@ -370,23 +388,7 @@ document.addEventListener('DOMContentLoaded', function() {
   });
 
   /* Modules table */
-  var modulesData = [
-    { code:'SYST',  name:'System',                    students:67,  grade:14.0, success:100, failure:0, disp:2.37 },
-    { code:'SFSD',  name:'Structure fichiers',         students:28,  grade:14.3, success:100, failure:0, disp:2.11 },
-    { code:'ANA2',  name:'ANALYSE2',                   students:148, grade:14.2, success:100, failure:0, disp:2.30 },
-    { code:'BDD',   name:'Bases de données',           students:28,  grade:14.5, success:100, failure:0, disp:2.47 },
-    { code:'SYST2', name:"Systèmes d'exploitation",   students:28,  grade:13.3, success:100, failure:0, disp:2.22 },
-    { code:'ALG',   name:'Algèbre',                   students:66,  grade:14.1, success:100, failure:0, disp:2.26 },
-    { code:'MECA',  name:'Mecanique',                  students:91,  grade:13.9, success:100, failure:0, disp:2.26 },
-    { code:'ANA3',  name:'Analyse3',                   students:40,  grade:14.0, success:100, failure:0, disp:2.51 },
-    { code:'PRST',  name:'Probabilités',               students:40,  grade:14.0, success:100, failure:0, disp:2.40 },
-    { code:'OOP',   name:'Object Oriented Programming',students:22,  grade:14.5, success:100, failure:0, disp:2.50 },
-    { code:'OOE',   name:'Optique',                   students:22,  grade:14.3, success:100, failure:0, disp:2.64 },
-    { code:'ALSDS', name:'Algorithmique',              students:22,  grade:14.1, success:100, failure:0, disp:2.48 },
-    { code:'ANG2',  name:'Anglais2',                  students:80,  grade:14.0, success:100, failure:0, disp:2.17 },
-    { code:'TOE',   name:"Technique d'expression",    students:30,  grade:14.3, success:100, failure:0, disp:2.27 },
-    { code:'STRM',  name:'Structure machine',          students:30,  grade:14.4, success:100, failure:0, disp:2.50 }
-  ];
+  var modulesData = [];
   var modTbody = document.getElementById('modulesTableBody');
   if (modTbody) {
     modTbody.innerHTML = modulesData.map(function(m, i) {
@@ -395,18 +397,7 @@ document.addEventListener('DOMContentLoaded', function() {
   }
 
   /* Students data */
-  var studentsData = [
-    { rank:1,  mat:'79/1234', name:'Adel',    promo:'1975-1979', avg:18.0, status:'Graduate' },
-    { rank:2,  mat:'81/323',  name:'Walid',   promo:'1981-1985', avg:18.0, status:'Graduate' },
-    { rank:3,  mat:'78/425',  name:'Ranim',   promo:'1978-1982', avg:18.0, status:'Graduate' },
-    { rank:4,  mat:'75/326',  name:'Karima',  promo:'1975-1979', avg:17.8, status:'Graduate' },
-    { rank:5,  mat:'76/345',  name:'Toufik',  promo:'1976-1980', avg:17.8, status:'Graduate' },
-    { rank:6,  mat:'76/268',  name:'Reda',    promo:'1976-1980', avg:17.7, status:'Graduate' },
-    { rank:7,  mat:'75/001',  name:'Mohamed', promo:'1975-1979', avg:17.7, status:'Graduate' },
-    { rank:8,  mat:'74/003',  name:'Hakima',  promo:'1974-1978', avg:17.7, status:'Graduate' },
-    { rank:9,  mat:'77/012',  name:'Rima',    promo:'1977-1981', avg:17.7, status:'Graduate' },
-    { rank:10, mat:'80/325',  name:'Widad',   promo:'1980-1984', avg:17.7, status:'Graduate' }
-  ];
+  var studentsData = [];
 
   var iconGold   = '<svg width="22" height="22" viewBox="0 0 23 23" fill="none"><path d="M14.7141 12.2559L16.1546 20.3623C16.1707 20.4578 16.1573 20.5559 16.1162 20.6435C16.0751 20.7311 16.0082 20.8041 15.9244 20.8527C15.8407 20.9013 15.7441 20.9232 15.6476 20.9154C15.5511 20.9076 15.4593 20.8706 15.3844 20.8092L11.9806 18.2544C11.8163 18.1316 11.6167 18.0653 11.4116 18.0653C11.2065 18.0653 11.0068 18.1316 10.8425 18.2544L7.43298 20.8082C7.35817 20.8695 7.26646 20.9065 7.17008 20.9143C7.0737 20.9221 6.97724 20.9003 6.89356 20.8518C6.80988 20.8034 6.74296 20.7306 6.70174 20.6431C6.66052 20.5556 6.64695 20.4577 6.66284 20.3623L8.10233 12.2559" stroke="#F0B100" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><path d="M11.4118 13.3118C14.5624 13.3118 17.1165 10.7577 17.1165 7.60709C17.1165 4.45645 14.5624 1.90234 11.4118 1.90234C8.26113 1.90234 5.70703 4.45645 5.70703 7.60709C5.70703 10.7577 8.26113 13.3118 11.4118 13.3118Z" stroke="#F0B100" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   var iconSilver = '<svg width="22" height="22" viewBox="0 0 23 23" fill="none"><path d="M14.7141 12.2559L16.1546 20.3623C16.1707 20.4578 16.1573 20.5559 16.1162 20.6435C16.0751 20.7311 16.0082 20.8041 15.9244 20.8527C15.8407 20.9013 15.7441 20.9232 15.6476 20.9154C15.5511 20.9076 15.4593 20.8706 15.3844 20.8092L11.9806 18.2544C11.8163 18.1316 11.6167 18.0653 11.4116 18.0653C11.2065 18.0653 11.0068 18.1316 10.8425 18.2544L7.43298 20.8082C7.35817 20.8695 7.26646 20.9065 7.17008 20.9143C7.0737 20.9221 6.97724 20.9003 6.89356 20.8518C6.80988 20.8034 6.74296 20.7306 6.70174 20.6431C6.66052 20.5556 6.64695 20.4577 6.66284 20.3623L8.10233 12.2559" stroke="#99A1AF" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><path d="M11.4118 13.3118C14.5624 13.3118 17.1165 10.7577 17.1165 7.60709C17.1165 4.45645 14.5624 1.90234 11.4118 1.90234C8.26113 1.90234 5.70703 4.45645 5.70703 7.60709C5.70703 10.7577 8.26113 13.3118 11.4118 13.3118Z" stroke="#99A1AF" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -421,14 +412,14 @@ document.addEventListener('DOMContentLoaded', function() {
   }
 
   /* allStudentsData (150) */
-  var promos     = ['1974-1978','1975-1979','1976-1980','1977-1981','1978-1982','1979-1983','1980-1984','1981-1985','1982-1986','1983-1987','1984-1988'];
-  var firstNames = ['Adel','Walid','Ranim','Karima','Toufik','Reda','Mohamed','Hakima','Rima','Widad','Samir','Nadia','Karim','Fatima','Yacine','Amira','Rachid','Salima','Bilal','Meriem','Sofiane','Asma','Khaled','Hanane','Djamel','Lynda','Farid','Sonia','Tarek','Naima','Brahim','Rania','Aziz','Yasmine','Hamza','Dalila','Omar','Houria','Fares','Leila','Anis','Sabrina','Nassim','Khadija','Lotfi','Djamila','Ryad','Lamia','Chafik','Zineb'];
-  var surNames   = ['Belarbi','Meziane','Boudali','Hadj','Ferrahi','Amrani','Tebbal','Haddad','Mahmoudi','Bensalem','Cheikh','Allaoua','Zerrouk','Ouadfel','Benchikh','Tlemcani','Zaidi','Ghezali','Mekki','Rahmani'];
+  var promos     = [];
+  var firstNames = [];
+  var surNames   = [];
   var allData    = studentsData.slice();
   var usedMats   = {};
   studentsData.forEach(function(s) { usedMats[s.mat] = true; });
   var rankCnt = 11;
-  for (var p = 0; p < promos.length && allData.length < 150; p++) {
+  for (var p = 0; p < 0; p++) {
     var yr = parseInt(promos[p]);
     for (var i = 0; i < 14 && allData.length < 150; i++) {
       var avg = parseFloat((10 + Math.random() * 8).toFixed(1));
@@ -822,3 +813,8 @@ async function loadDashboardOverviewFromBackend() {
     console.error('Dashboard backend integration failed:', err);
   }
 }
+
+
+
+
+
