@@ -24,6 +24,7 @@ from sqlalchemy import MetaData, Table, and_, delete as sa_delete, func, inspect
 from sqlalchemy.orm import selectinload
 
 from src.Backend.extraction_service import ExtractionCancelledError, extract_pdf_with_page_mapping_async
+from src.Backend.ocr_privacy import build_public_completed_record, build_public_extraction_payload
 from src.Database.models import (
     AnneeUniversitaire,
     Etudiant,
@@ -571,7 +572,7 @@ def _make_progress_callback(operation_id: str):
     def _callback(progress: dict[str, Any]) -> None:
         current = EXTRACTION_PROGRESS_STATE.get(operation_id) or {}
         current_status = str(current.get("status") or "").strip().lower()
-        if current_status in {"cancelled", "canceled"}:
+        if _is_terminal_status(current_status):
             return
         _upsert_operation_progress(operation_id, progress)
 
@@ -762,7 +763,8 @@ def _simple_student_suggestions(
 
 
 def _build_result_from_extraction_payload(saved_pdf: Path, extraction: dict) -> dict:
-    progress = _build_processing_progress(extraction)
+    public_extraction = build_public_extraction_payload(extraction)
+    progress = _build_processing_progress(public_extraction)
     return {
         "upload": {
             "original_filename": saved_pdf.name,
@@ -770,7 +772,7 @@ def _build_result_from_extraction_payload(saved_pdf: Path, extraction: dict) -> 
             "bytes": int(saved_pdf.stat().st_size if saved_pdf.exists() else 0),
         },
         "status": "ok",
-        "extraction": extraction,
+        "extraction": public_extraction,
         "processing_progress": progress,
         "error": None,
     }
@@ -782,9 +784,12 @@ def _build_result_from_completed_record(saved_pdf: Path, record: dict) -> dict:
         "total_pages": int(record.get("total_pages", 0) or 0),
         "ok_pages": int(record.get("ok_pages", 0) or 0),
         "failed_pages": int(record.get("failed_pages", 0) or 0),
+        "privacy_mode": record.get("privacy_mode") or "none",
+        "anonymized_student_count": int(record.get("anonymized_student_count", 0) or 0),
         "pages": record.get("pages") or [],
     }
-    progress = _build_processing_progress(extraction)
+    public_extraction = build_public_extraction_payload(extraction)
+    progress = _build_processing_progress(public_extraction)
 
     return {
         "upload": {
@@ -793,10 +798,18 @@ def _build_result_from_completed_record(saved_pdf: Path, record: dict) -> dict:
             "bytes": int(saved_pdf.stat().st_size if saved_pdf.exists() else 0),
         },
         "status": "ok",
-        "extraction": extraction,
+        "extraction": public_extraction,
         "processing_progress": progress,
         "error": None,
     }
+
+
+def _build_public_result_item(item: dict[str, Any]) -> dict[str, Any]:
+    public_item = dict(item)
+    extraction = item.get("extraction")
+    if isinstance(extraction, dict):
+        public_item["extraction"] = build_public_extraction_payload(extraction)
+    return public_item
 
 
 def _find_completed_record(state: dict[str, Any]) -> dict | None:
@@ -880,8 +893,17 @@ def _persist_operation_completion_if_needed(operation_id: str, extraction: dict)
     if not saved_path or not batch_id:
         return
 
-    saved_pdf = Path(saved_path)
-    result = _build_result_from_extraction_payload(saved_pdf, extraction)
+    result = {
+        "upload": {
+            "original_filename": Path(saved_path).name,
+            "saved_path": str(saved_path),
+            "bytes": int(Path(saved_path).stat().st_size if Path(saved_path).exists() else 0),
+        },
+        "status": "ok",
+        "extraction": extraction,
+        "processing_progress": _build_processing_progress(extraction),
+        "error": None,
+    }
     _persist_completed_batch(batch_id, [result])
 
     _upsert_operation_progress(
@@ -1026,6 +1048,41 @@ async def _process_uploaded_pdf(file: UploadFile, batch_dir: Path, operation_id:
             extraction.get("ok_pages", 0),
             extraction.get("failed_pages", 0),
         )
+    except TimeoutError:
+        if operation_id:
+            _get_cancel_event(operation_id).set()
+        logger.error(
+            "Extraction timeout for '%s' after %s seconds",
+            file.filename,
+            EXTRACTION_REQUEST_TIMEOUT_SECONDS,
+        )
+        if operation_id:
+            _upsert_operation_progress(
+                operation_id,
+                {
+                    "status": "failed",
+                    "stage": "timeout",
+                    "error": (
+                        "Extraction timed out after "
+                        f"{EXTRACTION_REQUEST_TIMEOUT_SECONDS} seconds, "
+                        "and was stopped. Check your Gemini API keys."
+                    ),
+                },
+            )
+        return {
+            "upload": {
+                "original_filename": file.filename,
+                "saved_path": str(saved_pdf),
+                "bytes": len(file_bytes),
+            },
+            "status": "failed",
+            "extraction": None,
+            "processing_progress": _build_processing_progress(None),
+            "error": (
+                "Extraction timed out and was stopped. "
+                "Most configured Gemini API keys appear invalid or denied."
+            ),
+        }
     except ExtractionCancelledError as exc:
         logger.info("Extraction cancelled for '%s': %s", file.filename, exc)
         if operation_id:
@@ -1126,6 +1183,34 @@ async def _reprocess_saved_pdf(saved_pdf: Path, operation_id: str) -> dict:
             progress_callback=_make_progress_callback(operation_id),
             cancel_check=lambda: _cancel_requested(operation_id),
         )
+    except TimeoutError:
+        _get_cancel_event(operation_id).set()
+        _upsert_operation_progress(
+            operation_id,
+            {
+                "status": "failed",
+                "stage": "timeout",
+                "error": (
+                    "Extraction timed out after "
+                    f"{EXTRACTION_REQUEST_TIMEOUT_SECONDS} seconds, "
+                    "and was stopped. Check your Gemini API keys."
+                ),
+            },
+        )
+        return {
+            "upload": {
+                "original_filename": saved_pdf.name,
+                "saved_path": str(saved_pdf),
+                "bytes": int(saved_pdf.stat().st_size),
+            },
+            "status": "failed",
+            "extraction": None,
+            "processing_progress": _build_processing_progress(None),
+            "error": (
+                "Extraction timed out and was stopped. "
+                "Most configured Gemini API keys appear invalid or denied."
+            ),
+        }
     except ExtractionCancelledError as exc:
         _upsert_operation_progress(
             operation_id,
@@ -1226,6 +1311,8 @@ def _build_completed_record(batch_id: str, item: dict, *, processed_at: str) -> 
         "total_pages": total_pages,
         "ok_pages": ok_pages,
         "failed_pages": failed_pages,
+        "privacy_mode": extraction.get("privacy_mode") or "none",
+        "anonymized_student_count": int(extraction.get("anonymized_student_count", 0) or 0),
         "pages": [
             {
                 "page_number": int(page.get("page_number", 0) or 0),
@@ -1233,6 +1320,8 @@ def _build_completed_record(batch_id: str, item: dict, *, processed_at: str) -> 
                 "image_path": page.get("image_path"),
                 "result": page.get("result"),
                 "error": page.get("error"),
+                "privacy_mode": page.get("privacy_mode") or "none",
+                "privacy": page.get("privacy"),
             }
             for page in pages
         ],
@@ -1304,6 +1393,22 @@ def _load_completed_records(limit: int = 50) -> list[dict]:
             continue
 
     return records
+
+
+def _find_completed_record_by_id(record_id: str) -> dict | None:
+    if not COMPLETED_EXTRACTIONS_ROOT.exists():
+        return None
+
+    for file in COMPLETED_EXTRACTIONS_ROOT.glob("*.json"):
+        try:
+            payload = json.loads(file.read_text(encoding="utf-8"))
+            for item in payload.get("records") or []:
+                if str(item.get("id")) == record_id:
+                    return item
+        except Exception:
+            continue
+
+    return None
 
 
 def _delete_completed_record(record_id: str) -> bool:
@@ -1467,6 +1572,7 @@ async def extract_pdf(file: UploadFile = File(...), operation_id: str | None = F
     if _should_persist_completed_result(result.get("status")):
         _persist_completed_batch(batch_id, [result])
     batch_progress = _build_batch_processing_progress([result])
+    public_result = _build_public_result_item(result)
     return {
         "batch_id": batch_id,
         "total_files": 1,
@@ -1474,7 +1580,7 @@ async def extract_pdf(file: UploadFile = File(...), operation_id: str | None = F
         "failed_files": 0 if result.get("status") == "ok" else 1,
         "batch_processing_progress": batch_progress,
         "operation_id": operation_id,
-        "results": [result],
+        "results": [public_result],
     }
 
 
@@ -1502,6 +1608,7 @@ async def extract_pdfs(files: list[UploadFile] = File(...), operation_id: str | 
     if terminal_results:
         _persist_completed_batch(batch_id, terminal_results)
     batch_progress = _build_batch_processing_progress(results)
+    public_results = [_build_public_result_item(item) for item in results]
 
     return {
         "batch_id": batch_id,
@@ -1510,7 +1617,7 @@ async def extract_pdfs(files: list[UploadFile] = File(...), operation_id: str | 
         "failed_files": failed,
         "batch_processing_progress": batch_progress,
         "operation_id": operation_id,
-        "results": results,
+        "results": public_results,
     }
 
 
@@ -1570,6 +1677,7 @@ async def reprocess_extraction(payload: dict = Body(...)) -> dict:
         _persist_completed_batch(batch_id, [result])
 
     batch_progress = _build_batch_processing_progress([result])
+    public_result = _build_public_result_item(result)
     return {
         "batch_id": batch_id,
         "total_files": 1,
@@ -1577,7 +1685,7 @@ async def reprocess_extraction(payload: dict = Body(...)) -> dict:
         "failed_files": 0 if result.get("status") == "ok" else 1,
         "batch_processing_progress": batch_progress,
         "operation_id": operation_id,
-        "results": [result],
+        "results": [public_result],
     }
 
 
@@ -1642,7 +1750,7 @@ async def get_completed_extractions(limit: int = Query(default=50, ge=1, le=500)
     records = _load_completed_records(limit=limit)
     return {
         "count": len(records),
-        "records": records,
+        "records": [build_public_completed_record(record) for record in records],
     }
 
 
@@ -2269,7 +2377,13 @@ async def save_validation_record(payload: dict = Body(...)) -> dict:
     if not isinstance(record, dict) or not record:
         raise HTTPException(status_code=400, detail="Payload must contain a non-empty record object")
 
+    enriched_payload = dict(payload)
     record_id = str(payload.get("record_id") or record.get("id") or "").strip()
+    if record_id:
+        internal_record = _find_completed_record_by_id(record_id)
+        if internal_record:
+            enriched_payload["_internal_completed_record"] = internal_record
+
     source = str(payload.get("source") or "").strip().lower()
     allow_db_write = source == "validation_submit"
     snapshot_updated = _upsert_completed_record_snapshot(record_id, record) if record_id else False
@@ -2287,7 +2401,7 @@ async def save_validation_record(payload: dict = Body(...)) -> dict:
     elif _db_writes_enabled():
         try:
             with get_session() as db:
-                result = persist_validation_record(db, payload)
+                result = persist_validation_record(db, enriched_payload)
         except Exception as exc:
             logger.exception("Validation DB sync failed for record_id=%s: %s", record_id or "unknown", exc)
             db_sync_error = str(exc)
