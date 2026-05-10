@@ -157,6 +157,46 @@
     });
   };
 
+  ApiClient.prototype.getMatriculeConflicts = async function (status) {
+    var query = new URLSearchParams();
+    if (status) {
+      query.set('status', status);
+    }
+    var suffix = query.toString() ? ('?' + query.toString()) : '';
+    return this._request('/matricules/conflicts' + suffix);
+  };
+
+  ApiClient.prototype.applyPendingMatricules = async function (preview) {
+    var flag = typeof preview === 'boolean' ? preview : true;
+    return this._request('/matricules/pending/apply?preview=' + encodeURIComponent(String(flag)), {
+      method: 'POST',
+    });
+  };
+
+  ApiClient.prototype.getMatriculeConflictDetail = async function (conflictId) {
+    return this._request('/matricules/conflicts/' + encodeURIComponent(conflictId));
+  };
+
+  ApiClient.prototype.resolveMatriculeConflictChoose = async function (conflictId, payload) {
+    return this._request('/matricules/conflicts/' + encodeURIComponent(conflictId) + '/choose-matricule', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload || {}),
+    });
+  };
+
+  ApiClient.prototype.resolveMatriculeConflictMerge = async function (conflictId, payload) {
+    return this._request('/matricules/conflicts/' + encodeURIComponent(conflictId) + '/merge', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload || {}),
+    });
+  };
+
   ApiClient.prototype.getStudents = async function (params) {
     var p = params || {};
     var query = new URLSearchParams();
@@ -173,6 +213,16 @@
 
   ApiClient.prototype.getStudentById = async function (studentId) {
     return this._request('/students/' + encodeURIComponent(studentId));
+  };
+
+  ApiClient.prototype.getStudentProfile = async function (studentId, params) {
+    var p = params || {};
+    var query = new URLSearchParams();
+
+    if (p.academicYear) query.set('academic_year', p.academicYear);
+
+    var suffix = query.toString() ? ('?' + query.toString()) : '';
+    return this._request('/students/' + encodeURIComponent(studentId) + '/profile' + suffix);
   };
 
   global.DigitizationApiClient = ApiClient;

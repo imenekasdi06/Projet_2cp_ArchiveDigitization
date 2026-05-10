@@ -27,11 +27,19 @@ ENV_FILE = PROJECT_ROOT / "env.env"
 load_dotenv(ENV_FILE)
 
 
-DEFAULT_MODEL = "models/gemini-2.5-flash"
+# ── Model & extraction defaults ──────────────────────────────────────────────
+DEFAULT_MODEL = "gemini-3-flash-preview"
 DEFAULT_DPI = 200
-DEFAULT_MAX_RETRIES_PER_PAGE = 4
+DEFAULT_MAX_RETRIES_PER_PAGE = 5
 DEFAULT_KEY_COOLDOWN_SECONDS = 20
 PREPROCESS_ONLY_ENV_VALUES = {"1", "true", "yes", "on"}
+
+# ── Security: permission-denied report lives OUTSIDE the /tmp static route ───
+# The FastAPI app mounts PROJECT_ROOT/tmp as /tmp (public).
+# Writing sensitive reports there would make them fetchable via HTTP.
+# _LOGS_DIR is never mounted, so its contents are never served.
+PERMISSION_DENIED_KEYS_FILENAME = "permission_denied_keys.json"
+_LOGS_DIR = PROJECT_ROOT / "logs"
 
 logger = logging.getLogger(__name__)
 
@@ -377,18 +385,41 @@ class ApiKeyPool:
     def __init__(self, api_keys: list[str], cooldown_seconds: int = DEFAULT_KEY_COOLDOWN_SECONDS):
         cleaned = list(dict.fromkeys(k.strip() for k in api_keys if k and k.strip()))
         if not cleaned:
-            raise ValueError("No API keys provided. Set GEMINI_API_KEY or GEMINI_API_KEYS")
+            raise ValueError("No API keys provided. Set PREMIUM_KEY or GEMINI_API_KEYS in env.env")
         self._states = [_ApiKeyState(key=k, client=genai.Client(api_key=k)) for k in cleaned]
         self._cooldown_seconds = cooldown_seconds
         self._cursor = 0
+        self._permission_denied: dict[str, str] = {}
 
     @classmethod
     def from_environment(cls, cooldown_seconds: int = DEFAULT_KEY_COOLDOWN_SECONDS) -> "ApiKeyPool":
-        many_keys = os.getenv("GEMINI_API_KEYS", "").strip()
-        if many_keys:
-            return cls(many_keys.split(","), cooldown_seconds=cooldown_seconds)
-        one_key = os.getenv("GEMINI_API_KEY", "").strip()
-        return cls([one_key], cooldown_seconds=cooldown_seconds)
+        """Prefer PREMIUM_KEY, otherwise use GEMINI_API_KEYS from env.env.
+
+        The key is read once at call time and never stored anywhere except
+        inside genai.Client objects held in memory.  It is never logged,
+        never included in API responses, and never written to any file
+        (only the last-4-character suffix is written to the permission-denied
+        report, which lives in PROJECT_ROOT/logs/ — outside the /tmp static
+        route).
+        """
+        key = os.getenv("PREMIUM_KEY", "").strip()
+        if key:
+            return cls([key], cooldown_seconds=cooldown_seconds)
+
+        raw_keys = os.getenv("GEMINI_API_KEYS", "").strip()
+        if not raw_keys:
+            raise ValueError(
+                "PREMIUM_KEY is not set and GEMINI_API_KEYS is empty in env.env. "
+                "Add PREMIUM_KEY=your_key_here or GEMINI_API_KEYS=key1,key2"
+            )
+
+        keys = [k.strip() for k in re.split(r"[,;\n]+", raw_keys) if k.strip()]
+        if not keys:
+            raise ValueError(
+                "GEMINI_API_KEYS is set but contains no usable keys. "
+                "Use a comma-separated list: GEMINI_API_KEYS=key1,key2"
+            )
+        return cls(keys, cooldown_seconds=cooldown_seconds)
 
     def acquire(self) -> _ApiKeyState:
         now = time.time()
@@ -424,10 +455,23 @@ class ApiKeyPool:
         jitter = random.uniform(0.0, 1.5)
         state.cooldown_until = time.time() + backoff + jitter
 
-    def mark_permanent_failure(self, state: _ApiKeyState, reason: str) -> None:
+    def mark_permission_denied(self, state: _ApiKeyState, reason: str) -> None:
         state.disabled = True
         state.disabled_reason = reason
         state.cooldown_until = float("inf")
+        # Store only the last-4-char suffix — never the full key
+        suffix = state.key[-4:] if len(state.key) >= 4 else "***"
+        self._permission_denied[suffix] = reason
+
+    def permission_denied_report(self) -> list[dict[str, str]]:
+        """Returns only the last-4-char suffix of each disabled key, never the full value."""
+        rows: list[dict[str, str]] = []
+        for suffix, reason in self._permission_denied.items():
+            rows.append({"api_key_suffix": suffix, "reason": reason})
+        return rows
+
+    def active_key_count(self) -> int:
+        return sum(0 if state.disabled else 1 for state in self._states)
 
 
 def _clean_json(text: str) -> dict[str, Any] | None:
@@ -523,6 +567,22 @@ def _is_transient_error(exc: Exception) -> bool:
     return any(marker in text for marker in transient_markers)
 
 
+def _is_permission_denied_error(exc: Exception) -> bool:
+    text = str(exc).lower()
+    permission_markers = [
+        "permission denied",
+        "permission_denied",
+        "does not have permission",
+        "insufficient permissions",
+        "403",
+        "forbidden",
+        "unauthorized",
+        "invalid api key",
+        "api key not valid",
+    ]
+    return any(marker in text for marker in permission_markers)
+
+
 def _transient_failure_multiplier(exc: Exception) -> float:
     text = str(exc).lower()
     if any(marker in text for marker in ["429", "resource exhausted", "quota", "rate"]):
@@ -560,6 +620,33 @@ def _is_permanent_key_error(exc: Exception) -> bool:
         "api key expired",
     ]
     return any(marker in text for marker in permanent_markers)
+
+
+def _write_permission_denied_keys_report(run_dir: Path, key_pool: ApiKeyPool) -> str | None:
+    """Write permission-denied key suffixes to PROJECT_ROOT/logs/ — NOT to tmp/.
+
+    The /tmp directory is mounted as a public static route by FastAPI, so any
+    file written there is potentially fetchable over HTTP.  This report only
+    contains 4-char key suffixes (never full keys), but we still keep it out
+    of the public tree as a defence-in-depth measure.
+    """
+    rows = key_pool.permission_denied_report()
+    if not rows:
+        return None
+
+    # Use _LOGS_DIR (PROJECT_ROOT/logs/) instead of the extraction run_dir
+    log_subdir = _LOGS_DIR / run_dir.name
+    log_subdir.mkdir(parents=True, exist_ok=True)
+    path = log_subdir / PERMISSION_DENIED_KEYS_FILENAME
+
+    payload = {
+        "generated_at": datetime.now().isoformat(timespec="seconds"),
+        "count": len(rows),
+        # Rows contain only api_key_suffix (last 4 chars), never the full key
+        "keys": rows,
+    }
+    path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+    return str(path)
 
 
 def _render_pdf_pages(pdf_path: Path, output_dir: Path, dpi: int = DEFAULT_DPI) -> list[Path]:
@@ -645,17 +732,19 @@ def _extract_one_page(
 
             last_error = "model output was invalid JSON or failed validation"
             key_pool.mark_transient_failure(state)
-
+            time.sleep(min(2 ** (attempt - 1), 8))
+            continue
         except Exception as exc:
             last_error = str(exc)
-            if _is_permanent_key_error(exc):
-                key_pool.mark_permanent_failure(state, last_error)
+
+            if _is_permission_denied_error(exc) or _is_permanent_key_error(exc):
+                key_pool.mark_permission_denied(state, reason=last_error)
                 logger.warning(
-                    "Disabling Gemini API key ending with %s: %s",
+                    "API key ending …%s disabled due to permission error",
                     state.key[-4:] if len(state.key) >= 4 else "***",
-                    last_error,
                 )
                 continue
+
             if _is_transient_error(exc):
                 key_pool.mark_transient_failure(
                     state,
@@ -665,13 +754,10 @@ def _extract_one_page(
                     raise ExtractionCancelledError("Extraction stopped during page retries")
                 time.sleep(min(2 ** (attempt - 1), 12))
                 continue
-            return {
-                "status": "failed",
-                "attempt": attempt,
-                "api_key_suffix": state.key[-4:] if len(state.key) >= 4 else "***",
-                "result": None,
-                "error": last_error,
-            }
+
+            key_pool.mark_transient_failure(state)
+            time.sleep(min(2 ** (attempt - 1), 8))
+            continue
 
     return {
         "status": "failed",
@@ -702,6 +788,8 @@ def extract_pdf_with_page_mapping(
     run_dir = Path(output_root) / f"{pdf_path.stem}_{timestamp}"
     pages_dir = run_dir / "pages"
     run_dir.mkdir(parents=True, exist_ok=True)
+
+    key_pool: ApiKeyPool | None = None
 
     try:
         page_images = _render_pdf_pages(pdf_path, pages_dir, dpi=dpi)
@@ -813,6 +901,10 @@ def extract_pdf_with_page_mapping(
         }
         payload = anonymize_extraction_payload(payload)
 
+        denied_keys_file = _write_permission_denied_keys_report(run_dir, key_pool)
+        if denied_keys_file:
+            payload["permission_denied_keys_file"] = denied_keys_file
+
         (run_dir / "extraction_result.json").write_text(
             json.dumps(payload, ensure_ascii=False, indent=2),
             encoding="utf-8",
@@ -851,12 +943,18 @@ def extract_pdf_with_page_mapping(
         logger.info("Extraction cancelled for %s", pdf_path)
         raise
     except Exception as exc:
+        denied_keys_file: str | None = None
+        if key_pool is not None:
+            denied_keys_file = _write_permission_denied_keys_report(run_dir, key_pool)
+
         error_payload = {
             "file_path": str(pdf_path),
             "run_dir": str(run_dir),
             "pages_dir": str(pages_dir),
             "error": str(exc),
         }
+        if denied_keys_file:
+            error_payload["permission_denied_keys_file"] = denied_keys_file
         (run_dir / "extraction_error.json").write_text(
             json.dumps(error_payload, ensure_ascii=False, indent=2),
             encoding="utf-8",

@@ -120,6 +120,16 @@
       <span class="nav-label">Validation</span>
     </div>
     </a>
+<a href="MatriculeConflicts.html" style="text-decoration:none;">
+    <div class="nav-item" onclick="setActive(this)">
+      <svg fill="none" stroke="#266FA3" stroke-width="1.8" viewBox="0 0 24 24">
+        <path d="M12 9v4"/>
+        <path d="M12 17h.01"/>
+        <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+      </svg>
+      <span class="nav-label">Conflicts</span>
+    </div>
+</a>
 <a href="Statistics.html" style="text-decoration:none; ">
     <div class="nav-item" onclick="setActive(this)">
       <svg fill="none" stroke="#266FA3" stroke-width="1.8" viewBox="0 0 24 24">
@@ -414,11 +424,11 @@
               <svg width="20" height="20" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M20.2213 16.8438L22.2008 27.984C22.223 28.1151 22.2046 28.25 22.148 28.3704C22.0915 28.4908 21.9996 28.5911 21.8845 28.6579C21.7694 28.7247 21.6367 28.7547 21.5041 28.744C21.3715 28.7333 21.2453 28.6824 21.1424 28.5981L16.4647 25.0872C16.2389 24.9185 15.9646 24.8273 15.6827 24.8273C15.4009 24.8273 15.1265 24.9185 14.9007 25.0872L10.2152 28.5968C10.1124 28.681 9.98635 28.7318 9.85391 28.7425C9.72146 28.7532 9.58889 28.7233 9.4739 28.6567C9.35891 28.5901 9.26695 28.4901 9.2103 28.3699C9.15365 28.2497 9.13499 28.115 9.15683 27.984L11.1351 16.8438" stroke="#00A63E" stroke-width="2.61323" stroke-linecap="round" stroke-linejoin="round"/><path d="M15.6805 18.2946C20.0103 18.2946 23.5202 14.7847 23.5202 10.4549C23.5202 6.12519 20.0103 2.61523 15.6805 2.61523C11.3508 2.61523 7.84082 6.12519 7.84082 10.4549C7.84082 14.7847 11.3508 18.2946 15.6805 18.2946Z" stroke="#00A63E" stroke-width="2.61323" stroke-linecap="round" stroke-linejoin="round"/></svg>
               Best Promotion
             </div>
-            <div class="promo-year">1974-1978</div>
+            <div class="promo-year" id="bestPromoYear">-</div>
             <div class="promo-stats">
-              <div class="promo-stat"><span>Success Rate:</span><span class="stat-badge badge-green">100%</span></div>
-              <div class="promo-stat"><span>Avg Grade:</span><span class="stat-badge badge-green">14.6/20</span></div>
-              <div class="promo-stat"><span>Students:</span><span class="stat-badge badge-green">10</span></div>
+              <div class="promo-stat"><span>Success Rate:</span><span class="stat-badge badge-green" id="bestPromoSuccess">-</span></div>
+              <div class="promo-stat"><span>Avg Grade:</span><span class="stat-badge badge-green" id="bestPromoAvg">-</span></div>
+              <div class="promo-stat"><span>Students:</span><span class="stat-badge badge-green" id="bestPromoStudents">-</span></div>
             </div>
           </div>
           <div class="promo-card worst">
@@ -426,11 +436,11 @@
               <svg width="20" height="20" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M28.7454 22.2127L17.6391 11.1064L11.106 17.6395L2.61304 9.14648" stroke="#E7000B" stroke-width="2.61323" stroke-linecap="round" stroke-linejoin="round"/><path d="M20.9065 22.2128H28.7462V14.373" stroke="#E7000B" stroke-width="2.61323" stroke-linecap="round" stroke-linejoin="round"/></svg>
               Worst Promotion
             </div>
-            <div class="promo-year">1974-1978</div>
+            <div class="promo-year" id="worstPromoYear">-</div>
             <div class="promo-stats">
-              <div class="promo-stat"><span>Success Rate:</span><span class="stat-badge badge-red">100%</span></div>
-              <div class="promo-stat"><span>Avg Grade:</span><span class="stat-badge badge-red">14.6/20</span></div>
-              <div class="promo-stat"><span>Students:</span><span class="stat-badge badge-red">10</span></div>
+              <div class="promo-stat"><span>Success Rate:</span><span class="stat-badge badge-red" id="worstPromoSuccess">-</span></div>
+              <div class="promo-stat"><span>Avg Grade:</span><span class="stat-badge badge-red" id="worstPromoAvg">-</span></div>
+              <div class="promo-stat"><span>Students:</span><span class="stat-badge badge-red" id="worstPromoStudents">-</span></div>
             </div>
           </div>
         </div>
@@ -481,12 +491,12 @@
               <svg width="22" height="22" viewBox="0 0 29 30" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M14.4131 27.2645C21.0462 27.2645 26.4234 21.716 26.4234 14.8715C26.4234 8.02705 21.0462 2.47852 14.4131 2.47852C7.78003 2.47852 2.40283 8.02705 2.40283 14.8715C2.40283 21.716 7.78003 27.2645 14.4131 27.2645Z" stroke="#E7000B" stroke-width="2.44" stroke-linecap="round" stroke-linejoin="round"/><path d="M14.4137 22.3072C18.3936 22.3072 21.6199 18.978 21.6199 14.8714C21.6199 10.7647 18.3936 7.43555 14.4137 7.43555C10.4338 7.43555 7.20752 10.7647 7.20752 14.8714C7.20752 18.978 10.4338 22.3072 14.4137 22.3072Z" stroke="#E7000B" stroke-width="2.44" stroke-linecap="round" stroke-linejoin="round"/><path d="M14.4118 17.3498C15.7384 17.3498 16.8139 16.2401 16.8139 14.8712C16.8139 13.5023 15.7384 12.3926 14.4118 12.3926C13.0852 12.3926 12.0098 13.5023 12.0098 14.8712C12.0098 16.2401 13.0852 17.3498 14.4118 17.3498Z" stroke="#E7000B" stroke-width="2.44" stroke-linecap="round" stroke-linejoin="round"/></svg>
               Most Difficult Module
             </div>
-            <div class="promo-year" style="color:#dc2626;">SFSD</div>
-            <div style="color:#dc2626;font-size:15px;font-weight:600;margin-bottom:10px;">Structure fichiers</div>
+            <div class="promo-year" style="color:#dc2626;" id="hardModuleCode">-</div>
+            <div style="color:#dc2626;font-size:15px;font-weight:600;margin-bottom:10px;" id="hardModuleName">-</div>
             <div class="promo-stats">
-              <div class="promo-stat"><span style="color:#dc2626;">Avg Grade:</span><span class="stat-badge badge-red">13.3/20</span></div>
-              <div class="promo-stat"><span style="color:#dc2626;">Success Rate:</span><span class="stat-badge badge-red">100%</span></div>
-              <div class="promo-stat"><span style="color:#dc2626;">Dispersion:</span><span class="stat-badge badge-red">σ = 2.22</span></div>
+              <div class="promo-stat"><span style="color:#dc2626;">Avg Grade:</span><span class="stat-badge badge-red" id="hardModuleAvg">-</span></div>
+              <div class="promo-stat"><span style="color:#dc2626;">Success Rate:</span><span class="stat-badge badge-red" id="hardModuleSuccess">-</span></div>
+              <div class="promo-stat"><span style="color:#dc2626;">Dispersion:</span><span class="stat-badge badge-red" id="hardModuleDisp">-</span></div>
             </div>
           </div>
           <div class="promo-card best">
@@ -494,12 +504,12 @@
               <svg width="22" height="22" viewBox="0 0 29 30" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M18.5911 15.9727L20.4106 26.5389C20.431 26.6634 20.4141 26.7912 20.3622 26.9055C20.3102 27.0197 20.2257 27.1148 20.1199 27.1782C20.0141 27.2415 19.8922 27.27 19.7703 27.2598C19.6484 27.2497 19.5324 27.2014 19.4378 27.1214L15.1381 23.7914C14.9306 23.6314 14.6784 23.5449 14.4193 23.5449C14.1602 23.5449 13.9081 23.6314 13.7005 23.7914L9.3936 27.1202C9.2991 27.2 9.18325 27.2482 9.06151 27.2584C8.93976 27.2686 8.81791 27.2402 8.71221 27.177C8.60651 27.1139 8.52198 27.0189 8.46991 26.9049C8.41783 26.7909 8.40069 26.6633 8.42076 26.5389L10.2391 15.9727" stroke="#00A63E" stroke-width="2.44" stroke-linecap="round" stroke-linejoin="round"/><path d="M14.4147 17.3501C18.3945 17.3501 21.6209 14.021 21.6209 9.91432C21.6209 5.80764 18.3945 2.47852 14.4147 2.47852C10.4348 2.47852 7.2085 5.80764 7.2085 9.91432C7.2085 14.021 10.4348 17.3501 14.4147 17.3501Z" stroke="#00A63E" stroke-width="2.44" stroke-linecap="round" stroke-linejoin="round"/></svg>
               Easiest Module
             </div>
-            <div class="promo-year" style="color:#15803d;">ANG3</div>
-            <div style="color:#15803d;font-size:15px;font-weight:600;margin-bottom:10px;">Anglais3</div>
+            <div class="promo-year" style="color:#15803d;" id="easyModuleCode">-</div>
+            <div style="color:#15803d;font-size:15px;font-weight:600;margin-bottom:10px;" id="easyModuleName">-</div>
             <div class="promo-stats">
-              <div class="promo-stat"><span style="color:#15803d;">Avg Grade:</span><span class="stat-badge badge-green">14.8/20</span></div>
-              <div class="promo-stat"><span style="color:#15803d;">Success Rate:</span><span class="stat-badge badge-green">100%</span></div>
-              <div class="promo-stat"><span style="color:#15803d;">Dispersion:</span><span class="stat-badge badge-green">σ = 2.3</span></div>
+              <div class="promo-stat"><span style="color:#15803d;">Avg Grade:</span><span class="stat-badge badge-green" id="easyModuleAvg">-</span></div>
+              <div class="promo-stat"><span style="color:#15803d;">Success Rate:</span><span class="stat-badge badge-green" id="easyModuleSuccess">-</span></div>
+              <div class="promo-stat"><span style="color:#15803d;">Dispersion:</span><span class="stat-badge badge-green" id="easyModuleDisp">-</span></div>
             </div>
           </div>
         </div>
@@ -578,17 +588,17 @@
         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:16px;">
           <div class="promo-chart-card" style="padding:22px 24px;">
             <div style="font-size:13px;font-weight:500;color:#041f49;margin-bottom:16px;">Top Student</div>
-            <div style="font-size:22px;font-weight:700;color:#101828;margin-bottom:4px;">adel</div>
-            <div style="font-size:14px;font-weight:600;color:#9810fa;">18/20</div>
+            <div style="font-size:22px;font-weight:700;color:#101828;margin-bottom:4px;" id="studentTopName">-</div>
+            <div style="font-size:14px;font-weight:600;color:#9810fa;" id="studentTopAvg">-</div>
           </div>
           <div class="promo-chart-card" style="padding:22px 24px;">
             <div style="font-size:13px;font-weight:500;color:#041f49;margin-bottom:16px;">Top Promotion</div>
-            <div style="font-size:22px;font-weight:700;color:#101828;margin-bottom:4px;">1975-1979</div>
-            <div style="font-size:14px;color:#4a5565;">Best performer</div>
+            <div style="font-size:22px;font-weight:700;color:#101828;margin-bottom:4px;" id="studentTopPromo">-</div>
+            <div style="font-size:14px;color:#4a5565;" id="studentTopPromoHint">Best performer</div>
           </div>
           <div class="promo-chart-card" style="padding:22px 24px;">
             <div style="font-size:13px;font-weight:500;color:#041f49;margin-bottom:16px;">Total Ranked</div>
-            <div style="font-size:34px;font-weight:800;color:#101828;margin-bottom:4px;">150</div>
+            <div style="font-size:34px;font-weight:800;color:#101828;margin-bottom:4px;" id="studentTotalRanked">-</div>
             <div style="font-size:14px;color:#4a5565;">All students</div>
           </div>
           <div class="promo-chart-card" style="padding:22px 24px;display:flex;flex-direction:column;">
@@ -603,7 +613,7 @@
   </div><!-- /main -->
 </div><!-- /app -->
 
-<script src="../Js/Dashboard.js"></script>
+<script src="../Js/Dashboard.js?v=20260425"></script>
 
 </body>
 </html>

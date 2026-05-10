@@ -4,8 +4,8 @@ from datetime import datetime
 
 @dataclass(slots=True)
 class VariationNom:
-    id: int | None = None
-    etudiant_id: int | None = None
+    id: str | None = None
+    etudiant_id: str | None = None
     nom_canonique: str = ""
     variation: str = ""
     frequence: int = 1

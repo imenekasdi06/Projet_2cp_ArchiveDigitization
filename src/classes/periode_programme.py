@@ -4,10 +4,10 @@ from datetime import datetime
 
 @dataclass(slots=True)
 class PeriodeProgramme:
-    id: int | None = None
+    id: str | None = None
     libelle: str = ""
     ordre: int | None = None
-    programme_id: int | None = None
+    programme_id: str | None = None
     created_at: datetime | None = None
     updated_at: datetime | None = None
 

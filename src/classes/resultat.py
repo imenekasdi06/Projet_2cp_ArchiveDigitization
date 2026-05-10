@@ -4,9 +4,9 @@ from datetime import datetime
 
 @dataclass(slots=True)
 class Resultat:
-    id: int | None = None
-    inscriptionPer_id: int | None = None
-    module_id: int | None = None
+    id: str | None = None
+    inscriptionPer_id: str | None = None
+    module_id: str | None = None
     moy: float | None = None
     note_cc: float | None = None
     note_exam: float | None = None

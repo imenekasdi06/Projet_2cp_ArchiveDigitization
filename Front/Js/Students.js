@@ -3,6 +3,8 @@
   var currentPage = 1;
   var totalStudents = 0;
   var currentRows = [];
+  var currentProfileStudentId = null;
+  var suppressAcademicYearChange = false;
   var api = new window.DigitizationApiClient();
 
   function normalizeText(value) {
@@ -42,16 +44,168 @@
     return m[String(code || '').trim()] || String(code || '');
   }
 
-  function getAcademicYear(graduationYear) {
-    var year = Number(graduationYear);
-    if (!Number.isFinite(year) || year <= 1) return 'Academic Year: 1978-1979';
-    return 'Academic Year: ' + (year - 1) + '-' + year;
-  }
-
   function formatFormationLine(student) {
     var spec  = String(student.specialization || 'N/A').trim();
     var group = String(student.group || 'A').trim() || 'A';
     return 'Formation: ' + spec + ' - Group ' + group;
+  }
+
+  function formatNumber(value) {
+    var num = Number(value);
+    return Number.isFinite(num) ? num.toFixed(2) : 'N/A';
+  }
+
+  function escapeHtml(value) {
+    return String(value || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function buildGradeStatusClass(statusCode) {
+    return statusCode === 'validated' ? 'badge-admitted' : 'badge-failed';
+  }
+
+  function renderPeriods(periods) {
+    var container = document.getElementById('profilePeriodsContainer');
+    if (!container) return;
+
+    var list = Array.isArray(periods) ? periods : [];
+    if (!list.length) {
+      container.innerHTML = '<div style="padding:12px;color:#6B7280;">No semester data available for this academic year.</div>';
+      return;
+    }
+
+    container.innerHTML = list.map(function (period, index) {
+      var modules = Array.isArray(period.modules) ? period.modules : [];
+      var label = String(period.label || ('Semester ' + (index + 1)));
+      var isS1 = normalizeText(label) === 's1' || normalizeText(label).indexOf('1') !== -1;
+      var tableClass = isS1 ? 'modules-table semestre-1' : 'sem2-table';
+      var finalClass = isS1 ? 'sem1-final' : 'sem2-final';
+      var statusClass = isS1 ? 'sem1-status' : 'sem2-status';
+
+      var rowsHtml = modules.map(function (item) {
+        var statusLabel = String(item.status || 'N/A');
+        var statusCode = String(item.status_code || '').trim().toLowerCase();
+        var badgeClass = statusCode === 'validated' || statusCode === 'failed'
+          ? buildGradeStatusClass(statusCode)
+          : 'badge-retake';
+
+        return '<tr>' +
+          '<td><div class="mod-code">' + escapeHtml(item.module || 'N/A') + '</div></td>' +
+          '<td><div class="mod-subject">' + escapeHtml(item.subject || 'N/A') + '</div></td>' +
+          '<td>' + escapeHtml(item.coef == null ? 'N/A' : String(item.coef)) + '</td>' +
+          '<td class="mod-final ' + finalClass + '">' + escapeHtml(formatNumber(item.final)) + '</td>' +
+          '<td class="' + statusClass + '"><span class="status-badge ' + badgeClass + '">' + escapeHtml(statusLabel) + '</span></td>' +
+          '</tr>';
+      }).join('');
+
+      if (!rowsHtml) {
+        rowsHtml = '<tr><td colspan="5" style="text-align:center;padding:12px;color:#6B7280;">No modules found for this semester.</td></tr>';
+      }
+
+      return '<div class="semester-section">' +
+        '<div class="sem-title-row">' +
+          '<div class="sem-title">' + escapeHtml(label) + '</div>' +
+          '<div class="sem-count">(' + modules.length + ' modules)</div>' +
+        '</div>' +
+        '<table class="' + tableClass + '">' +
+          '<thead><tr>' +
+            '<th>Module</th><th>Subject</th><th>Coef.</th>' +
+            '<th class="' + finalClass + '">Final</th>' +
+            '<th class="' + statusClass + '">Status</th>' +
+          '</tr></thead>' +
+          '<tbody>' + rowsHtml + '</tbody>' +
+        '</table>' +
+      '</div>';
+    }).join('');
+  }
+
+  function setAcademicYearOptions(years, selectedYear) {
+    var select = document.getElementById('academicYearSelect');
+    var valueEl = document.getElementById('academicYearValue');
+    if (!select || !valueEl) return;
+
+    var options = Array.isArray(years) ? years : [];
+    suppressAcademicYearChange = true;
+
+    if (!options.length) {
+      select.innerHTML = '<option value="">N/A</option>';
+      select.value = '';
+      valueEl.textContent = 'N/A';
+      suppressAcademicYearChange = false;
+      return;
+    }
+
+    select.innerHTML = options.map(function (year) {
+      var y = String(year || '').trim();
+      return '<option value="' + escapeHtml(y) + '">' + escapeHtml(y) + '</option>';
+    }).join('');
+
+    if (selectedYear && options.indexOf(selectedYear) !== -1) {
+      select.value = selectedYear;
+    } else {
+      select.value = options[options.length - 1];
+    }
+
+    valueEl.textContent = select.value || 'N/A';
+    suppressAcademicYearChange = false;
+  }
+
+  function applyProfileData(profile) {
+    var data = profile || {};
+
+    var mat = String(data.matricule || 'N/A');
+    var matNum = mat.replace('/', '');
+    var spec = String(data.specialization || 'N/A').trim();
+    var jury = String(data.jury_decision || 'N/A');
+    var juryLabel = formatJuryLabel(jury);
+    var graduationStatus = String(data.graduation_status || 'N/A');
+
+    var matriculeEl = document.getElementById('prof-matricule');
+    var nameEl = document.getElementById('prof-name');
+    var diplomaEl = document.getElementById('prof-diploma');
+    var specEl = document.getElementById('prof-spec');
+    var resultEl = document.getElementById('prof-result');
+    var yearEl = document.getElementById('prof-year');
+    var academicLevelEl = document.getElementById('academicYearLevelValue');
+    var formationLineEl = document.getElementById('prof-formation-line');
+    var juryBadgeEl = document.getElementById('prof-jury-badge');
+    var graduationStatusEl = document.getElementById('prof-graduation-status');
+    var yearlyAverageEl = document.getElementById('prof-yearly-average');
+    var yearlyRankEl = document.getElementById('prof-yearly-rank');
+    var noteDeStageEl = document.getElementById('prof-note-de-stage');
+    var retakeEl = document.getElementById('prof-retake');
+
+    if (matriculeEl) matriculeEl.textContent = matNum;
+    if (nameEl) nameEl.textContent = (data.last_name || '') + ' ' + (data.first_name || '');
+    if (diplomaEl) diplomaEl.textContent = 'Ingenieur en Informatique';
+    if (specEl) specEl.textContent = spec + (specName(spec) !== spec ? ' - ' + specName(spec) : '');
+    if (resultEl) resultEl.textContent = String(data.overall_result || ('Ingenieur en Informatique - ' + spec));
+    if (yearEl) yearEl.textContent = String(data.graduation_year || 'N/A');
+    if (academicLevelEl) academicLevelEl.textContent = String(data.selected_level || 'N/A');
+    if (formationLineEl) formationLineEl.textContent = String(data.formation_line || formatFormationLine(data));
+    if (yearlyAverageEl) yearlyAverageEl.textContent = formatNumber(data.yearly_average);
+    if (yearlyRankEl) yearlyRankEl.textContent = data.yearly_rank == null ? 'N/A' : String(data.yearly_rank);
+    if (noteDeStageEl) noteDeStageEl.textContent = data.note_de_stage == null ? 'N/A' : String(data.note_de_stage);
+    if (retakeEl) retakeEl.textContent = data.retake ? 'Yes' : 'No';
+
+    if (juryBadgeEl) {
+      juryBadgeEl.textContent = juryLabel;
+      juryBadgeEl.classList.remove('badge-admitted', 'badge-retake');
+      juryBadgeEl.classList.add(buildStatusClass(jury));
+    }
+
+    if (graduationStatusEl) {
+      graduationStatusEl.textContent = graduationStatus;
+      graduationStatusEl.classList.remove('badge-admitted', 'badge-retake');
+      graduationStatusEl.classList.add(normalizeText(graduationStatus) === 'graduated' ? 'badge-admitted' : 'badge-retake');
+    }
+
+    setAcademicYearOptions(data.academic_years || [], data.selected_academic_year || '');
+    renderPeriods(data.periods || []);
   }
 
   function getSearchValue() {
@@ -140,8 +294,8 @@
     tbody.onclick = function (event) {
       var trigger = event.target.closest('[data-id]');
       if (!trigger) return;
-      var id = Number(trigger.getAttribute('data-id'));
-      if (!Number.isFinite(id)) return;
+      var id = String(trigger.getAttribute('data-id') || '').trim();
+      if (!id) return;
       viewProfile(id);
     };
   }
@@ -193,66 +347,54 @@
     }
   }
 
+  async function loadProfile(studentId, academicYear) {
+    var container = document.getElementById('profilePeriodsContainer');
+    if (container) {
+      container.innerHTML = '<div style="padding:12px;color:#6B7280;">Loading profile...</div>';
+    }
+
+    var payload = {};
+    if (academicYear) payload.academicYear = academicYear;
+    var profile = await api.getStudentProfile(studentId, payload);
+    applyProfileData(profile);
+  }
+
   async function viewProfile(studentId) {
-    var student = currentRows.find(function (item) {
-      return Number(item.student_id) === Number(studentId);
-    });
-
-    if (!student) {
-      try {
-        student = await api.getStudentById(studentId);
-      } catch (_err) {
-        alert('Unable to load student profile details.');
-        return;
-      }
+    currentProfileStudentId = String(studentId || '').trim();
+    if (!currentProfileStudentId) {
+      alert('Invalid student id');
+      return;
     }
 
-    var mat      = String(student.matricule || 'N/A');
-    var matNum   = mat.replace('/', '');
-    var spec     = String(student.specialization || 'N/A').trim();
-    var diplomaRaw = String(student.diploma || 'Ingenieur').trim();
-    var diplomaFull = normalizeText(diplomaRaw) === 'ingenieur'
-      ? 'Ingenieur en Informatique'
-      : diplomaRaw;
-    var jury      = String(student.jury_decision || 'Admis');
-    var juryLabel = formatJuryLabel(jury);
-
-    var matriculeEl       = document.getElementById('prof-matricule');
-    var nameEl            = document.getElementById('prof-name');
-    var diplomaEl         = document.getElementById('prof-diploma');
-    var specEl            = document.getElementById('prof-spec');
-    var resultEl          = document.getElementById('prof-result');
-    var yearEl            = document.getElementById('prof-year');
-    var yearHeaderEl      = document.getElementById('prof-year-header');
-    var formationLineEl   = document.getElementById('prof-formation-line');
-    var juryBadgeEl       = document.getElementById('prof-jury-badge');
-    var graduationStatusEl = document.getElementById('prof-graduation-status');
-
-    if (matriculeEl)     matriculeEl.textContent = matNum;
-    if (nameEl)          nameEl.textContent = (student.last_name || '') + ' ' + (student.first_name || '');
-    if (diplomaEl)       diplomaEl.textContent = diplomaFull;
-    if (specEl)          specEl.textContent = spec + (specName(spec) !== spec ? ' - ' + specName(spec) : '');
-    if (resultEl)        resultEl.textContent = diplomaFull + ' - ' + spec;
-    if (yearEl)          yearEl.textContent = String(student.graduation || 'N/A');
-    if (yearHeaderEl)    yearHeaderEl.textContent = getAcademicYear(student.graduation);
-    if (formationLineEl) formationLineEl.textContent = formatFormationLine(student);
-
-    if (juryBadgeEl) {
-      juryBadgeEl.textContent = juryLabel;
-      juryBadgeEl.classList.remove('badge-admitted', 'badge-retake');
-      juryBadgeEl.classList.add(buildStatusClass(jury));
-    }
-
-    if (graduationStatusEl) {
-      graduationStatusEl.textContent = normalizeText(jury) === 'admis' ? 'Graduated' : 'Retake';
-      graduationStatusEl.classList.remove('badge-admitted', 'badge-retake');
-      graduationStatusEl.classList.add(buildStatusClass(jury));
+    try {
+      await loadProfile(currentProfileStudentId);
+    } catch (_err) {
+      alert('Unable to load student profile details.');
+      return;
     }
 
     var studentsPage = document.getElementById('page-students');
-    var profilePage  = document.getElementById('page-profile');
+    var profilePage = document.getElementById('page-profile');
     if (studentsPage) studentsPage.classList.remove('active');
-    if (profilePage)  profilePage.classList.add('active');
+    if (profilePage) profilePage.classList.add('active');
+  }
+
+  async function openProfileFromQuery() {
+    var search = window.location && window.location.search ? window.location.search : '';
+    if (!search) return;
+
+    var params = new URLSearchParams(search);
+    var studentId = String(params.get('student_id') || '').trim();
+    if (!studentId) return;
+
+    try {
+      await viewProfile(studentId);
+    } finally {
+      if (window.history && window.history.replaceState) {
+        var cleanUrl = window.location.pathname;
+        window.history.replaceState({}, document.title, cleanUrl);
+      }
+    }
   }
 
   function showStudentsList() {
@@ -319,7 +461,15 @@
     academicYearSelect.dataset.bound = 'true';
     syncAcademicYear();
 
-    academicYearSelect.addEventListener('change', syncAcademicYear);
+    academicYearSelect.addEventListener('change', async function () {
+      syncAcademicYear();
+      if (suppressAcademicYearChange || !currentProfileStudentId) return;
+      try {
+        await loadProfile(currentProfileStudentId, academicYearSelect.value);
+      } catch (_err) {
+        alert('Unable to load selected academic year.');
+      }
+    });
     academicYearSelect.addEventListener('click',  function (e) { e.stopPropagation(); });
 
     if (academicYearCard) {
@@ -337,17 +487,8 @@
 
   function setupTranscriptExport() {
     var exportBtn = document.querySelector('.transcript-btn');
-    if (!exportBtn || exportBtn.dataset.bound === 'true') return;
-
-    exportBtn.dataset.bound = 'true';
-    exportBtn.addEventListener('click', function () {
-      var currentTitle = document.title;
-      document.title = 'Academic Transcript';
-      window.print();
-      setTimeout(function () {
-        document.title = currentTitle;
-      }, 300);
-    });
+    if (!exportBtn) return;
+    exportBtn.style.display = 'none';
   }
 
   function filterTable() {
@@ -379,4 +520,5 @@
   setupAcademicYearSelect();
   setupTranscriptExport();
   loadStudents();
+  openProfileFromQuery();
 })();
