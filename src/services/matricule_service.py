@@ -25,7 +25,7 @@ from src.Database.models import (
 
 PENDING_MATRICULES_FILE = Path("tmp/pending_matricules.jsonl")
 MATRICULE_CONFLICTS_FILE = Path("tmp/matricule_conflicts.jsonl")
-PERMANENT_MATRICULE_RE = re.compile(r"^00(?P<yy>\d{2})/(?P<rank>\d{4})$")
+PERMANENT_MATRICULE_RE = re.compile(r"^(?:00)?(?P<yy>\d{2})/(?P<rank>\d{4})$")
 
 
 def _to_iso_z(value: datetime | None) -> str | None:
@@ -180,8 +180,14 @@ def find_student_by_identity(
 
 
 def _next_permanent_matricule(db: Session, *, yy: str) -> str:
-    prefix = f"00{yy}/"
-    rows = db.query(Etudiant.matricule).filter(Etudiant.matricule.like(f"{prefix}%")).all()
+    prefix = f"{yy}/"
+    legacy_prefix = f"00{yy}/"
+    rows = db.query(Etudiant.matricule).filter(
+        or_(
+            Etudiant.matricule.like(f"{prefix}%"),
+            Etudiant.matricule.like(f"{legacy_prefix}%"),
+        )
+    ).all()
     max_rank = 0
 
     for row in rows:
@@ -196,8 +202,10 @@ def _next_permanent_matricule(db: Session, *, yy: str) -> str:
             max_rank = rank
 
     for offset in range(1, 10000):
-        candidate = f"00{yy}/{max_rank + offset:04d}"
-        if not _matricule_exists(db, candidate):
+        rank = max_rank + offset
+        candidate = f"{yy}/{rank:04d}"
+        legacy = f"00{yy}/{rank:04d}"
+        if not _matricule_exists(db, candidate) and not _matricule_exists(db, legacy):
             return candidate
 
     raise RuntimeError("Failed to allocate unique permanent matricule")

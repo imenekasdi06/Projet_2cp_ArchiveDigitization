@@ -20,7 +20,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy import MetaData, Table, and_, delete as sa_delete, func, inspect, text
+from sqlalchemy import MetaData, Table, and_, delete as sa_delete, func, inspect, text, or_
 from sqlalchemy.orm import selectinload
 
 from src.Backend.extraction_service import ExtractionCancelledError, extract_pdf_with_page_mapping_async
@@ -445,6 +445,42 @@ def _as_bool(value: Any) -> bool:
     if value is None:
         return False
     return str(value).strip().lower() in {"1", "true", "yes", "on", "doctorat", "doctoral"}
+
+
+_PERMANENT_MATRICULE_RE = re.compile(r"^(?:00)?(?P<yy>\d{2})/(?P<rank>\d{4})$")
+
+
+def _next_available_permanent_matricule(db, *, yy: str) -> str:
+    prefix = f"{yy}/"
+    legacy_prefix = f"00{yy}/"
+    rows = db.query(Etudiant.matricule).filter(
+        or_(
+            Etudiant.matricule.like(f"{prefix}%"),
+            Etudiant.matricule.like(f"{legacy_prefix}%"),
+        )
+    ).all()
+    max_rank = 0
+
+    for row in rows:
+        value = str(row[0] or "").strip()
+        match = _PERMANENT_MATRICULE_RE.match(value)
+        if not match:
+            continue
+        if match.group("yy") != yy:
+            continue
+        rank = int(match.group("rank"))
+        if rank > max_rank:
+            max_rank = rank
+
+    for offset in range(1, 10000):
+        rank = max_rank + offset
+        candidate = f"{yy}/{rank:04d}"
+        legacy = f"00{yy}/{rank:04d}"
+        exists = db.query(Etudiant.id).filter(or_(Etudiant.matricule == candidate, Etudiant.matricule == legacy)).first()
+        if exists is None:
+            return candidate
+
+    raise RuntimeError("Failed to allocate unique permanent matricule")
 
 
 def _serialize_programme(programme: Programme) -> dict[str, Any]:
@@ -2448,6 +2484,26 @@ async def get_pending_matricule_conflicts() -> dict:
         "total_pending": report.get("total_pending", 0),
         "conflicts_count": report.get("conflicts_count", 0),
         "conflicts": report.get("conflicts", []),
+    }
+
+
+@app.post("/matricules/generate")
+async def generate_matricule_candidate(payload: dict = Body(default={})) -> dict:
+    raw_year = str((payload or {}).get("year_token") or "").strip()
+    year_token = raw_year or datetime.utcnow().strftime("%y")
+    if not re.fullmatch(r"\d{2}", year_token):
+        raise HTTPException(status_code=400, detail="year_token must be a 2-digit value like '26'")
+
+    with get_session() as db:
+        try:
+            matricule = _next_available_permanent_matricule(db, yy=year_token)
+        except RuntimeError as exc:
+            raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+    return {
+        "status": "ok",
+        "matricule": matricule,
+        "year_token": year_token,
     }
 
 
