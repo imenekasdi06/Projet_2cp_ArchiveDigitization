@@ -3424,6 +3424,117 @@ async def delete_matiere(matiere_id: str) -> dict:
     return {"status": "ok", "deleted_id": str(matiere_uuid)}
 
 
+@app.get("/exports/filters")
+async def export_filters(
+    programme_code: str | None = Query(default=None),
+    academic_year: str | None = Query(default=None),
+    annee_etude: str | None = Query(default=None),
+) -> dict[str, Any]:
+    programme_value = str(programme_code or "").strip().lower() or None
+    academic_value = str(academic_year or "").strip().lower() or None
+    annee_value = str(annee_etude or "").strip().lower() or None
+
+    def _matches_programme(formation: Formation | None, expected: str | None) -> bool:
+        if not expected:
+            return True
+        programme = formation.programme if formation else None
+        code = str(programme.code or "").strip().lower() if programme else ""
+        return code == expected
+
+    def _matches_academic_year(formation: Formation | None, expected: str | None) -> bool:
+        if not expected:
+            return True
+        annee_univ = formation.annee_universitaire if formation else None
+        label = str(annee_univ.annee or "").strip().lower() if annee_univ else ""
+        range_label = _format_academic_year(annee_univ).strip().lower() if annee_univ else ""
+        return expected in {label, range_label}
+
+    def _matches_annee_etude(formation: Formation | None, expected: str | None) -> bool:
+        if not expected:
+            return True
+        annee_univ = formation.annee_universitaire if formation else None
+        label = str(annee_univ.annee or "").strip().lower() if annee_univ else ""
+        return expected in label
+
+    with get_session() as db:
+        formations = (
+            db.query(Formation)
+            .options(selectinload(Formation.programme), selectinload(Formation.annee_universitaire))
+            .all()
+        )
+
+        programme_candidates = [
+            formation
+            for formation in formations
+            if _matches_academic_year(formation, academic_value)
+            and _matches_annee_etude(formation, annee_value)
+        ]
+        academic_candidates = [
+            formation
+            for formation in formations
+            if _matches_programme(formation, programme_value)
+            and _matches_annee_etude(formation, annee_value)
+        ]
+        annee_candidates = [
+            formation
+            for formation in formations
+            if _matches_programme(formation, programme_value)
+            and _matches_academic_year(formation, academic_value)
+        ]
+
+        programme_map: dict[str, str] = {}
+        for formation in programme_candidates:
+            programme = formation.programme
+            if not programme:
+                continue
+            code = str(programme.code or "").strip()
+            title = str(programme.titre or "").strip()
+            if not code:
+                continue
+            if code not in programme_map:
+                programme_map[code] = title
+
+        programme_items = [
+            {"code": code, "title": programme_map[code]}
+            for code in sorted(programme_map.keys())
+        ]
+
+        academic_years: list[str] = []
+        annee_etudes: list[str] = []
+        seen_years: set[str] = set()
+        seen_etudes: set[str] = set()
+
+        for formation in academic_candidates:
+            annee_univ = formation.annee_universitaire
+            range_label = _format_academic_year(annee_univ)
+            if range_label and range_label != "N/A" and range_label not in seen_years:
+                seen_years.add(range_label)
+                academic_years.append(range_label)
+
+        for formation in annee_candidates:
+            annee_univ = formation.annee_universitaire
+            label = str(annee_univ.annee or "").strip() if annee_univ else ""
+            if label and label not in seen_etudes:
+                seen_etudes.add(label)
+                annee_etudes.append(label)
+
+        def _annee_sort_key(value: str) -> tuple[int, int, str]:
+            match = re.search(r"\d+", value)
+            if match:
+                return (0, int(match.group(0)), value)
+            return (1, 0, value)
+
+        academic_years.sort(key=_annee_sort_key)
+        annee_etudes.sort(key=_annee_sort_key)
+
+    return {
+        "status": "ok",
+        "programmes": programme_items,
+        "academic_years": academic_years,
+        "annee_etudes": annee_etudes,
+    }
+
+
 @app.post("/exports/matieres")
 async def export_matieres_file(payload: dict = Body(default_factory=dict)) -> dict:
     exports_root = PROJECT_ROOT / "tmp" / "exports"
