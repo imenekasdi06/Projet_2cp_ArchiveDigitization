@@ -151,6 +151,13 @@
     </div>
 </a>
     <div class="sidebar-spacer"></div>
+    <div class="sidebar-user">
+      <div class="sidebar-avatar">AD</div>
+      <div class="sidebar-user-info">
+        <div class="sidebar-user-name">Admin User</div>
+        <div class="sidebar-user-role">Administrator</div>
+      </div>
+    </div>
   </div>
 
   <!-- MAIN -->
@@ -259,7 +266,7 @@
       <div class="panel active" id="panel-0">
       <div>
         <div class="panel-title">Global Overview</div>
-        <div class="panel-sub">Comprehensive statistics across all promotions (1974-1988)</div>
+        <div class="panel-sub">Comprehensive statistics from backend data</div>
       </div>
 
       <!-- Stat Cards -->
@@ -279,8 +286,8 @@
             </div>
           </div>
           <div>
-            <div class="stat-value" style="color:#041f49; font-size:36px; font-weight:800;">10 000</div>
-            <div class="stat-sub" style="color:#5a6a80; font-size:13px;">Across 11 promotions</div>
+            <div class="stat-value" style="color:#041f49; font-size:36px; font-weight:800;">--</div>
+            <div class="stat-sub" style="color:#5a6a80; font-size:13px;">Waiting for backend data</div>
           </div>
         </div>
 
@@ -297,8 +304,8 @@
             </div>
           </div>
           <div>
-            <div class="stat-value" style="color:#7c00d4; font-size:36px; font-weight:800;">11</div>
-            <div class="stat-sub" style="color:#7c00d4; font-size:13px; opacity:0.8;">~909.09 students/promo</div>
+            <div class="stat-value" style="color:#7c00d4; font-size:36px; font-weight:800;">--</div>
+            <div class="stat-sub" style="color:#7c00d4; font-size:13px; opacity:0.8;">Waiting for backend data</div>
           </div>
         </div>
 
@@ -314,8 +321,8 @@
             </div>
           </div>
           <div>
-            <div class="stat-value" style="color:#008032; font-size:36px; font-weight:800;">122</div>
-            <div class="stat-sub" style="color:#008032; font-size:13px; opacity:0.85;">+1,22% success rate</div>
+            <div class="stat-value" style="color:#008032; font-size:36px; font-weight:800;">--</div>
+            <div class="stat-sub" style="color:#008032; font-size:13px; opacity:0.85;">Waiting for backend data</div>
           </div>
         </div>
 
@@ -332,8 +339,8 @@
             </div>
           </div>
           <div>
-            <div class="stat-value" style="color:#cc0010; font-size:36px; font-weight:800;">9 878</div>
-            <div class="stat-sub" style="color:#cc0010; font-size:13px; opacity:0.85;">98,78% failure rate</div>
+            <div class="stat-value" style="color:#cc0010; font-size:36px; font-weight:800;">--</div>
+            <div class="stat-sub" style="color:#cc0010; font-size:13px; opacity:0.85;">Waiting for backend data</div>
           </div>
         </div>
 
@@ -343,33 +350,33 @@
       <div class="metric-grid">
         <div class="card metric-card">
           <div class="metric-title">Graduation Rate</div>
-          <div class="metric-value" style="color:#55b5ff;">1,22%</div>
+          <div class="metric-value" style="color:#55b5ff;">--</div>
           <div class="metric-sub">Overall success rate</div>
         </div>
         <div class="card metric-card">
           <div class="metric-title">Failure Rate</div>
-          <div class="metric-value" style="color:#e7000b;">98,78%</div>
+          <div class="metric-value" style="color:#e7000b;">--</div>
           <div class="metric-sub">Overall failure rate</div>
         </div>
         <div class="card metric-card">
           <div class="metric-title">Avg Final Grade</div>
-          <div class="metric-value" style="color:#155dfc;">11,5/20</div>
+          <div class="metric-value" style="color:#155dfc;">--</div>
           <div class="metric-sub">Global average</div>
         </div>
         <div class="card metric-card">
           <div class="metric-title">Median Grade</div>
-          <div class="metric-value" style="color:#041f49;">15,2/20</div>
+          <div class="metric-value" style="color:#041f49;">--</div>
           <div class="metric-sub">Median final grade</div>
         </div>
         <div class="card metric-card">
           <div class="metric-title">Std Deviation</div>
-          <div class="metric-value" style="color:#041f49;">1,78</div>
+          <div class="metric-value" style="color:#041f49;">--</div>
           <div class="metric-sub">Grade dispersion</div>
         </div>
         <div class="card metric-card">
           <div class="metric-title">Documents</div>
-          <div class="metric-value" style="color:#00a63e;">5</div>
-          <div class="metric-sub">2 validated</div>
+          <div class="metric-value" style="color:#00a63e;">--</div>
+          <div class="metric-sub">Waiting for backend data</div>
         </div>
       </div>
 
@@ -601,7 +608,8 @@
   </div><!-- /main -->
 </div><!-- /app -->
 
-<script src="../Js/Dashboard.js?v=20260425"></script>
+<script src="../Js/apiClient.js?v=20260510"></script>
+<script src="../Js/Dashboard.js?v=20260510"></script>
 
 </body>
 </html>
