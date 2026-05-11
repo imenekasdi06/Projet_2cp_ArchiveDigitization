@@ -107,6 +107,171 @@ function simulateImport() {
       alert('Import failed: ' + String(err && err.message ? err.message : err));
     });
 }
+
+function setSelectLoading(el, label) {
+  if (!el) return;
+  el.innerHTML = '';
+  var opt = document.createElement('option');
+  opt.value = '';
+  opt.textContent = label;
+  opt.disabled = true;
+  opt.selected = true;
+  el.appendChild(opt);
+}
+
+function fillExportSelect(el, items, allLabel, getLabel, getValue) {
+  if (!el) return;
+  el.innerHTML = '';
+  var optAll = document.createElement('option');
+  optAll.value = '';
+  optAll.textContent = allLabel;
+  el.appendChild(optAll);
+
+  if (!Array.isArray(items) || items.length === 0) {
+    var optEmpty = document.createElement('option');
+    optEmpty.value = '';
+    optEmpty.textContent = 'No data';
+    optEmpty.disabled = true;
+    el.appendChild(optEmpty);
+    return;
+  }
+
+  var labelFn = getLabel || function(item) { return String(item); };
+  var valueFn = getValue || function(item) { return String(item); };
+
+  items.forEach(function(item) {
+    var value = valueFn(item);
+    if (value === null || value === undefined || value === '') return;
+    var opt = document.createElement('option');
+    opt.value = value;
+    opt.textContent = labelFn(item);
+    el.appendChild(opt);
+  });
+}
+
+function exportSelectHasValue(el, value) {
+  if (!el || value === null || value === undefined || value === '') return false;
+  for (var i = 0; i < el.options.length; i++) {
+    if (el.options[i].value === value) return true;
+  }
+  return false;
+}
+
+function buildExportFiltersQuery(filters) {
+  var parts = [];
+  if (filters.programme_code) parts.push('programme_code=' + encodeURIComponent(filters.programme_code));
+  if (filters.academic_year) parts.push('academic_year=' + encodeURIComponent(filters.academic_year));
+  if (filters.annee_etude) parts.push('annee_etude=' + encodeURIComponent(filters.annee_etude));
+  return parts.length ? ('?' + parts.join('&')) : '';
+}
+
+var exportFiltersUpdating = false;
+
+function applyExportFilters(payload, current) {
+  var programmeEl = document.getElementById('exportProgrammeCode');
+  var academicYearEl = document.getElementById('exportAcademicYear');
+  var anneeEtudeEl = document.getElementById('exportAnneeEtude');
+  if (!programmeEl || !academicYearEl || !anneeEtudeEl) return false;
+
+  var programmes = payload && Array.isArray(payload.programmes) ? payload.programmes : [];
+  var academicYears = payload && Array.isArray(payload.academic_years) ? payload.academic_years : [];
+  var anneeEtudes = payload && Array.isArray(payload.annee_etudes) ? payload.annee_etudes : [];
+
+  fillExportSelect(
+    programmeEl,
+    programmes,
+    'All programmes',
+    function(item) {
+      var code = String(item.code || '').trim();
+      var title = String(item.title || '').trim();
+      return title ? (code + ' - ' + title) : code;
+    },
+    function(item) {
+      return String(item.code || '').trim();
+    }
+  );
+  fillExportSelect(academicYearEl, academicYears, 'All academic years');
+  fillExportSelect(anneeEtudeEl, anneeEtudes, 'All levels');
+
+  var changed = false;
+  if (current.programme_code && exportSelectHasValue(programmeEl, current.programme_code)) {
+    programmeEl.value = current.programme_code;
+  } else if (programmeEl.value !== '') {
+    programmeEl.value = '';
+    if (current.programme_code) changed = true;
+  }
+
+  if (current.academic_year && exportSelectHasValue(academicYearEl, current.academic_year)) {
+    academicYearEl.value = current.academic_year;
+  } else if (academicYearEl.value !== '') {
+    academicYearEl.value = '';
+    if (current.academic_year) changed = true;
+  }
+
+  if (current.annee_etude && exportSelectHasValue(anneeEtudeEl, current.annee_etude)) {
+    anneeEtudeEl.value = current.annee_etude;
+  } else if (anneeEtudeEl.value !== '') {
+    anneeEtudeEl.value = '';
+    if (current.annee_etude) changed = true;
+  }
+
+  return changed;
+}
+
+function updateExportFilters() {
+  if (exportFiltersUpdating) return;
+  var programmeEl = document.getElementById('exportProgrammeCode');
+  var academicYearEl = document.getElementById('exportAcademicYear');
+  var anneeEtudeEl = document.getElementById('exportAnneeEtude');
+  if (!programmeEl || !academicYearEl || !anneeEtudeEl) return;
+
+  var filters = {
+    programme_code: programmeEl.value ? programmeEl.value.trim() : '',
+    academic_year: academicYearEl.value ? academicYearEl.value.trim() : '',
+    annee_etude: anneeEtudeEl.value ? anneeEtudeEl.value.trim() : ''
+  };
+
+  exportFiltersUpdating = true;
+  var apiBaseUrl = getApiBaseUrlDashboard();
+  fetch(apiBaseUrl + '/exports/filters' + buildExportFiltersQuery(filters))
+    .then(function(res) {
+      if (!res.ok) throw new Error('filters failed: ' + res.status);
+      return res.json();
+    })
+    .then(function(payload) {
+      var changed = applyExportFilters(payload, filters);
+      exportFiltersUpdating = false;
+      if (changed) updateExportFilters();
+    })
+    .catch(function(err) {
+      exportFiltersUpdating = false;
+      console.error('Export filters failed:', err);
+    });
+}
+
+function loadExportFilters() {
+  var programmeEl = document.getElementById('exportProgrammeCode');
+  var academicYearEl = document.getElementById('exportAcademicYear');
+  var anneeEtudeEl = document.getElementById('exportAnneeEtude');
+  if (!programmeEl || !academicYearEl || !anneeEtudeEl) return;
+
+  setSelectLoading(programmeEl, 'Loading programmes...');
+  setSelectLoading(academicYearEl, 'Loading academic years...');
+  setSelectLoading(anneeEtudeEl, 'Loading levels...');
+
+  if (!programmeEl.dataset.bound) {
+    programmeEl.dataset.bound = '1';
+    academicYearEl.dataset.bound = '1';
+    anneeEtudeEl.dataset.bound = '1';
+
+    programmeEl.addEventListener('change', updateExportFilters);
+    academicYearEl.addEventListener('change', updateExportFilters);
+    anneeEtudeEl.addEventListener('change', updateExportFilters);
+  }
+
+  updateExportFilters();
+}
+
 function simulateGenerate(exportType) {
   var endpointMap = {
     matieres: { endpoint: '/exports/matieres', type: 'matieres' },
@@ -505,9 +670,9 @@ document.addEventListener('DOMContentLoaded', function() {
       openModal(
         modalHeader('Generate Excel Files') +
         '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px;">' +
-          '<input id="exportProgrammeCode" type="text" placeholder="programme_code (optional)" style="padding:9px 10px;border:1.4px solid #d1d5db;border-radius:10px;font-size:13px;outline:none;" />' +
-          '<input id="exportAcademicYear" type="text" placeholder="academic_year (optional)" style="padding:9px 10px;border:1.4px solid #d1d5db;border-radius:10px;font-size:13px;outline:none;" />' +
-          '<input id="exportAnneeEtude" type="text" placeholder="annee_etude (optional)" style="padding:9px 10px;border:1.4px solid #d1d5db;border-radius:10px;font-size:13px;outline:none;grid-column:1 / span 2;" />' +
+          '<select id="exportProgrammeCode" style="padding:9px 10px;border:1.4px solid #d1d5db;border-radius:10px;font-size:13px;outline:none;background:#fff;"></select>' +
+          '<select id="exportAcademicYear" style="padding:9px 10px;border:1.4px solid #d1d5db;border-radius:10px;font-size:13px;outline:none;background:#fff;"></select>' +
+          '<select id="exportAnneeEtude" style="padding:9px 10px;border:1.4px solid #d1d5db;border-radius:10px;font-size:13px;outline:none;background:#fff;grid-column:1 / span 2;"></select>' +
         '</div>' +
         '<div style="font-size:12px;color:#6b7280;margin:-4px 0 12px;">Use one button to generate one Excel file. Filters apply to Notes S1/S2 only.</div>' +
         '<div style="display:flex;flex-direction:column;gap:10px;margin-bottom:20px;">' +
@@ -516,6 +681,7 @@ document.addEventListener('DOMContentLoaded', function() {
         }).join('') +
         '</div><div style="display:flex;gap:10px;"><button onclick="closeModal()" style="flex:1;background:#f3f4f6;border:none;border-radius:10px;padding:12px;font-size:14px;font-weight:600;color:#374151;cursor:pointer;">Close</button></div>'
       );
+      loadExportFilters();
     });
   }
 

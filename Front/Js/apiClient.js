@@ -197,6 +197,16 @@
     });
   };
 
+  ApiClient.prototype.generateMatriculeCandidate = async function (payload) {
+    return this._request('/matricules/generate', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload || {}),
+    });
+  };
+
   ApiClient.prototype.getStudents = async function (params) {
     var p = params || {};
     var query = new URLSearchParams();

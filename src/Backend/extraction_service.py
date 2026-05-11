@@ -16,6 +16,10 @@ from dotenv import load_dotenv
 from google import genai
 from google.genai import types
 from pdf2image import convert_from_path
+from PIL import Image
+
+from src.Backend.local_name_ocr import merge_local_name_ocr
+from src.Backend.ocr_privacy import anonymize_extraction_payload, prepare_page_for_gemini
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -28,6 +32,7 @@ DEFAULT_MODEL = "gemini-3-flash-preview"
 DEFAULT_DPI = 200
 DEFAULT_MAX_RETRIES_PER_PAGE = 5
 DEFAULT_KEY_COOLDOWN_SECONDS = 20
+PREPROCESS_ONLY_ENV_VALUES = {"1", "true", "yes", "on"}
 
 # ── Security: permission-denied report lives OUTSIDE the /tmp static route ───
 # The FastAPI app mounts PROJECT_ROOT/tmp as /tmp (public).
@@ -48,6 +53,12 @@ Some documents are not clear and some fields can be empty. Extract data as accur
 Return null for empty or unreadable fields. Do not infer or replace missing values.
 
 Return ONLY valid JSON. No explanation, no markdown, no text outside the JSON.
+
+IMPORTANT PRIVACY RULE:
+- Student names and first names may be locally redacted before this image reaches you.
+- If identity zones are blacked out or unreadable, return null or empty values for names.
+- Still extract all non-identity academic data from the remaining visible content.
+- Never invent hidden names.
 
 ---
 
@@ -367,11 +378,12 @@ class _ApiKeyState:
     cooldown_until: float = 0.0
     failures: int = 0
     disabled: bool = False
+    disabled_reason: str | None = None
 
 
 class ApiKeyPool:
     def __init__(self, api_keys: list[str], cooldown_seconds: int = DEFAULT_KEY_COOLDOWN_SECONDS):
-        cleaned = [k.strip() for k in api_keys if k and k.strip()]
+        cleaned = list(dict.fromkeys(k.strip() for k in api_keys if k and k.strip()))
         if not cleaned:
             raise ValueError("No API keys provided. Set PREMIUM_KEY or GEMINI_API_KEYS in env.env")
         self._states = [_ApiKeyState(key=k, client=genai.Client(api_key=k)) for k in cleaned]
@@ -413,7 +425,9 @@ class ApiKeyPool:
         now = time.time()
         active_states = [state for state in self._states if not state.disabled]
         if not active_states:
-            raise RuntimeError("No usable API keys left: all configured keys are permission denied")
+            reasons = [state.disabled_reason for state in self._states if state.disabled_reason]
+            detail = f" Disabled keys: {' | '.join(reasons)}" if reasons else ""
+            raise RuntimeError("No usable Gemini API keys remain." + detail)
 
         size = len(self._states)
 
@@ -428,21 +442,22 @@ class ApiKeyPool:
         soonest = min(active_states, key=lambda s: s.cooldown_until)
         sleep_seconds = max(0.0, soonest.cooldown_until - now)
         if sleep_seconds > 0:
-            time.sleep(min(sleep_seconds, self._cooldown_seconds))
+            time.sleep(sleep_seconds)
         return soonest
 
     def mark_success(self, state: _ApiKeyState) -> None:
         state.failures = 0
         state.cooldown_until = 0.0
 
-    def mark_transient_failure(self, state: _ApiKeyState) -> None:
+    def mark_transient_failure(self, state: _ApiKeyState, *, multiplier: float = 1.0) -> None:
         state.failures += 1
-        backoff = self._cooldown_seconds * (2 ** min(state.failures - 1, 3))
+        backoff = self._cooldown_seconds * max(multiplier, 1.0) * (2 ** min(state.failures - 1, 3))
         jitter = random.uniform(0.0, 1.5)
         state.cooldown_until = time.time() + backoff + jitter
 
     def mark_permission_denied(self, state: _ApiKeyState, reason: str) -> None:
         state.disabled = True
+        state.disabled_reason = reason
         state.cooldown_until = float("inf")
         # Store only the last-4-char suffix — never the full key
         suffix = state.key[-4:] if len(state.key) >= 4 else "***"
@@ -536,6 +551,18 @@ def _is_transient_error(exc: Exception) -> bool:
         "timeout",
         "temporarily unavailable",
         "try again",
+        "getaddrinfo failed",
+        "name resolution",
+        "temporary failure in name resolution",
+        "connection reset",
+        "connection aborted",
+        "connection closed",
+        "remote end closed",
+        "connection refused",
+        "winerror 10053",
+        "winerror 10054",
+        "network is unreachable",
+        "ssl",
     ]
     return any(marker in text for marker in transient_markers)
 
@@ -554,6 +581,45 @@ def _is_permission_denied_error(exc: Exception) -> bool:
         "api key not valid",
     ]
     return any(marker in text for marker in permission_markers)
+
+
+def _transient_failure_multiplier(exc: Exception) -> float:
+    text = str(exc).lower()
+    if any(marker in text for marker in ["429", "resource exhausted", "quota", "rate"]):
+        return 3.0
+    if any(
+        marker in text
+        for marker in [
+            "getaddrinfo failed",
+            "name resolution",
+            "temporary failure in name resolution",
+            "winerror 10053",
+            "winerror 10054",
+            "connection reset",
+            "connection aborted",
+            "connection closed",
+            "remote end closed",
+            "connection refused",
+            "network is unreachable",
+            "ssl",
+        ]
+    ):
+        return 1.5
+    return 1.0
+
+
+def _is_permanent_key_error(exc: Exception) -> bool:
+    text = str(exc).lower()
+    permanent_markers = [
+        "api_key_invalid",
+        "api key not found",
+        "invalid api key",
+        "permission_denied",
+        "denied access",
+        "access has not been used",
+        "api key expired",
+    ]
+    return any(marker in text for marker in permanent_markers)
 
 
 def _write_permission_denied_keys_report(run_dir: Path, key_pool: ApiKeyPool) -> str | None:
@@ -597,68 +663,105 @@ def _render_pdf_pages(pdf_path: Path, output_dir: Path, dpi: int = DEFAULT_DPI) 
     return page_paths
 
 
+def _preprocess_only_enabled() -> bool:
+    return str(os.getenv("PREPROCESS_ONLY", "")).strip().lower() in PREPROCESS_ONLY_ENV_VALUES
+
+
+def _infer_common_canvas_size(page_images: list[Path]) -> tuple[int, int] | None:
+    if not page_images:
+        return None
+
+    max_width = 0
+    max_height = 0
+    for image_path in page_images:
+        try:
+            with Image.open(image_path) as img:
+                width = max(img.width, img.height)
+                height = min(img.width, img.height)
+        except Exception:
+            continue
+        max_width = max(max_width, width)
+        max_height = max(max_height, height)
+
+    if max_width <= 0 or max_height <= 0:
+        return None
+    return max_width, max_height
+
+
 def _extract_one_page(
     image_path: Path,
     key_pool: ApiKeyPool,
     model: str = DEFAULT_MODEL,
     max_retries: int = DEFAULT_MAX_RETRIES_PER_PAGE,
+    cancel_check: Callable[[], bool] | None = None,
 ) -> dict[str, Any]:
     last_error = "unknown error"
+    active_key_count = len([state for state in key_pool._states if not state.disabled])
+    max_attempts = max(max_retries, active_key_count * 2)
 
-    for attempt in range(1, max_retries + 1):
-        keys_to_try = max(1, key_pool.active_key_count())
-        for _ in range(keys_to_try):
-            try:
-                state = key_pool.acquire()
-            except Exception as exc:
-                last_error = str(exc)
-                break
+    for attempt in range(1, max_attempts + 1):
+        if cancel_check is not None and cancel_check():
+            raise ExtractionCancelledError("Extraction stopped before page completion")
+        try:
+            state = key_pool.acquire()
+        except Exception as exc:
+            last_error = str(exc)
+            break
 
-            try:
-                image_bytes = image_path.read_bytes()
-                response = state.client.models.generate_content(
-                    model=model,
-                    contents=[
-                        PROMPT,
-                        types.Part.from_bytes(data=image_bytes, mime_type="image/png"),
-                    ],
+        try:
+            image_bytes = image_path.read_bytes()
+            mime_type = "image/jpeg" if image_path.suffix.lower() in {".jpg", ".jpeg"} else "image/png"
+            response = state.client.models.generate_content(
+                model=model,
+                contents=[
+                    PROMPT,
+                    types.Part.from_bytes(data=image_bytes, mime_type=mime_type),
+                ],
+            )
+
+            parsed = _postprocess(_clean_json(response.text))
+            if _validate(parsed):
+                key_pool.mark_success(state)
+                return {
+                    "status": "ok",
+                    "attempt": attempt,
+                    "api_key_suffix": state.key[-4:] if len(state.key) >= 4 else "***",
+                    "result": parsed,
+                    "error": None,
+                }
+
+            last_error = "model output was invalid JSON or failed validation"
+            key_pool.mark_transient_failure(state)
+            time.sleep(min(2 ** (attempt - 1), 8))
+            continue
+        except Exception as exc:
+            last_error = str(exc)
+
+            if _is_permission_denied_error(exc) or _is_permanent_key_error(exc):
+                key_pool.mark_permission_denied(state, reason=last_error)
+                logger.warning(
+                    "API key ending …%s disabled due to permission error",
+                    state.key[-4:] if len(state.key) >= 4 else "***",
                 )
-
-                parsed = _postprocess(_clean_json(response.text))
-                if _validate(parsed):
-                    key_pool.mark_success(state)
-                    # Only the last-4-char suffix is returned — never the full key
-                    return {
-                        "status": "ok",
-                        "attempt": attempt,
-                        "api_key_suffix": state.key[-4:] if len(state.key) >= 4 else "***",
-                        "result": parsed,
-                        "error": None,
-                    }
-
-                last_error = "model output was invalid JSON or failed validation"
-                key_pool.mark_transient_failure(state)
                 continue
 
-            except Exception as exc:
-                last_error = str(exc)
-
-                if _is_permission_denied_error(exc):
-                    key_pool.mark_permission_denied(state, reason=last_error)
-                    logger.warning(
-                        "API key ending …%s disabled due to permission error",
-                        state.key[-4:] if len(state.key) >= 4 else "***",
-                    )
-                    continue
-
-                key_pool.mark_transient_failure(state)
+            if _is_transient_error(exc):
+                key_pool.mark_transient_failure(
+                    state,
+                    multiplier=_transient_failure_multiplier(exc),
+                )
+                if cancel_check is not None and cancel_check():
+                    raise ExtractionCancelledError("Extraction stopped during page retries")
+                time.sleep(min(2 ** (attempt - 1), 12))
                 continue
 
-        time.sleep(min(2 ** (attempt - 1), 8))
+            key_pool.mark_transient_failure(state)
+            time.sleep(min(2 ** (attempt - 1), 8))
+            continue
 
     return {
         "status": "failed",
-        "attempt": max_retries,
+        "attempt": max_attempts,
         "api_key_suffix": None,
         "result": None,
         "error": last_error,
@@ -690,7 +793,8 @@ def extract_pdf_with_page_mapping(
 
     try:
         page_images = _render_pdf_pages(pdf_path, pages_dir, dpi=dpi)
-        key_pool = ApiKeyPool.from_environment()
+        preprocess_only = _preprocess_only_enabled()
+        key_pool = None if preprocess_only else ApiKeyPool.from_environment()
 
         if progress_callback is not None:
             progress_callback(
@@ -707,17 +811,43 @@ def extract_pdf_with_page_mapping(
         page_results: list[dict[str, Any]] = []
         processed_pages = 0
         failed_pages = 0
+        common_canvas_size = _infer_common_canvas_size(page_images)
+        if common_canvas_size is not None:
+            logger.info(
+                "Using common canvas size %sx%s for %s",
+                common_canvas_size[0],
+                common_canvas_size[1],
+                pdf_path.name,
+            )
         for page_number, image_path in enumerate(page_images, start=1):
             if cancel_check is not None and cancel_check():
                 raise ExtractionCancelledError("Extraction was cancelled by user request")
 
             logger.info("Processing page %s/%s for %s", page_number, len(page_images), pdf_path.name)
-            extraction = _extract_one_page(
-                image_path=image_path,
-                key_pool=key_pool,
-                model=model,
-                max_retries=max_retries_per_page,
-            )
+            prepared_page = prepare_page_for_gemini(image_path, target_canvas_size=common_canvas_size)
+            prepared_image_path = Path(prepared_page["prepared_image_path"])
+            ai_image_path = Path(prepared_page["masked_image_path"])
+            if preprocess_only:
+                extraction = {
+                    "status": "ok",
+                    "attempt": 0,
+                    "api_key_suffix": "PRE",
+                    "result": {
+                        "type": "preprocess_only",
+                        "page_path": str(ai_image_path),
+                    },
+                    "error": None,
+                }
+            else:
+                extraction = _extract_one_page(
+                    image_path=ai_image_path,
+                    key_pool=key_pool,
+                    model=model,
+                    max_retries=max_retries_per_page,
+                    cancel_check=cancel_check,
+                )
+                if extraction.get("status") == "ok" and extraction.get("result"):
+                    extraction["result"] = merge_local_name_ocr(extraction.get("result"), prepared_image_path)
             logger.info(
                 "Page %s/%s status=%s attempts=%s",
                 page_number,
@@ -747,6 +877,8 @@ def extract_pdf_with_page_mapping(
                 {
                     "page_number": page_number,
                     "image_path": str(image_path),
+                    "prepared_image_path": str(prepared_image_path),
+                    "ai_image_path": str(ai_image_path),
                     "status": extraction["status"],
                     "attempt": extraction["attempt"],
                     "api_key_suffix": extraction["api_key_suffix"],
@@ -767,6 +899,7 @@ def extract_pdf_with_page_mapping(
             "failed_pages": failed_count,
             "pages": page_results,
         }
+        payload = anonymize_extraction_payload(payload)
 
         denied_keys_file = _write_permission_denied_keys_report(run_dir, key_pool)
         if denied_keys_file:
