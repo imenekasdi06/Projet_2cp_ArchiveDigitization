@@ -2138,6 +2138,10 @@ async def dashboard_overview() -> dict[str, Any]:
     male_pct = round((male_count / denom) * 100, 2)
     female_pct = round((female_count / denom) * 100, 2)
 
+    documents_count = 0
+    if COMPLETED_EXTRACTIONS_ROOT.exists():
+        documents_count = sum(1 for _ in COMPLETED_EXTRACTIONS_ROOT.glob("*.json"))
+
     return {
         "kpis": {
             "students_count": students_count,
@@ -2149,6 +2153,7 @@ async def dashboard_overview() -> dict[str, Any]:
             "median_grade": round(median_grade, 2),
             "std_deviation": round(std_deviation, 2),
             "promotions_count": sum(1 for value in students_series if value > 0),
+            "documents_count": documents_count,
         },
         "promotion_series": {
             "years": years,

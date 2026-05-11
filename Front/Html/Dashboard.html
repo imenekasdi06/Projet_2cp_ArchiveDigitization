@@ -5,7 +5,7 @@
 <meta charset="UTF-8" />
 <link rel="stylesheet" href="../Css/Dashboard.css">
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Archive Management – Dashboard</title>
+<title>Archive Management ï¿½ Dashboard</title>
 <!-- Inter font: loads from Google if online, falls back to system fonts -->
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
 <script>
@@ -62,7 +62,7 @@
 </svg>
 </div>
       <span class="sidebar-logo-title">ESI NEXUS</span>
-      <div class="sidebar-logo-btn" id="collapseBtn" onclick="return window.__toggleSidebar ? window.__toggleSidebar(event) : false;" title="Réduire">
+      <div class="sidebar-logo-btn" id="collapseBtn" onclick="return window.__toggleSidebar ? window.__toggleSidebar(event) : false;" title="Rï¿½duire">
    <svg xmlns="http://www.w3.org/2000/svg" height="20px" viewBox="0 -960 960 960" width="20px" fill="white"><path d="m291-240-51-51 189-189-189-189 51-51 189 189 189-189 51 51-189 189 189 189-51 51-189-189-189 189Z"/></svg>
 
 
@@ -237,7 +237,7 @@
           Promotions
         </button>
 
-        <!-- Modules: document coin plié avec lignes -->
+        <!-- Modules: document coin pliï¿½ avec lignes -->
         <button class="tab-btn" data-tab="2">
           <svg width="15" height="15" viewBox="0 0 23 23" fill="none" stroke-width="1.90158" stroke-linecap="round" stroke-linejoin="round">
             <path d="M14.2614 1.90234H5.70432C5.19999 1.90234 4.71631 2.10269 4.3597 2.4593C4.00308 2.81592 3.80273 3.2996 3.80273 3.80393V19.0166C3.80273 19.5209 4.00308 20.0046 4.3597 20.3612C4.71631 20.7178 5.19999 20.9182 5.70432 20.9182H17.1138C17.6181 20.9182 18.1018 20.7178 18.4584 20.3612C18.8151 20.0046 19.0154 19.5209 19.0154 19.0166V6.6563L14.2614 1.90234Z"/>
@@ -395,11 +395,11 @@
         <div class="card chart-card">
           <div class="chart-title">Students per Gender</div>
           <div style="display:flex; align-items:center; justify-content:center; height:260px; gap:32px;">
-            <span style="color:#00BFFF; font-size:15px; font-weight:500; white-space:nowrap;">Male 85%</span>
+            <span id="dashGenderMaleLabel" style="color:#00BFFF; font-size:15px; font-weight:500; white-space:nowrap;">Male --</span>
             <div style="position:relative; height:220px; width:220px; flex-shrink:0;">
               <canvas id="donutChart" width="220" height="220"></canvas>
             </div>
-            <span style="color:#ff2d9b; font-size:15px; font-weight:500; white-space:nowrap;">Female 15%</span>
+            <span id="dashGenderFemaleLabel" style="color:#ff2d9b; font-size:15px; font-weight:500; white-space:nowrap;">Female --</span>
           </div>
         </div>
       </div>
@@ -440,7 +440,7 @@
           </div>
         </div>
 
-        <!-- Chart 1: Success Rate per Promotion — barres rouges (failure) et vertes (success) par année -->
+        <!-- Chart 1: Success Rate per Promotion ï¿½ barres rouges (failure) et vertes (success) par annï¿½e -->
         <div class="promo-chart-card">
           <div class="promo-chart-title">Success Rate per Promotion</div>
           <div class="promo-chart-wrap"><canvas id="promoSuccessChart"></canvas></div>
@@ -450,7 +450,7 @@
           </div>
         </div>
 
-        <!-- Chart 2: Failure Rate per Promotion — axe 0-4, labels 1974-1978 en diagonale -->
+        <!-- Chart 2: Failure Rate per Promotion ï¿½ axe 0-4, labels 1974-1978 en diagonale -->
         <div class="promo-chart-card">
           <div class="promo-chart-title">Failure Rate per Promotion</div>
           <div class="promo-chart-wrap"><canvas id="promoFailureChart"></canvas></div>
@@ -459,7 +459,7 @@
           </div>
         </div>
 
-        <!-- Chart 3: Average Final Grade — courbe violette, points blancs bordés violet -->
+        <!-- Chart 3: Average Final Grade ï¿½ courbe violette, points blancs bordï¿½s violet -->
         <div class="promo-chart-card">
           <div class="promo-chart-title">Average Final Grade per Promotion</div>
           <div class="promo-chart-wrap"><canvas id="promoGradeChart"></canvas></div>
@@ -579,7 +579,7 @@
           </div>
         </div>
 
-        <!-- Bottom stat cards — from Figma -->
+        <!-- Bottom stat cards ï¿½ from Figma -->
         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:16px;">
           <div class="promo-chart-card" style="padding:22px 24px;">
             <div style="font-size:13px;font-weight:500;color:#041f49;margin-bottom:16px;">Top Student</div>
