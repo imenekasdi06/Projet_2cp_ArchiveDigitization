@@ -291,6 +291,36 @@ def _format_academic_year(annee_univ: AnneeUniversitaire | None) -> str:
     return label or "N/A"
 
 
+def _normalize_text_for_match(value: str | None) -> str:
+    raw = str(value or "").strip().lower()
+    if not raw:
+        return ""
+    normalized = unicodedata.normalize("NFKD", raw)
+    return "".join(ch for ch in normalized if not unicodedata.combining(ch))
+
+
+def _extract_level_from_inscription(inscription: Inscription) -> int | None:
+    if inscription.niveau is not None:
+        try:
+            return int(inscription.niveau)
+        except (TypeError, ValueError):
+            return None
+
+    formation = inscription.formation
+    annee_univ = formation.annee_universitaire if formation else None
+    if annee_univ is None:
+        return None
+
+    label = str(annee_univ.annee or "").strip()
+    match = re.search(r"(\d+)", label)
+    if match:
+        try:
+            return int(match.group(1))
+        except (TypeError, ValueError):
+            return None
+    return None
+
+
 def _build_student_profile(student: Etudiant, academic_year: str | None = None) -> dict[str, Any]:
     valid_inscriptions: list[Inscription] = []
     for inscription in student.inscriptions or []:
@@ -306,7 +336,7 @@ def _build_student_profile(student: Etudiant, academic_year: str | None = None) 
         )
     )
 
-    admitted_end_years: list[int] = []
+    graduate_year_candidates: list[int] = []
     year_candidates: list[dict[str, Any]] = []
     selected_by_year: dict[str, Inscription] = {}
 
@@ -326,8 +356,24 @@ def _build_student_profile(student: Etudiant, academic_year: str | None = None) 
         )
         selected_by_year[year_label] = inscription
 
-        if annee_univ.date_fin and _normalize_decision(inscription.decisionJury) == "admis":
-            admitted_end_years.append(int(annee_univ.date_fin.year))
+        decision_norm = _normalize_text_for_match(inscription.decisionJury)
+        level = _extract_level_from_inscription(inscription)
+
+        graduate_year = None
+        if annee_univ.date_fin:
+            graduate_year = int(annee_univ.date_fin.year)
+        elif annee_univ.date_debut:
+            graduate_year = int(annee_univ.date_debut.year)
+        else:
+            match = re.search(r"(\d{4})", year_label)
+            if match:
+                graduate_year = int(match.group(1))
+
+        if graduate_year is not None:
+            if "diplome" in decision_norm:
+                graduate_year_candidates.append(graduate_year)
+            elif level == 4 and "admis" in decision_norm:
+                graduate_year_candidates.append(graduate_year)
 
     seen_years: set[str] = set()
     sorted_years = sorted(
@@ -420,12 +466,8 @@ def _build_student_profile(student: Etudiant, academic_year: str | None = None) 
 
     periods.sort(key=lambda item: (int(item["order"]), str(item["label"])))
 
-    graduation_year = _compute_graduation_year_from_admitted_end_years(admitted_end_years)
-    graduation_status = (
-        "Graduated"
-        if graduation_year != "N/A"
-        else "Not Graduated (requires at least 4 admitted years)"
-    )
+    graduation_year = str(max(graduate_year_candidates)) if graduate_year_candidates else "N/A"
+    graduation_status = "Graduated" if graduate_year_candidates else "Not Graduated"
 
     return {
         "student_id": str(student.id),
