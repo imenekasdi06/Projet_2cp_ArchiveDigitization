@@ -8,6 +8,7 @@ import os
 import re
 import shutil
 import threading
+import unicodedata
 from collections import defaultdict
 from datetime import datetime
 from datetime import date
@@ -123,6 +124,49 @@ async def health_check() -> dict[str, str]:
 
 def _normalize_decision(value: str | None) -> str:
     return str(value or "").strip().lower()
+
+
+_MALE_FIRST_NAMES = {
+    "mohamed", "mohammed", "ahmed", "amine", "karim", "youssef", "yacine", "ilyes", "islam",
+    "abdelkader", "abdelkrim", "sofiane", "samir", "nassim", "mehdi", "hicham", "bilal", "walid",
+    "rami", "riadh", "mustapha", "hamza", "hakim", "anis", "omar", "farid", "khaled", "fouad",
+    "nabil", "said", "rachid", "adel", "mounir", "brahim", "amin", "aymen", "ismail",
+}
+_FEMALE_FIRST_NAMES = {
+    "fatima", "fatma", "khadidja", "khadija", "aicha", "amal", "asma", "asmaa", "samira",
+    "sabrina", "sarah", "selma", "lina", "linaa", "yasmine", "yasmina", "iman", "imane",
+    "nour", "noura", "hanane", "hanna", "nadia", "sonia", "soumeya", "soumaya", "zineb",
+    "malak", "meriem", "meryem", "rania", "dhia", "chaima", "chahinez", "ikram", "lamia",
+}
+
+
+def _normalize_token(value: str | None) -> str:
+    token = str(value or "").strip().lower()
+    if not token:
+        return ""
+    token = unicodedata.normalize("NFKD", token)
+    token = "".join(ch for ch in token if not unicodedata.combining(ch))
+    token = re.sub(r"[^a-z]", "", token)
+    return token
+
+
+def _infer_gender_from_first_name(first_name: str | None) -> str | None:
+    token = _normalize_token(first_name)
+    if not token:
+        return None
+    if token in _MALE_FIRST_NAMES:
+        return "M"
+    if token in _FEMALE_FIRST_NAMES:
+        return "F"
+    return None
+
+
+def _resolve_gender_code(student: Etudiant) -> str:
+    raw = str(student.sexe or "").strip().upper()
+    if raw in {"M", "F"}:
+        return raw
+    inferred = _infer_gender_from_first_name(student.prenom)
+    return inferred or "Autre"
 
 
 def _extract_specialization(programme_code: str | None) -> str:
@@ -1919,7 +1963,7 @@ async def dashboard_overview() -> dict[str, Any]:
             latest = _latest_valid_inscription(student)
             admitted = _is_admitted(latest.decisionJury if latest else None)
             avg = float(latest.moy) if latest and latest.moy is not None else (12.0 if admitted else 9.0)
-            gender_counts[str(student.sexe or "Autre").strip() or "Autre"] += 1
+            gender_counts[_resolve_gender_code(student)] += 1
             match = re.search(r"(\d{4})-(\d{4})", str(row.get("formation") or ""))
             promo = match.group(0) if match else "N/A"
             mapped_students.append(
@@ -2020,6 +2064,20 @@ async def dashboard_overview() -> dict[str, Any]:
     admitted_count = sum(1 for item in mapped_students if item["status"] == "Graduate")
     failed_count = students_count - admitted_count
     denom = students_count if students_count else 1
+    all_grades = [float(item["avg"]) for item in mapped_students if item.get("avg") is not None]
+    if all_grades:
+        all_grades.sort()
+        middle = len(all_grades) // 2
+        if len(all_grades) % 2 == 0:
+            median_grade = (all_grades[middle - 1] + all_grades[middle]) / 2
+        else:
+            median_grade = all_grades[middle]
+        mean_grade = sum(all_grades) / len(all_grades)
+        variance = sum((value - mean_grade) ** 2 for value in all_grades) / len(all_grades)
+        std_deviation = math.sqrt(variance)
+    else:
+        median_grade = 0.0
+        std_deviation = 0.0
 
     success_series = []
     failure_series = []
@@ -2041,9 +2099,14 @@ async def dashboard_overview() -> dict[str, Any]:
     return {
         "kpis": {
             "students_count": students_count,
+            "graduates_count": admitted_count,
+            "non_graduates_count": failed_count,
             "success_rate": round((admitted_count / denom) * 100, 2),
             "failure_rate": round((failed_count / denom) * 100, 2),
             "avg_grade": round((sum(item["avg"] for item in mapped_students) / denom), 2),
+            "median_grade": round(median_grade, 2),
+            "std_deviation": round(std_deviation, 2),
+            "promotions_count": sum(1 for value in students_series if value > 0),
         },
         "promotion_series": {
             "years": years,
@@ -2098,8 +2161,7 @@ async def statistics_overview() -> dict[str, Any]:
             if valid is None:
                 continue
             total_students += 1
-            gender = str(student.sexe or "Autre").strip() or "Autre"
-            gender_counts[gender] += 1
+            gender_counts[_resolve_gender_code(student)] += 1
 
             # Global KPIs are based on latest valid inscription
             admitted_latest = _is_admitted(valid.decisionJury)
@@ -2170,14 +2232,44 @@ async def statistics_overview() -> dict[str, Any]:
     female_count = gender_counts.get("F", 0)
     male_pct = round((male_count / total_for_rates) * 100, 2)
     female_pct = round((female_count / total_for_rates) * 100, 2)
+    all_grades: list[float] = []
+    for bucket, lower, upper in [
+        (grade_distribution[0], 0.0, 5.0),
+        (grade_distribution[1], 5.0, 10.0),
+        (grade_distribution[2], 10.0, 12.0),
+        (grade_distribution[3], 12.0, 14.0),
+        (grade_distribution[4], 14.0, 16.0),
+        (grade_distribution[5], 16.0, 18.0),
+        (grade_distribution[6], 18.0, 20.0),
+    ]:
+        if bucket > 0:
+            midpoint = (lower + upper) / 2
+            all_grades.extend([midpoint] * int(bucket))
+    if all_grades:
+        all_grades.sort()
+        mid = len(all_grades) // 2
+        if len(all_grades) % 2 == 0:
+            median_grade = (all_grades[mid - 1] + all_grades[mid]) / 2
+        else:
+            median_grade = all_grades[mid]
+        avg_grade = total_grade_sum / total_for_rates
+        variance = sum((value - avg_grade) ** 2 for value in all_grades) / len(all_grades)
+        std_deviation = math.sqrt(variance)
+    else:
+        median_grade = 0.0
+        std_deviation = 0.0
 
     return {
         "years": years,
         "kpis": {
             "total_students": total_students,
+            "graduates_count": total_success,
+            "non_graduates_count": total_failure,
             "success_rate": round((total_success / total_for_rates) * 100, 2),
             "failure_rate": round((total_failure / total_for_rates) * 100, 2),
             "avg_grade": round((total_grade_sum / total_for_rates), 2),
+            "median_grade": round(median_grade, 2),
+            "std_deviation": round(std_deviation, 2),
             "promotions_count": used_promotions,
         },
         "series": {

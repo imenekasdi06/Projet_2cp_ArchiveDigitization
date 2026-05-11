@@ -20,6 +20,19 @@ function setActive(el) {
   }
 }
 
+function syncSidebarActiveByPath() {
+  var current = (window.location.pathname.split('/').pop() || 'Dashboard.html').toLowerCase();
+  document.querySelectorAll('.nav-item').forEach(function(item) {
+    item.classList.remove('active');
+    var link = item.closest('a[href]');
+    var href = String(link ? link.getAttribute('href') : '').toLowerCase();
+    href = href.split('?')[0].replace(/^\.\//, '').replace(/^\.\.\//, '');
+    if (href && (current === href || current.indexOf(href) !== -1)) {
+      item.classList.add('active');
+    }
+  });
+}
+
 function openModal(html) {
   var old = document.getElementById('modalOverlay');
   if (old) old.remove();
@@ -406,6 +419,7 @@ function renderBrowseTable() {
    INIT — après chargement du DOM
    ═══════════════════════════════════════════════════ */
 document.addEventListener('DOMContentLoaded', function() {
+  syncSidebarActiveByPath();
 
   /* Date */
   var days   = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
@@ -466,9 +480,20 @@ document.addEventListener('DOMContentLoaded', function() {
   /* Sidebar collapse */
   var collapseBtn = document.getElementById('collapseBtn');
   if (collapseBtn) {
-    collapseBtn.addEventListener('click', function() {
+    collapseBtn.addEventListener('click', function(event) {
+      event.preventDefault();
+      event.stopPropagation();
       var sb = document.querySelector('.sidebar');
       if (sb) sb.classList.toggle('collapsed');
+    });
+  }
+  var sidebar = document.getElementById('sidebar');
+  var logoRow = sidebar ? sidebar.querySelector('.sidebar-logo') : null;
+  if (sidebar && logoRow) {
+    logoRow.style.cursor = 'pointer';
+    logoRow.addEventListener('click', function(event) {
+      if (collapseBtn && (event.target === collapseBtn || collapseBtn.contains(event.target))) return;
+      sidebar.classList.remove('collapsed');
     });
   }
 
@@ -690,16 +715,6 @@ document.addEventListener('DOMContentLoaded', function() {
   }, 0);
 
 }); // fin DOMContentLoaded
-const sidebar = document.getElementById("sidebar");
-const logo = document.querySelector(".sidebar-logo .esi svg");
-
-if (sidebar && logo) {
-  logo.addEventListener("click", () => {
-    if (sidebar.classList.contains("collapsed")) {
-      sidebar.classList.remove("collapsed");
-    }
-  });
-}
 
 function getApiBaseUrlDashboard() {
   try {
@@ -707,6 +722,56 @@ function getApiBaseUrlDashboard() {
   } catch (e) {
     return 'http://127.0.0.1:8000';
   }
+}
+
+function getApiBaseCandidatesDashboard() {
+  var candidates = [];
+  function pushUnique(url) {
+    if (!url) return;
+    var clean = String(url).replace(/\/$/, '');
+    if (!clean) return;
+    if (candidates.indexOf(clean) === -1) candidates.push(clean);
+  }
+
+  try {
+    pushUnique(localStorage.getItem('apiBaseUrl'));
+  } catch (_err) {
+    // ignore storage access errors
+  }
+
+  if (window.location && /^https?:/i.test(window.location.protocol || '')) {
+    pushUnique(window.location.origin);
+  }
+  pushUnique('http://127.0.0.1:8000');
+  pushUnique('http://localhost:8000');
+  return candidates;
+}
+
+async function fetchBackendJsonDashboard(path, options) {
+  var candidates = getApiBaseCandidatesDashboard();
+  var lastError = null;
+  for (var i = 0; i < candidates.length; i++) {
+    var base = candidates[i];
+    try {
+      var response = await fetch(base + path, options || {});
+      if (!response.ok) {
+        lastError = new Error(path + ' failed on ' + base + ' (' + response.status + ')');
+        continue;
+      }
+      var payload = await response.json();
+      if (base !== getApiBaseUrlDashboard()) {
+        try {
+          localStorage.setItem('apiBaseUrl', base);
+        } catch (_err) {
+          // ignore storage errors
+        }
+      }
+      return payload;
+    } catch (err) {
+      lastError = err;
+    }
+  }
+  throw lastError || new Error('Backend unreachable');
 }
 
 function renderStudentsFromBackendDashboard(students) {
@@ -741,6 +806,26 @@ function formatPercentDashboard(value) {
 
 function formatGradeDashboard(value) {
   return Number(value || 0).toFixed(2) + '/20';
+}
+
+function computeMedianDashboard(values) {
+  if (!Array.isArray(values) || !values.length) return 0;
+  var sorted = values.slice().sort(function (a, b) { return a - b; });
+  var mid = Math.floor(sorted.length / 2);
+  if (sorted.length % 2 === 0) {
+    return (sorted[mid - 1] + sorted[mid]) / 2;
+  }
+  return sorted[mid];
+}
+
+function computeStdDeviationDashboard(values) {
+  if (!Array.isArray(values) || !values.length) return 0;
+  var mean = values.reduce(function (sum, value) { return sum + value; }, 0) / values.length;
+  var variance = values.reduce(function (sum, value) {
+    var delta = value - mean;
+    return sum + (delta * delta);
+  }, 0) / values.length;
+  return Math.sqrt(variance);
 }
 
 function updatePromotionHighlightsFromSeries(years, success, average, students) {
@@ -859,10 +944,7 @@ function applyDashboardGenderValues(donutChart, male, female) {
 
 async function loadDashboardOverviewFromBackend() {
   try {
-    var apiBase = getApiBaseUrlDashboard();
-    var res = await fetch(apiBase + '/dashboard/overview');
-    if (!res.ok) throw new Error('dashboard overview failed: ' + res.status);
-    var payload = await res.json();
+    var payload = await fetchBackendJsonDashboard('/dashboard/overview');
     var allStudents = payload && payload.students && Array.isArray(payload.students.all) ? payload.students.all : [];
     var topStudents = payload && payload.students && Array.isArray(payload.students.top10) ? payload.students.top10 : [];
     var modulesTable = payload && payload.modules && Array.isArray(payload.modules.table) ? payload.modules.table : [];
@@ -967,13 +1049,69 @@ async function loadDashboardOverviewFromBackend() {
     }
 
     if (kpis) {
-      var statsCards = document.querySelectorAll('.stat-card .stat-value');
-      if (statsCards && statsCards.length >= 4) {
-        statsCards[0].textContent = String(kpis.students_count || 0);
-        statsCards[1].textContent = Number(kpis.success_rate || 0).toFixed(2) + '%';
-        statsCards[2].textContent = Number(kpis.failure_rate || 0).toFixed(2) + '%';
-        statsCards[3].textContent = Number(kpis.avg_grade || 0).toFixed(2) + '/20';
+      var totalStudentsEl = document.getElementById('dashTotalStudentsValue');
+      var totalPromotionsEl = document.getElementById('dashTotalPromotionsValue');
+      var graduatesEl = document.getElementById('dashGraduatesValue');
+      var nonGraduatesEl = document.getElementById('dashNonGraduatesValue');
+      var totalStudentsSubEl = document.getElementById('dashTotalStudentsSub');
+      var totalPromotionsSubEl = document.getElementById('dashTotalPromotionsSub');
+      var graduatesSubEl = document.getElementById('dashGraduatesSub');
+      var nonGraduatesSubEl = document.getElementById('dashNonGraduatesSub');
+      var graduationRateEl = document.getElementById('dashGraduationRateValue');
+      var failureRateEl = document.getElementById('dashFailureRateValue');
+      var avgFinalGradeEl = document.getElementById('dashAvgFinalGradeValue');
+      var medianGradeEl = document.getElementById('dashMedianGradeValue');
+      var stdDeviationEl = document.getElementById('dashStdDeviationValue');
+      var documentsEl = document.getElementById('dashDocumentsValue');
+      var documentsSubEl = document.getElementById('dashDocumentsSub');
+
+      var promotionStudents = (promotionSeries && Array.isArray(promotionSeries.students))
+        ? promotionSeries.students
+        : [];
+      var promotionCount = promotionStudents.filter(function (count) {
+        return Number(count || 0) > 0;
+      }).length;
+
+      var studentGrades = allStudents
+        .map(function (item) { return Number(item && item.avg); })
+        .filter(function (value) { return Number.isFinite(value); });
+
+      var medianGrade = Number(kpis.median_grade);
+      var stdDeviation = Number(kpis.std_deviation);
+      if (!Number.isFinite(medianGrade)) {
+        medianGrade = computeMedianDashboard(studentGrades);
       }
+      if (!Number.isFinite(stdDeviation)) {
+        stdDeviation = computeStdDeviationDashboard(studentGrades);
+      }
+      var studentsCount = Number(kpis.students_count || 0);
+      var graduatesCount = Number(kpis.graduates_count);
+      var nonGraduatesCount = Number(kpis.non_graduates_count);
+      if (!Number.isFinite(graduatesCount)) {
+        graduatesCount = Math.round((studentsCount * Number(kpis.success_rate || 0)) / 100);
+      }
+      if (!Number.isFinite(nonGraduatesCount)) {
+        nonGraduatesCount = Math.max(0, studentsCount - graduatesCount);
+      }
+      if (Number.isFinite(Number(kpis.promotions_count))) {
+        promotionCount = Number(kpis.promotions_count);
+      }
+
+      if (totalStudentsEl) totalStudentsEl.textContent = String(studentsCount);
+      if (totalPromotionsEl) totalPromotionsEl.textContent = String(promotionCount);
+      if (graduatesEl) graduatesEl.textContent = String(graduatesCount);
+      if (nonGraduatesEl) nonGraduatesEl.textContent = String(nonGraduatesCount);
+      if (totalStudentsSubEl) totalStudentsSubEl.textContent = 'Loaded from backend';
+      if (totalPromotionsSubEl) totalPromotionsSubEl.textContent = 'Loaded from backend';
+      if (graduatesSubEl) graduatesSubEl.textContent = 'Students admitted';
+      if (nonGraduatesSubEl) nonGraduatesSubEl.textContent = 'Students not admitted';
+      if (graduationRateEl) graduationRateEl.textContent = Number(kpis.success_rate || 0).toFixed(2) + '%';
+      if (failureRateEl) failureRateEl.textContent = Number(kpis.failure_rate || 0).toFixed(2) + '%';
+      if (avgFinalGradeEl) avgFinalGradeEl.textContent = Number(kpis.avg_grade || 0).toFixed(2) + '/20';
+      if (medianGradeEl) medianGradeEl.textContent = Number(medianGrade || 0).toFixed(2) + '/20';
+      if (stdDeviationEl) stdDeviationEl.textContent = Number(stdDeviation || 0).toFixed(2);
+      if (documentsEl) documentsEl.textContent = String(kpis.students_count || 0);
+      if (documentsSubEl) documentsSubEl.textContent = 'Loaded from backend';
     }
   } catch (err) {
     console.error('Dashboard backend integration failed:', err);

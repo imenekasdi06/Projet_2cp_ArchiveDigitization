@@ -1,4 +1,4 @@
-﻿// â”€â”€ Global Chart defaults â”€â”€
+// ── Global Chart defaults ──
 Chart.defaults.font.family = "'Inter', sans-serif";
 Chart.defaults.font.size = 11;
 Chart.defaults.color = '#30456a';
@@ -22,7 +22,7 @@ const BASE_OPTS = {
   plugins: { legend:{ display:false }, tooltip:{ mode:'index', intersect:false } },
 };
 
-// â”€â”€ C1: Success Rate by Promotion â€“ stacked bars, green + red â”€â”€
+// ── C1: Success Rate by Promotion – stacked bars, green + red ──
 const chart1 = new Chart(document.getElementById('c1'), {
   type: 'bar',
   data: {
@@ -69,7 +69,7 @@ const chart1 = new Chart(document.getElementById('c1'), {
   }
 });
 
-// â”€â”€ C2: Average Grade Trend â€“ flat line ~11.5 â”€â”€
+// ── C2: Average Grade Trend – flat line ~11.5 ──
 const chart2 = new Chart(document.getElementById('c2'), {
   type: 'line',
   data: {
@@ -106,7 +106,7 @@ const chart2 = new Chart(document.getElementById('c2'), {
   }
 });
 
-// â”€â”€ C3: Student Distribution â€“ purple bars, dashed top border â”€â”€
+// ── C3: Student Distribution – purple bars, dashed top border ──
 // Register plugin to draw dashed border
 const dashedBorderPlugin = {
   id: 'dashedBorder',
@@ -147,7 +147,7 @@ const chart3 = new Chart(document.getElementById('c3'), {
   }
 });
 
-// â”€â”€ C4: Gender Distribution â€“ pie, blue big + purple small slice â”€â”€
+// ── C4: Gender Distribution – pie, blue big + purple small slice ──
 const chart4 = new Chart(document.getElementById('c4'), {
   type: 'pie',
   data: {
@@ -187,30 +187,14 @@ const chart4 = new Chart(document.getElementById('c4'), {
         ctx.textBaseline = 'middle';
         ctx.fillText('No gender data', arc.x, arc.y);
         ctx.restore();
-        return;
       }
-      const arc0 = meta.data[0];
-      const cx = arc0.x, cy = arc0.y;
-      const r = arc0.outerRadius;
-      ctx.save();
-      ctx.font = '600 12.5px Inter';
-      ctx.textBaseline = 'middle';
-      const maleLabel = chart.data.labels[0];
-      const femaleLabel = chart.data.labels[1];
-      // Male label (left)
-      ctx.fillStyle = '#00BFFF';
-      ctx.textAlign = 'right';
-      ctx.fillText(maleLabel, cx - r - 26, cy - 10);
-      // Female label (right)
-      ctx.fillStyle = '#ff2d9b';
-      ctx.textAlign = 'left';
-      ctx.fillText(femaleLabel, cx + r + 22, cy + 10);
-      ctx.restore();
+      // Intentionally hide side labels (Male/Female percentages) around pie chart.
+      return;
     }
   }]
 });
 
-// â”€â”€ C5: Grade Distribution â€“ pink bars, dashed grid â”€â”€
+// ── C5: Grade Distribution – pink bars, dashed grid ──
 const chart5 = new Chart(document.getElementById('c5'), {
   type: 'bar',
   data:{
@@ -233,7 +217,7 @@ const chart5 = new Chart(document.getElementById('c5'), {
   }
 });
 
-// â”€â”€ C6: Top 10 Modules â€“ horizontal bar green, dashed border â”€â”€
+// ── C6: Top 10 Modules – horizontal bar green, dashed border ──
 const chart6 = new Chart(document.getElementById('c6'), {
   type: 'bar',
   data:{
@@ -257,7 +241,7 @@ const chart6 = new Chart(document.getElementById('c6'), {
   }
 });
 
-// â”€â”€ TABLE â”€â”€
+// ── TABLE ──
 const rows = [];
 const tb = document.getElementById('tbody');
 rows.forEach(r => tb.insertAdjacentHTML('beforeend',`
@@ -510,27 +494,44 @@ function setActive(el) {
   }
 }
 
-
-document.addEventListener('DOMContentLoaded', function() {
-  var sidebar = document.getElementById('sidebar');
-  var collapseBtn = document.getElementById('collapseBtn');
-  if (collapseBtn && sidebar) {
-    collapseBtn.addEventListener('click', function() {
-      sidebar.classList.toggle('collapsed');
-    });
-  }
-});
-
-const sidebar = document.getElementById("sidebar");
-const logo = document.querySelector(".sidebar-logo .esi svg");
-
-if (sidebar && logo) {
-  logo.addEventListener("click", () => {
-    if (sidebar.classList.contains("collapsed")) {
-      sidebar.classList.remove("collapsed");
+function syncSidebarActiveByPath() {
+  var current = (window.location.pathname.split('/').pop() || 'Dashboard.html').toLowerCase();
+  document.querySelectorAll('.nav-item').forEach(function(item) {
+    item.classList.remove('active');
+    var link = item.closest('a[href]');
+    var href = String(link ? link.getAttribute('href') : '').toLowerCase();
+    href = href.split('?')[0].replace(/^\.\//, '').replace(/^\.\.\//, '');
+    if (href && (current === href || current.indexOf(href) !== -1)) {
+      item.classList.add('active');
     }
   });
 }
+
+
+document.addEventListener('DOMContentLoaded', function() {
+  syncSidebarActiveByPath();
+  var sidebar = document.getElementById('sidebar');
+  var collapseBtn = document.getElementById('collapseBtn');
+  var logoRow = sidebar ? sidebar.querySelector('.sidebar-logo') : null;
+  if (collapseBtn && sidebar) {
+    collapseBtn.addEventListener('click', function(event) {
+      event.preventDefault();
+      event.stopPropagation();
+      sidebar.classList.toggle('collapsed');
+    });
+  }
+  if (logoRow && sidebar) {
+    logoRow.style.cursor = 'pointer';
+    logoRow.addEventListener('click', function(event) {
+      if (collapseBtn && (event.target === collapseBtn || collapseBtn.contains(event.target))) {
+        return;
+      }
+      if (sidebar.classList.contains('collapsed')) {
+        sidebar.classList.remove('collapsed');
+      }
+    });
+  }
+});
 
 function getApiBaseUrlStatistics() {
   try {
@@ -540,12 +541,59 @@ function getApiBaseUrlStatistics() {
   }
 }
 
+function getApiBaseCandidatesStatistics() {
+  const candidates = [];
+  const pushUnique = (url) => {
+    if (!url) return;
+    const clean = String(url).replace(/\/$/, '');
+    if (!clean) return;
+    if (!candidates.includes(clean)) candidates.push(clean);
+  };
+
+  try {
+    pushUnique(localStorage.getItem('apiBaseUrl'));
+  } catch (_err) {
+    // ignore storage access errors
+  }
+
+  if (window.location && /^https?:/i.test(window.location.protocol || '')) {
+    pushUnique(window.location.origin);
+  }
+  pushUnique('http://127.0.0.1:8000');
+  pushUnique('http://localhost:8000');
+  return candidates;
+}
+
+async function fetchBackendJsonStatistics(path, options) {
+  const candidates = getApiBaseCandidatesStatistics();
+  let lastError = null;
+  for (let i = 0; i < candidates.length; i += 1) {
+    const base = candidates[i];
+    try {
+      const response = await fetch(`${base}${path}`, options || {});
+      if (!response.ok) {
+        lastError = new Error(`${path} failed on ${base} (${response.status})`);
+        continue;
+      }
+      const payload = await response.json();
+      if (base !== getApiBaseUrlStatistics()) {
+        try {
+          localStorage.setItem('apiBaseUrl', base);
+        } catch (_err) {
+          // ignore storage errors
+        }
+      }
+      return payload;
+    } catch (err) {
+      lastError = err;
+    }
+  }
+  throw lastError || new Error('Backend unreachable');
+}
+
 async function loadStatisticsOverviewFromBackend() {
   try {
-    const apiBase = getApiBaseUrlStatistics();
-    const res = await fetch(`${apiBase}/statistics/overview`);
-    if (!res.ok) throw new Error(`statistics overview failed: ${res.status}`);
-    const payload = await res.json();
+    const payload = await fetchBackendJsonStatistics('/statistics/overview');
 
     const kpis = payload.kpis || {};
     const series = payload.series || {};
@@ -614,10 +662,7 @@ async function loadStatisticsOverviewFromBackend() {
 
 async function loadStatisticsModulesFromBackend() {
   try {
-    const apiBase = getApiBaseUrlStatistics();
-    const res = await fetch(`${apiBase}/dashboard/overview`);
-    if (!res.ok) throw new Error(`dashboard overview failed: ${res.status}`);
-    const payload = await res.json();
+    const payload = await fetchBackendJsonStatistics('/dashboard/overview');
     const modules = payload && payload.modules && Array.isArray(payload.modules.table)
       ? payload.modules.table
       : [];

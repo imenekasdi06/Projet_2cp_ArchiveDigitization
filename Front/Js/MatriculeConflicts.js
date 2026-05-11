@@ -32,18 +32,42 @@
     var sidebar = document.getElementById('sidebar');
     var collapseBtn = document.getElementById('collapseBtn');
     var logoImg = document.querySelector('.sidebar-logo-img');
+    var logoRow = document.querySelector('.sidebar-logo');
     var esiLogo = document.querySelector('.sidebar-logo .esi');
     if (sidebar && collapseBtn) {
-      collapseBtn.addEventListener('click', function () { sidebar.classList.toggle('collapsed'); });
+      collapseBtn.addEventListener('click', function (event) {
+        event.preventDefault();
+        event.stopPropagation();
+        sidebar.classList.toggle('collapsed');
+      });
+    }
+    if (logoRow && sidebar) {
+      logoRow.style.cursor = 'pointer';
+      logoRow.addEventListener('click', function () {
+        if (sidebar.classList.contains('collapsed')) {
+          sidebar.classList.remove('collapsed');
+        }
+      });
     }
     if (logoImg) {
       logoImg.style.cursor = 'pointer';
-      logoImg.addEventListener('click', function () { window.location.href = 'Dashboard.html'; });
     }
     if (esiLogo) {
       esiLogo.style.cursor = 'pointer';
-      esiLogo.addEventListener('click', function () { window.location.href = 'Dashboard.html'; });
     }
+  }
+
+  function syncSidebarActiveByPath() {
+    var current = (window.location.pathname.split('/').pop() || 'Dashboard.html').toLowerCase();
+    document.querySelectorAll('.nav-item').forEach(function (item) {
+      item.classList.remove('active');
+      var link = item.closest('a[href]');
+    var href = String(link ? link.getAttribute('href') : '').toLowerCase();
+    href = href.split('?')[0].replace(/^\.\//, '').replace(/^\.\.\//, '');
+    if (href && (current === href || current.indexOf(href) !== -1)) {
+        item.classList.add('active');
+      }
+    });
   }
 
   function setNotice(message, ok) {
@@ -939,6 +963,7 @@
 
   setCurrentDate();
   initSidebar();
+  syncSidebarActiveByPath();
   bindEvents();
   switchTab(initialView === 'same-matricule' ? 'same-matricule' : 'same-name');
   loadConflicts();
