@@ -931,14 +931,20 @@ function applyDashboardGenderValues(donutChart, male, female) {
   var f = Number(female || 0);
   var total = m + f;
   var ds = donutChart.data.datasets[0];
+  var maleLabel = document.getElementById('dashGenderMaleLabel');
+  var femaleLabel = document.getElementById('dashGenderFemaleLabel');
   if (!(total > 0)) {
     donutChart.data.labels = ['No data', 'No data'];
     ds.data = [1, 1];
     ds.backgroundColor = ['#cbd5e1', '#e2e8f0'];
+    if (maleLabel) maleLabel.textContent = 'Male --';
+    if (femaleLabel) femaleLabel.textContent = 'Female --';
   } else {
     donutChart.data.labels = ['Male', 'Female'];
     ds.data = [m, f];
     ds.backgroundColor = ['#00BFFF', '#ff2d9b'];
+    if (maleLabel) maleLabel.textContent = 'Male ' + formatPercentDashboard(m);
+    if (femaleLabel) femaleLabel.textContent = 'Female ' + formatPercentDashboard(f);
   }
 }
 
@@ -1110,8 +1116,8 @@ async function loadDashboardOverviewFromBackend() {
       if (avgFinalGradeEl) avgFinalGradeEl.textContent = Number(kpis.avg_grade || 0).toFixed(2) + '/20';
       if (medianGradeEl) medianGradeEl.textContent = Number(medianGrade || 0).toFixed(2) + '/20';
       if (stdDeviationEl) stdDeviationEl.textContent = Number(stdDeviation || 0).toFixed(2);
-      if (documentsEl) documentsEl.textContent = String(kpis.students_count || 0);
-      if (documentsSubEl) documentsSubEl.textContent = 'Loaded from backend';
+      if (documentsEl) documentsEl.textContent = String(kpis.documents_count || 0);
+      if (documentsSubEl) documentsSubEl.textContent = 'Completed batches';
     }
   } catch (err) {
     console.error('Dashboard backend integration failed:', err);

@@ -359,8 +359,11 @@
   </main>
 </div>
 
-<script src="../Js/apiClient.js"></script>
-<script src="../Js/Students.js"></script>
+<script>
+  window.__studentReportStudentId = new URLSearchParams(window.location.search).get('student_id') || '';
+</script>
+<script src="../Js/apiClient.js?v=2"></script>
+<script src="../Js/Students.js?v=2"></script>
 <script>
 (function setupSidebar(){
   var map = {
@@ -449,6 +452,7 @@
   applyAutoCollapse();
 })();
 </script>
+<!-- Export button is shown from Students.js when a profile is loaded -->
 </body>
 </html>
 
