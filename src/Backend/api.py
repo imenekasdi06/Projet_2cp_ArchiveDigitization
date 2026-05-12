@@ -95,6 +95,7 @@ logger = logging.getLogger(__name__)
 
 EXTRACTION_PROGRESS_STATE: dict[str, dict[str, Any]] = {}
 EXTRACTION_CANCEL_FLAGS: dict[str, threading.Event] = {}
+EXTRACTION_REQUEST_TIMEOUT_SECONDS = int(os.getenv("EXTRACTION_REQUEST_TIMEOUT_SECONDS", "400"))
 
 
 app = FastAPI(title="Archive Digitization API", version="0.1.0")
@@ -1136,7 +1137,27 @@ def _refresh_operation_state_from_artifacts(operation_id: str) -> dict | None:
     return refreshed
 
 
-async def _process_uploaded_pdf(file: UploadFile, batch_dir: Path, operation_id: str | None = None) -> dict:
+_ALLOWED_FILE_LAYOUT_TYPES = {"single_student_page", "multi_student_page"}
+
+
+def _normalize_file_layout_type(raw_value: str | None) -> str | None:
+    value = str(raw_value or "").strip().lower()
+    if not value:
+        return "multi_student_page"
+    if value not in _ALLOWED_FILE_LAYOUT_TYPES:
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid file_layout_type. Expected single_student_page or multi_student_page.",
+        )
+    return value
+
+
+async def _process_uploaded_pdf(
+    file: UploadFile,
+    batch_dir: Path,
+    operation_id: str | None = None,
+    file_layout_type: str | None = None,
+) -> dict:
     if not file.filename:
         raise HTTPException(status_code=400, detail="Missing filename")
 
@@ -1172,14 +1193,23 @@ async def _process_uploaded_pdf(file: UploadFile, batch_dir: Path, operation_id:
         )
 
     saved_pdf.write_bytes(file_bytes)
-    logger.info("Starting extraction for file '%s' (%s bytes)", file.filename, len(file_bytes))
+    logger.info(
+        "Starting extraction for file '%s' (%s bytes) with layout_type='%s'",
+        file.filename,
+        len(file_bytes),
+        file_layout_type or "multi_student_page",
+    )
 
     try:
-        extraction = await extract_pdf_with_page_mapping_async(
-            saved_pdf,
-            output_root=EXTRACTION_ROOT,
-            progress_callback=_make_progress_callback(operation_id) if operation_id else None,
-            cancel_check=(lambda: _cancel_requested(operation_id)) if operation_id else None,
+        extraction = await asyncio.wait_for(
+            extract_pdf_with_page_mapping_async(
+                saved_pdf,
+                output_root=EXTRACTION_ROOT,
+                progress_callback=_make_progress_callback(operation_id) if operation_id else None,
+                cancel_check=(lambda: _cancel_requested(operation_id)) if operation_id else None,
+                file_layout_type=file_layout_type,
+            ),
+            timeout=EXTRACTION_REQUEST_TIMEOUT_SECONDS,
         )
         logger.info(
             "Extraction finished for '%s': total=%s ok=%s failed=%s",
@@ -1317,11 +1347,14 @@ async def _reprocess_saved_pdf(saved_pdf: Path, operation_id: str) -> dict:
     _get_cancel_event(operation_id).clear()
 
     try:
-        extraction = await extract_pdf_with_page_mapping_async(
-            saved_pdf,
-            output_root=EXTRACTION_ROOT,
-            progress_callback=_make_progress_callback(operation_id),
-            cancel_check=lambda: _cancel_requested(operation_id),
+        extraction = await asyncio.wait_for(
+            extract_pdf_with_page_mapping_async(
+                saved_pdf,
+                output_root=EXTRACTION_ROOT,
+                progress_callback=_make_progress_callback(operation_id),
+                cancel_check=lambda: _cancel_requested(operation_id),
+            ),
+            timeout=EXTRACTION_REQUEST_TIMEOUT_SECONDS,
         )
     except TimeoutError:
         _get_cancel_event(operation_id).set()
@@ -1699,7 +1732,11 @@ def _upsert_completed_record_snapshot(record_id: str, updated_record: dict) -> b
 
 
 @app.post("/extract/pdf")
-async def extract_pdf(file: UploadFile = File(...), operation_id: str | None = Form(default=None)) -> dict:
+async def extract_pdf(
+    file: UploadFile = File(...),
+    operation_id: str | None = Form(default=None),
+    file_layout_type: str | None = Form(default=None),
+) -> dict:
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     batch_id = f"batch_{timestamp}_{uuid4().hex[:8]}"
     batch_dir = UPLOAD_ROOT / batch_id
@@ -1708,7 +1745,13 @@ async def extract_pdf(file: UploadFile = File(...), operation_id: str | None = F
     if operation_id:
         _upsert_operation_progress(operation_id, {"batch_id": batch_id})
 
-    result = await _process_uploaded_pdf(file, batch_dir, operation_id=operation_id)
+    normalized_layout_type = _normalize_file_layout_type(file_layout_type)
+    result = await _process_uploaded_pdf(
+        file,
+        batch_dir,
+        operation_id=operation_id,
+        file_layout_type=normalized_layout_type,
+    )
     if _should_persist_completed_result(result.get("status")):
         _persist_completed_batch(batch_id, [result])
     batch_progress = _build_batch_processing_progress([result])
@@ -1725,7 +1768,11 @@ async def extract_pdf(file: UploadFile = File(...), operation_id: str | None = F
 
 
 @app.post("/extract/pdfs")
-async def extract_pdfs(files: list[UploadFile] = File(...), operation_id: str | None = Form(default=None)) -> dict:
+async def extract_pdfs(
+    files: list[UploadFile] = File(...),
+    operation_id: str | None = Form(default=None),
+    file_layout_type: str | None = Form(default=None),
+) -> dict:
     if not files:
         raise HTTPException(status_code=400, detail="No files provided")
 
@@ -1737,9 +1784,15 @@ async def extract_pdfs(files: list[UploadFile] = File(...), operation_id: str | 
     if operation_id:
         _upsert_operation_progress(operation_id, {"batch_id": batch_id})
 
+    normalized_layout_type = _normalize_file_layout_type(file_layout_type)
     results: list[dict] = []
     for upload in files:
-        item = await _process_uploaded_pdf(upload, batch_dir, operation_id=operation_id)
+        item = await _process_uploaded_pdf(
+            upload,
+            batch_dir,
+            operation_id=operation_id,
+            file_layout_type=normalized_layout_type,
+        )
         results.append(item)
 
     processed = sum(1 for item in results if item.get("status") == "ok")

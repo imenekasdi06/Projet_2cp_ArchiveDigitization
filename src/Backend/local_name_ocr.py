@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import logging
+import importlib
+import os
 import re
 import threading
 import unicodedata
@@ -11,7 +13,7 @@ from typing import Any
 logger = logging.getLogger(__name__)
 
 try:
-    from paddleocr import PaddleOCR
+    PaddleOCR = importlib.import_module("paddleocr").PaddleOCR
 except Exception:  # pragma: no cover - optional runtime dependency
     PaddleOCR = None
 
@@ -47,6 +49,7 @@ NON_NAME_MARKERS = (
 _OCR_INSTANCE: Any = None
 _OCR_LOCK = threading.Lock()
 _OCR_INIT_FAILED = False
+_OCR_DISABLED_LOGGED = False
 
 
 @dataclass(slots=True)
@@ -142,11 +145,33 @@ def _compute_box(points: list[list[float]] | tuple[tuple[float, float], ...]) ->
 
 
 def _get_paddle_ocr() -> Any | None:
-    global _OCR_INSTANCE, _OCR_INIT_FAILED
+    global _OCR_INSTANCE, _OCR_INIT_FAILED, _OCR_DISABLED_LOGGED
 
     if _OCR_INSTANCE is not None:
         return _OCR_INSTANCE
     if _OCR_INIT_FAILED or PaddleOCR is None:
+        return None
+
+    # Optional hard switch to disable local OCR quickly without uninstalling packages.
+    enabled = str(os.getenv("LOCAL_NAME_OCR_ENABLED", "true")).strip().lower()
+    if enabled not in {"1", "true", "yes", "on"}:
+        _OCR_INIT_FAILED = True
+        if not _OCR_DISABLED_LOGGED:
+            logger.info("Local name OCR disabled by LOCAL_NAME_OCR_ENABLED.")
+            _OCR_DISABLED_LOGGED = True
+        return None
+
+    # Fast preflight: if paddle runtime is missing, avoid costly PaddleOCR init attempts.
+    try:
+        import paddle  # type: ignore  # pragma: no cover - runtime availability check only
+        _ = paddle
+    except Exception:
+        _OCR_INIT_FAILED = True
+        if not _OCR_DISABLED_LOGGED:
+            logger.warning(
+                "PaddleOCR unavailable, local name OCR disabled: dependency 'paddlepaddle' is not installed."
+            )
+            _OCR_DISABLED_LOGGED = True
         return None
 
     with _OCR_LOCK:
@@ -166,7 +191,9 @@ def _get_paddle_ocr() -> Any | None:
                 _OCR_INSTANCE = PaddleOCR(use_angle_cls=False, lang="fr", show_log=False)
         except Exception as exc:  # pragma: no cover - depends on local runtime
             _OCR_INIT_FAILED = True
-            logger.warning("PaddleOCR unavailable, local name OCR disabled: %s", exc)
+            if not _OCR_DISABLED_LOGGED:
+                logger.warning("PaddleOCR unavailable, local name OCR disabled: %s", exc)
+                _OCR_DISABLED_LOGGED = True
             return None
     return _OCR_INSTANCE
 

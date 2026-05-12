@@ -181,6 +181,13 @@
           Upload PDF
         </button>
       </div>
+      <div class="upload-layout-row">
+        <label for="fileLayoutType" class="upload-layout-label">File Type</label>
+        <select id="fileLayoutType" class="upload-layout-select">
+          <option value="multi_student_page">Multiple students per page</option>
+          <option value="single_student_page">One student per page</option>
+        </select>
+      </div>
       <div class="drop-zone"
         ondragover="event.preventDefault();this.classList.add('drag-over')"
         ondragleave="this.classList.remove('drag-over')"
@@ -226,7 +233,7 @@
 </div>
 
 <script src="../Js/apiClient.js"></script>
-<script src="../Js/Digitization.js?v=20260328b"></script>
+<script src="../Js/Digitization.js?v=20260512_layout_choice"></script>
 <script>
 (function setupSidebar(){
   var map = {
@@ -317,8 +324,6 @@
 </script>
 </body>
 </html>
-
-
 
 
 
