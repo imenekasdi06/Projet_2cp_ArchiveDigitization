@@ -4,7 +4,7 @@ from datetime import datetime
 
 @dataclass(slots=True)
 class Matiere:
-	id: int | None = None
+	id: str | None = None
 	code: str = ""
 	title: str = ""
 	coefficient: float = 1.0

@@ -1,13 +1,12 @@
 from __future__ import annotations
 
-import json
 import re
 from datetime import datetime
 from pathlib import Path
 from typing import Any
-from uuid import uuid4
+from uuid import UUID, uuid4
 
-from sqlalchemy import func
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from src.Database.models import (
@@ -16,6 +15,8 @@ from src.Database.models import (
     Formation,
     Inscription,
     InscriptionPeriode,
+    MatriculeConflictCase,
+    PendingMatriculeCase,
     RechercheNameLog,
     Resultat,
     VariationNom,
@@ -24,7 +25,62 @@ from src.Database.models import (
 
 PENDING_MATRICULES_FILE = Path("tmp/pending_matricules.jsonl")
 MATRICULE_CONFLICTS_FILE = Path("tmp/matricule_conflicts.jsonl")
-PERMANENT_MATRICULE_RE = re.compile(r"^00(?P<yy>\d{2})/(?P<rank>\d{4})$")
+PERMANENT_MATRICULE_RE = re.compile(r"^(?:00)?(?P<yy>\d{2})/(?P<rank>\d{4})$")
+
+
+def _to_iso_z(value: datetime | None) -> str | None:
+    if value is None:
+        return None
+    return value.isoformat().replace("+00:00", "Z")
+
+
+def _as_uuid(value: Any) -> UUID | None:
+    if isinstance(value, UUID):
+        return value
+    if value is None:
+        return None
+    raw = str(value).strip()
+    if not raw:
+        return None
+    try:
+        return UUID(raw)
+    except (TypeError, ValueError):
+        return None
+
+
+def _serialize_pending_case(case: PendingMatriculeCase) -> dict[str, Any]:
+    return {
+        "case_id": case.case_id,
+        "created_at": _to_iso_z(case.created_at),
+        "status": case.status,
+        "student_id": str(case.student_id) if case.student_id is not None else None,
+        "nom": case.nom,
+        "prenom": case.prenom,
+        "annee_univ": case.annee_univ,
+        "generated_matricule": case.generated_matricule,
+        "source": case.source or {},
+        "alternative_generated_matricules": case.alternative_generated_matricules or [],
+        "merged_duplicate_case_ids": case.merged_duplicate_case_ids or [],
+        "resolved_matricule": case.resolved_matricule,
+        "resolved_at": _to_iso_z(case.resolved_at),
+    }
+
+
+def _serialize_conflict_case(conflict: MatriculeConflictCase) -> dict[str, Any]:
+    return {
+        "conflict_id": conflict.conflict_id,
+        "created_at": _to_iso_z(conflict.created_at),
+        "status": conflict.status,
+        "reason": conflict.reason,
+        "provided_matricule": conflict.provided_matricule,
+        "candidate_student_id": str(conflict.candidate_student_id) if conflict.candidate_student_id is not None else None,
+        "owner_student_id": str(conflict.owner_student_id) if conflict.owner_student_id is not None else None,
+        "candidate_student": conflict.candidate_student_snapshot or {},
+        "owner_student": conflict.owner_student_snapshot or {},
+        "context": conflict.context or {},
+        "resolution": conflict.resolution,
+        "resolved_at": _to_iso_z(conflict.resolved_at),
+    }
 
 
 def _normalize_text(value: str | None) -> str:
@@ -124,8 +180,14 @@ def find_student_by_identity(
 
 
 def _next_permanent_matricule(db: Session, *, yy: str) -> str:
-    prefix = f"00{yy}/"
-    rows = db.query(Etudiant.matricule).filter(Etudiant.matricule.like(f"{prefix}%")).all()
+    prefix = f"{yy}/"
+    legacy_prefix = f"00{yy}/"
+    rows = db.query(Etudiant.matricule).filter(
+        or_(
+            Etudiant.matricule.like(f"{prefix}%"),
+            Etudiant.matricule.like(f"{legacy_prefix}%"),
+        )
+    ).all()
     max_rank = 0
 
     for row in rows:
@@ -140,8 +202,10 @@ def _next_permanent_matricule(db: Session, *, yy: str) -> str:
             max_rank = rank
 
     for offset in range(1, 10000):
-        candidate = f"00{yy}/{max_rank + offset:04d}"
-        if not _matricule_exists(db, candidate):
+        rank = max_rank + offset
+        candidate = f"{yy}/{rank:04d}"
+        legacy = f"00{yy}/{rank:04d}"
+        if not _matricule_exists(db, candidate) and not _matricule_exists(db, legacy):
             return candidate
 
     raise RuntimeError("Failed to allocate unique permanent matricule")
@@ -189,41 +253,97 @@ def _find_existing_matricule(
     return None
 
 
+def _pending_identity_key(*, nom: str, prenom: str, annee_univ: str | None) -> tuple[str, str, str]:
+    return (
+        _normalize_text(nom),
+        _normalize_text(prenom),
+        _normalize_text(annee_univ),
+    )
+
+
 def append_pending_matricule_case(
+    db: Session,
     *,
     nom: str,
     prenom: str,
     generated_matricule: str,
     annee_univ: str | None,
-    student_id: int | None = None,
+    student_id: UUID | str | None = None,
     source: dict[str, Any] | None = None,
     pending_file: str | Path = PENDING_MATRICULES_FILE,
 ) -> dict[str, Any]:
-    record = {
-        "case_id": uuid4().hex,
-        "created_at": datetime.utcnow().isoformat() + "Z",
-        "status": "pending",
-        "student_id": student_id,
-        "nom": nom,
-        "prenom": prenom,
-        "annee_univ": annee_univ,
-        "generated_matricule": generated_matricule,
-        "source": source or {},
-    }
+    _ = pending_file
+    key = _pending_identity_key(nom=nom, prenom=prenom, annee_univ=annee_univ)
+    existing_cases = (
+        db.query(PendingMatriculeCase)
+        .filter(PendingMatriculeCase.status == "pending")
+        .order_by(PendingMatriculeCase.id.asc())
+        .all()
+    )
 
-    target = Path(pending_file)
-    target.parent.mkdir(parents=True, exist_ok=True)
-    with target.open("a", encoding="utf-8") as handle:
-        handle.write(json.dumps(record, ensure_ascii=False) + "\n")
+    for existing in reversed(existing_cases):
+        if str(existing.status or "").lower() != "pending":
+            continue
+        existing_key = _pending_identity_key(
+            nom=str(existing.nom or ""),
+            prenom=str(existing.prenom or ""),
+            annee_univ=str(existing.annee_univ or ""),
+        )
+        if existing_key != key:
+            continue
 
-    return record
+        changed = False
+
+        if student_id is not None and existing.student_id is None:
+            parsed_student_id = _as_uuid(student_id)
+            if parsed_student_id is not None:
+                existing.student_id = parsed_student_id
+                changed = True
+
+        if source and isinstance(source, dict):
+            current_source = existing.source if isinstance(existing.source, dict) else {}
+            merged_source = {**current_source, **source}
+            if merged_source != current_source:
+                existing.source = merged_source
+                changed = True
+
+        current_generated = str(existing.generated_matricule or "").strip()
+        incoming_generated = str(generated_matricule or "").strip()
+        if incoming_generated and current_generated and incoming_generated != current_generated:
+            aliases = existing.alternative_generated_matricules if isinstance(existing.alternative_generated_matricules, list) else []
+            alias_values = {str(item).strip() for item in aliases if str(item).strip()}
+            alias_values.add(incoming_generated)
+            if current_generated:
+                alias_values.discard(current_generated)
+            merged_aliases = sorted(alias_values)
+            if merged_aliases != aliases:
+                existing.alternative_generated_matricules = merged_aliases
+                changed = True
+
+        if changed:
+            db.flush()
+        return _serialize_pending_case(existing)
+
+    record = PendingMatriculeCase(
+        case_id=uuid4().hex,
+        status="pending",
+        student_id=_as_uuid(student_id),
+        nom=nom,
+        prenom=prenom,
+        annee_univ=annee_univ,
+        generated_matricule=generated_matricule,
+        source=source or {},
+    )
+    db.add(record)
+    db.flush()
+    return _serialize_pending_case(record)
 
 
 def _student_snapshot(student: Etudiant | None) -> dict[str, Any] | None:
     if not student:
         return None
     return {
-        "student_id": int(student.id),
+        "student_id": str(student.id),
         "nom": student.nom,
         "prenom": student.prenom,
         "matricule": student.matricule,
@@ -231,37 +351,25 @@ def _student_snapshot(student: Etudiant | None) -> dict[str, Any] | None:
 
 
 def load_matricule_conflicts(
+    db: Session,
     conflicts_file: str | Path = MATRICULE_CONFLICTS_FILE,
 ) -> list[dict[str, Any]]:
-    target = Path(conflicts_file)
-    if not target.exists():
-        return []
-
-    rows: list[dict[str, Any]] = []
-    with target.open("r", encoding="utf-8") as handle:
-        for line in handle:
-            raw = line.strip()
-            if not raw:
-                continue
-            try:
-                rows.append(json.loads(raw))
-            except json.JSONDecodeError:
-                continue
-    return rows
+    _ = conflicts_file
+    rows = db.query(MatriculeConflictCase).order_by(MatriculeConflictCase.id.asc()).all()
+    return [_serialize_conflict_case(item) for item in rows]
 
 
 def _write_matricule_conflicts(
     rows: list[dict[str, Any]],
     conflicts_file: str | Path = MATRICULE_CONFLICTS_FILE,
 ) -> None:
-    target = Path(conflicts_file)
-    target.parent.mkdir(parents=True, exist_ok=True)
-    with target.open("w", encoding="utf-8") as handle:
-        for row in rows:
-            handle.write(json.dumps(row, ensure_ascii=False) + "\n")
+    _ = rows
+    _ = conflicts_file
+    return None
 
 
 def append_matricule_conflict_case(
+    db: Session,
     *,
     candidate_student: Etudiant,
     owner_student: Etudiant,
@@ -270,42 +378,112 @@ def append_matricule_conflict_case(
     context: dict[str, Any] | None = None,
     conflicts_file: str | Path = MATRICULE_CONFLICTS_FILE,
 ) -> dict[str, Any]:
-    existing = load_matricule_conflicts(conflicts_file)
-    for row in existing:
-        if row.get("status") != "open":
-            continue
-        if str(row.get("provided_matricule") or "") != str(provided_matricule or ""):
-            continue
-        if int(row.get("candidate_student_id") or -1) != int(candidate_student.id):
-            continue
-        if int(row.get("owner_student_id") or -1) != int(owner_student.id):
-            continue
-        return row
+    _ = conflicts_file
+    existing = (
+        db.query(MatriculeConflictCase)
+        .filter(
+            MatriculeConflictCase.status == "open",
+            MatriculeConflictCase.provided_matricule == str(provided_matricule or "").strip(),
+            MatriculeConflictCase.candidate_student_id == candidate_student.id,
+            MatriculeConflictCase.owner_student_id == owner_student.id,
+        )
+        .first()
+    )
+    if existing is not None:
+        return _serialize_conflict_case(existing)
 
-    record = {
-        "conflict_id": uuid4().hex,
-        "created_at": datetime.utcnow().isoformat() + "Z",
-        "status": "open",
-        "reason": reason,
-        "provided_matricule": str(provided_matricule or "").strip(),
-        "candidate_student_id": int(candidate_student.id),
-        "owner_student_id": int(owner_student.id),
-        "candidate_student": _student_snapshot(candidate_student),
-        "owner_student": _student_snapshot(owner_student),
-        "context": context or {},
-        "resolution": None,
-    }
-    existing.append(record)
-    _write_matricule_conflicts(existing, conflicts_file)
-    return record
+    record = MatriculeConflictCase(
+        conflict_id=uuid4().hex,
+        status="open",
+        reason=reason,
+        provided_matricule=str(provided_matricule or "").strip(),
+        candidate_student_id=candidate_student.id,
+        owner_student_id=owner_student.id,
+        candidate_student_snapshot=_student_snapshot(candidate_student) or {},
+        owner_student_snapshot=_student_snapshot(owner_student) or {},
+        context=context or {},
+        resolution=None,
+    )
+    db.add(record)
+    db.flush()
+    return _serialize_conflict_case(record)
+
+
+def record_same_name_conflicts(
+    db: Session,
+    *,
+    student: Etudiant,
+    context: dict[str, Any] | None = None,
+) -> list[dict[str, Any]]:
+    if not student or not student.nom or not student.prenom:
+        return []
+
+    nom_n = _normalize_text(student.nom)
+    prenom_n = _normalize_text(student.prenom)
+    if not nom_n or not prenom_n:
+        return []
+
+    matches = (
+        db.query(Etudiant)
+        .filter(
+            func.lower(func.trim(Etudiant.nom)) == nom_n,
+            func.lower(func.trim(Etudiant.prenom)) == prenom_n,
+            Etudiant.id != student.id,
+        )
+        .all()
+    )
+
+    conflicts: list[dict[str, Any]] = []
+    for other in matches:
+        if not other.matricule or other.matricule == student.matricule:
+            continue
+
+        existing = (
+            db.query(MatriculeConflictCase)
+            .filter(
+                MatriculeConflictCase.status == "open",
+                MatriculeConflictCase.reason == "same_name_different_matricule",
+                or_(
+                    (MatriculeConflictCase.candidate_student_id == student.id)
+                    & (MatriculeConflictCase.owner_student_id == other.id),
+                    (MatriculeConflictCase.candidate_student_id == other.id)
+                    & (MatriculeConflictCase.owner_student_id == student.id),
+                ),
+            )
+            .first()
+        )
+        if existing is not None:
+            conflicts.append(_serialize_conflict_case(existing))
+            continue
+
+        payload_context = {
+            "source": "same_name_check",
+            **(context or {}),
+            "candidate": _student_snapshot(student),
+            "owner": _student_snapshot(other),
+        }
+
+        conflict = append_matricule_conflict_case(
+            db,
+            candidate_student=student,
+            owner_student=other,
+            provided_matricule=str(student.matricule or "").strip(),
+            reason="same_name_different_matricule",
+            context=payload_context,
+        )
+        conflicts.append(conflict)
+
+    return conflicts
 
 
 def list_matricule_conflicts(
+    db: Session,
     *,
     status: str | None = None,
     conflicts_file: str | Path = MATRICULE_CONFLICTS_FILE,
 ) -> list[dict[str, Any]]:
-    rows = load_matricule_conflicts(conflicts_file)
+    _ = conflicts_file
+    rows = load_matricule_conflicts(db)
     if not status:
         return rows
     target = str(status).strip().lower()
@@ -313,45 +491,42 @@ def list_matricule_conflicts(
 
 
 def get_matricule_conflict_by_id(
+    db: Session,
     conflict_id: str,
     *,
     conflicts_file: str | Path = MATRICULE_CONFLICTS_FILE,
 ) -> dict[str, Any] | None:
+    _ = conflicts_file
     cid = str(conflict_id or "").strip()
     if not cid:
         return None
-    for row in load_matricule_conflicts(conflicts_file):
-        if str(row.get("conflict_id") or "") == cid:
-            return row
-    return None
+    row = db.query(MatriculeConflictCase).filter(MatriculeConflictCase.conflict_id == cid).first()
+    if row is None:
+        return None
+    return _serialize_conflict_case(row)
 
 
 def resolve_matricule_conflict_case(
+    db: Session,
     conflict_id: str,
     *,
     resolution: dict[str, Any],
     conflicts_file: str | Path = MATRICULE_CONFLICTS_FILE,
 ) -> dict[str, Any] | None:
+    _ = conflicts_file
     cid = str(conflict_id or "").strip()
     if not cid:
         return None
 
-    rows = load_matricule_conflicts(conflicts_file)
-    updated: dict[str, Any] | None = None
-    for row in rows:
-        if str(row.get("conflict_id") or "") != cid:
-            continue
-        row["status"] = "resolved"
-        row["resolved_at"] = datetime.utcnow().isoformat() + "Z"
-        row["resolution"] = resolution
-        updated = row
-        break
-
-    if updated is None:
+    row = db.query(MatriculeConflictCase).filter(MatriculeConflictCase.conflict_id == cid).first()
+    if row is None:
         return None
 
-    _write_matricule_conflicts(rows, conflicts_file)
-    return updated
+    row.status = "resolved"
+    row.resolved_at = datetime.utcnow()
+    row.resolution = resolution
+    db.flush()
+    return _serialize_conflict_case(row)
 
 
 def resolve_student_matricule(
@@ -378,6 +553,7 @@ def resolve_student_matricule(
         owner = db.query(Etudiant).filter(Etudiant.matricule == normalized_input).first()
         if owner and matched_student and owner.id != matched_student.id:
             conflict = append_matricule_conflict_case(
+                db,
                 candidate_student=matched_student,
                 owner_student=owner,
                 provided_matricule=normalized_input,
@@ -389,7 +565,7 @@ def resolve_student_matricule(
                 "source": "provided_conflict",
                 "needs_review": True,
                 "pending_case": None,
-                "matched_student_id": int(matched_student.id),
+                "matched_student_id": str(matched_student.id),
                 "conflict": conflict,
             }
 
@@ -398,7 +574,7 @@ def resolve_student_matricule(
             "source": "provided",
             "needs_review": False,
             "pending_case": None,
-            "matched_student_id": int(matched_student.id) if matched_student else (int(owner.id) if owner else None),
+            "matched_student_id": str(matched_student.id) if matched_student else (str(owner.id) if owner else None),
             "conflict": None,
         }
 
@@ -414,7 +590,7 @@ def resolve_student_matricule(
             "source": "history",
             "needs_review": False,
             "pending_case": None,
-            "matched_student_id": int(matched_student.id) if matched_student else None,
+            "matched_student_id": str(matched_student.id) if matched_student else None,
             "conflict": None,
         }
 
@@ -426,6 +602,7 @@ def resolve_student_matricule(
         temporary=True,
     )
     pending = append_pending_matricule_case(
+        db,
         nom=nom,
         prenom=prenom,
         generated_matricule=temporary,
@@ -433,12 +610,13 @@ def resolve_student_matricule(
         source=source,
         pending_file=pending_file,
     )
+    final_matricule = str(pending.get("generated_matricule") or "").strip() or temporary
     return {
-        "matricule": temporary,
+        "matricule": final_matricule,
         "source": "generated_temporary",
         "needs_review": True,
         "pending_case": pending,
-        "matched_student_id": int(matched_student.id) if matched_student else None,
+        "matched_student_id": str(matched_student.id) if matched_student else None,
         "conflict": None,
     }
 
@@ -460,7 +638,7 @@ def convert_temporary_matricule_to_permanent(
 
     if not temporary_cleaned.upper().startswith("TMP-"):
         return {
-            "student_id": student.id,
+            "student_id": str(student.id),
             "old_matricule": temporary_cleaned,
             "new_matricule": temporary_cleaned,
             "changed": False,
@@ -479,7 +657,7 @@ def convert_temporary_matricule_to_permanent(
 
     if new_matricule == temporary_cleaned:
         return {
-            "student_id": student.id,
+            "student_id": str(student.id),
             "old_matricule": temporary_cleaned,
             "new_matricule": new_matricule,
             "changed": False,
@@ -490,19 +668,27 @@ def convert_temporary_matricule_to_permanent(
     db.flush()
 
     return {
-        "student_id": student.id,
+        "student_id": str(student.id),
         "old_matricule": temporary_cleaned,
         "new_matricule": new_matricule,
         "changed": True,
     }
 
 
-def _collect_student_level_year_data(db: Session, *, student_id: int) -> list[dict[str, Any]]:
+def _collect_student_level_year_data(
+    db: Session,
+    *,
+    student_id: UUID | str,
+) -> list[dict[str, Any]]:
+    student_uuid = _as_uuid(student_id)
+    if student_uuid is None:
+        raise ValueError("Student id is required")
+
     inscriptions = (
         db.query(Inscription)
         .join(Formation, Formation.id == Inscription.formation_id)
         .join(AnneeUniversitaire, AnneeUniversitaire.id == Formation.annee_univ_id)
-        .filter(Inscription.etudiant_id == student_id)
+        .filter(Inscription.etudiant_id == student_uuid)
         .all()
     )
 
@@ -524,7 +710,7 @@ def _collect_student_level_year_data(db: Session, *, student_id: int) -> list[di
 
         rows.append(
             {
-                "inscription_id": int(inscription.id),
+                "inscription_id": str(inscription.id),
                 "level": int(level) if level is not None else None,
                 "start_year": int(start_year) if start_year is not None else None,
                 "end_year": int(end_year) if end_year is not None else None,
@@ -534,15 +720,19 @@ def _collect_student_level_year_data(db: Session, *, student_id: int) -> list[di
     return rows
 
 
-def maybe_generate_permanent_matricule(db: Session, *, student_id: int) -> dict[str, Any]:
-    student = db.query(Etudiant).filter(Etudiant.id == student_id).first()
+def maybe_generate_permanent_matricule(db: Session, *, student_id: UUID | str) -> dict[str, Any]:
+    student_uuid = _as_uuid(student_id)
+    if student_uuid is None:
+        raise ValueError("Student id is required")
+
+    student = db.query(Etudiant).filter(Etudiant.id == student_uuid).first()
     if not student:
         raise ValueError("Student not found")
 
     if not _is_temporary_matricule(student.matricule):
         return {
             "changed": False,
-            "student_id": int(student.id),
+            "student_id": str(student.id),
             "reason": "student_not_temporary",
             "matricule": student.matricule,
         }
@@ -553,7 +743,7 @@ def maybe_generate_permanent_matricule(db: Session, *, student_id: int) -> dict[
     if not required_levels.issubset(levels):
         return {
             "changed": False,
-            "student_id": int(student.id),
+            "student_id": str(student.id),
             "reason": "missing_levels",
             "levels_found": sorted(int(item) for item in levels if item is not None),
             "matricule": student.matricule,
@@ -567,7 +757,7 @@ def maybe_generate_permanent_matricule(db: Session, *, student_id: int) -> dict[
     if not level_one_starts:
         return {
             "changed": False,
-            "student_id": int(student.id),
+            "student_id": str(student.id),
             "reason": "missing_level_one_year",
             "matricule": student.matricule,
         }
@@ -582,7 +772,7 @@ def maybe_generate_permanent_matricule(db: Session, *, student_id: int) -> dict[
 
     return {
         "changed": True,
-        "student_id": int(student.id),
+        "student_id": str(student.id),
         "old_matricule": old_matricule,
         "new_matricule": new_matricule,
         "yy": yy,
@@ -594,11 +784,15 @@ def maybe_generate_permanent_matricule(db: Session, *, student_id: int) -> dict[
 def apply_provided_matricule(
     db: Session,
     *,
-    student_id: int,
+    student_id: UUID | str,
     provided_matricule: str,
     context: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    student = db.query(Etudiant).filter(Etudiant.id == student_id).first()
+    student_uuid = _as_uuid(student_id)
+    if student_uuid is None:
+        raise ValueError("Student id is required")
+
+    student = db.query(Etudiant).filter(Etudiant.id == student_uuid).first()
     if not student:
         raise ValueError("Student not found")
 
@@ -606,7 +800,7 @@ def apply_provided_matricule(
     if not value:
         return {
             "changed": False,
-            "student_id": int(student.id),
+            "student_id": str(student.id),
             "reason": "empty_provided_matricule",
             "matricule": student.matricule,
             "conflict": None,
@@ -615,6 +809,7 @@ def apply_provided_matricule(
     owner = db.query(Etudiant).filter(Etudiant.matricule == value).first()
     if owner and owner.id != student.id:
         conflict = append_matricule_conflict_case(
+            db,
             candidate_student=student,
             owner_student=owner,
             provided_matricule=value,
@@ -623,7 +818,7 @@ def apply_provided_matricule(
         )
         return {
             "changed": False,
-            "student_id": int(student.id),
+            "student_id": str(student.id),
             "reason": "conflict",
             "matricule": student.matricule,
             "conflict": conflict,
@@ -632,7 +827,7 @@ def apply_provided_matricule(
     if student.matricule == value:
         return {
             "changed": False,
-            "student_id": int(student.id),
+            "student_id": str(student.id),
             "reason": "already_set",
             "matricule": student.matricule,
             "conflict": None,
@@ -643,7 +838,7 @@ def apply_provided_matricule(
     db.flush()
     return {
         "changed": True,
-        "student_id": int(student.id),
+        "student_id": str(student.id),
         "old_matricule": old_matricule,
         "new_matricule": value,
         "reason": "provided_matricule_applied",
@@ -654,7 +849,7 @@ def apply_provided_matricule(
 def apply_matricule_lifecycle_rules(
     db: Session,
     *,
-    student_id: int,
+    student_id: UUID | str,
     provided_matricule: str | None,
     context: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
@@ -679,10 +874,14 @@ def apply_matricule_lifecycle_rules(
 def choose_student_matricule(
     db: Session,
     *,
-    student_id: int,
+    student_id: UUID | str,
     selected_matricule: str,
 ) -> dict[str, Any]:
-    student = db.query(Etudiant).filter(Etudiant.id == student_id).first()
+    student_uuid = _as_uuid(student_id)
+    if student_uuid is None:
+        raise ValueError("Student id is required")
+
+    student = db.query(Etudiant).filter(Etudiant.id == student_uuid).first()
     if not student:
         raise ValueError("Student not found")
 
@@ -698,7 +897,7 @@ def choose_student_matricule(
     student.matricule = matricule
     db.flush()
     return {
-        "student_id": int(student.id),
+        "student_id": str(student.id),
         "old_matricule": old_matricule,
         "new_matricule": matricule,
         "changed": old_matricule != matricule,
@@ -708,14 +907,18 @@ def choose_student_matricule(
 def merge_students(
     db: Session,
     *,
-    source_student_id: int,
-    target_student_id: int,
+    source_student_id: UUID | str,
+    target_student_id: UUID | str,
 ) -> dict[str, Any]:
-    if source_student_id == target_student_id:
+    source_uuid = _as_uuid(source_student_id)
+    target_uuid = _as_uuid(target_student_id)
+    if source_uuid is None or target_uuid is None:
+        raise ValueError("source_student_id and target_student_id are required")
+    if source_uuid == target_uuid:
         raise ValueError("source_student_id and target_student_id must be different")
 
-    source = db.query(Etudiant).filter(Etudiant.id == source_student_id).first()
-    target = db.query(Etudiant).filter(Etudiant.id == target_student_id).first()
+    source = db.query(Etudiant).filter(Etudiant.id == source_uuid).first()
+    target = db.query(Etudiant).filter(Etudiant.id == target_uuid).first()
     if not source or not target:
         raise ValueError("Source or target student not found")
 
@@ -853,8 +1056,8 @@ def merge_students(
     db.flush()
 
     return {
-        "source_student_id": int(source_student_id),
-        "target_student_id": int(target_student_id),
+        "source_student_id": str(source_uuid),
+        "target_student_id": str(target_uuid),
         "moved_inscriptions": moved_inscriptions,
         "merged_inscriptions": merged_inscriptions,
         "moved_periods": moved_periods,
@@ -865,30 +1068,19 @@ def merge_students(
 
 
 def load_pending_matricule_cases(
+    db: Session,
     pending_file: str | Path = PENDING_MATRICULES_FILE,
 ) -> list[dict[str, Any]]:
-    target = Path(pending_file)
-    if not target.exists():
-        return []
-
-    cases: list[dict[str, Any]] = []
-    with target.open("r", encoding="utf-8") as handle:
-        for line in handle:
-            line = line.strip()
-            if not line:
-                continue
-            try:
-                cases.append(json.loads(line))
-            except json.JSONDecodeError:
-                continue
-    return cases
+    _ = pending_file
+    cases = db.query(PendingMatriculeCase).order_by(PendingMatriculeCase.id.asc()).all()
+    return [_serialize_pending_case(case) for case in cases]
 
 
 def check_pending_cases_against_database(
     db: Session,
     pending_file: str | Path = PENDING_MATRICULES_FILE,
 ) -> dict[str, Any]:
-    cases = load_pending_matricule_cases(pending_file)
+    cases = load_pending_matricule_cases(db, pending_file)
 
     matches: list[dict[str, Any]] = []
     unresolved: list[dict[str, Any]] = []
@@ -927,11 +1119,9 @@ def check_pending_cases_against_database(
 
 
 def _write_pending_cases(cases: list[dict[str, Any]], pending_file: str | Path) -> None:
-    target = Path(pending_file)
-    target.parent.mkdir(parents=True, exist_ok=True)
-    with target.open("w", encoding="utf-8") as handle:
-        for record in cases:
-            handle.write(json.dumps(record, ensure_ascii=False) + "\n")
+    _ = cases
+    _ = pending_file
+    return None
 
 
 def apply_pending_matricule_reconciliation(
@@ -940,7 +1130,7 @@ def apply_pending_matricule_reconciliation(
     preview: bool = True,
     pending_file: str | Path = PENDING_MATRICULES_FILE,
 ) -> dict[str, Any]:
-    cases = load_pending_matricule_cases(pending_file)
+    cases = load_pending_matricule_cases(db, pending_file)
     pending_cases = [case for case in cases if case.get("status") == "pending"]
 
     updates: list[dict[str, Any]] = []
@@ -994,8 +1184,8 @@ def apply_pending_matricule_reconciliation(
                 {
                     "case_id": case_id,
                     "reason": "real_matricule_already_assigned",
-                    "temporary_student_id": temp_student.id,
-                    "existing_student_id": existing_real.id,
+                    "temporary_student_id": str(temp_student.id),
+                    "existing_student_id": str(existing_real.id),
                     "temporary_matricule": temporary_matricule,
                     "found_matricule": found_matricule,
                 }
@@ -1004,7 +1194,7 @@ def apply_pending_matricule_reconciliation(
 
         update_item = {
             "case_id": case_id,
-            "student_id": temp_student.id,
+            "student_id": str(temp_student.id),
             "temporary_matricule": temporary_matricule,
             "new_matricule": found_matricule,
         }
@@ -1014,12 +1204,17 @@ def apply_pending_matricule_reconciliation(
             case["status"] = "resolved"
             case["resolved_at"] = datetime.utcnow().isoformat() + "Z"
             case["resolved_matricule"] = found_matricule
+            db_case = db.query(PendingMatriculeCase).filter(PendingMatriculeCase.case_id == case_id).first()
+            if db_case is not None:
+                db_case.status = "resolved"
+                db_case.resolved_at = datetime.utcnow()
+                db_case.resolved_matricule = found_matricule
             db.flush()
 
         updates.append(update_item)
 
     if not preview and updates:
-        _write_pending_cases(cases, pending_file)
+        db.flush()
 
     return {
         "preview": preview,

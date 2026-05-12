@@ -4,10 +4,10 @@ from datetime import datetime
 
 @dataclass(slots=True)
 class Inscription:
-	id: int | None = None
-	etudiant_id: int | None = None
-	formation_id: int | None = None
-	groupe_id: int | None = None
+	id: str | None = None
+	etudiant_id: str | None = None
+	formation_id: str | None = None
+	groupe_id: str | None = None
 	moy: float | None = None
 	rachat: bool = False
 	rattrapage: bool = False

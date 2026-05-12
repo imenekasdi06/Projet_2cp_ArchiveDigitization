@@ -170,11 +170,13 @@
     var specEl = document.getElementById('prof-spec');
     var resultEl = document.getElementById('prof-result');
     var yearEl = document.getElementById('prof-year');
+    var academicLevelEl = document.getElementById('academicYearLevelValue');
     var formationLineEl = document.getElementById('prof-formation-line');
     var juryBadgeEl = document.getElementById('prof-jury-badge');
     var graduationStatusEl = document.getElementById('prof-graduation-status');
     var yearlyAverageEl = document.getElementById('prof-yearly-average');
     var yearlyRankEl = document.getElementById('prof-yearly-rank');
+    var noteDeStageEl = document.getElementById('prof-note-de-stage');
     var retakeEl = document.getElementById('prof-retake');
 
     if (matriculeEl) matriculeEl.textContent = matNum;
@@ -183,9 +185,11 @@
     if (specEl) specEl.textContent = spec + (specName(spec) !== spec ? ' - ' + specName(spec) : '');
     if (resultEl) resultEl.textContent = String(data.overall_result || ('Ingenieur en Informatique - ' + spec));
     if (yearEl) yearEl.textContent = String(data.graduation_year || 'N/A');
+    if (academicLevelEl) academicLevelEl.textContent = String(data.selected_level || 'N/A');
     if (formationLineEl) formationLineEl.textContent = String(data.formation_line || formatFormationLine(data));
     if (yearlyAverageEl) yearlyAverageEl.textContent = formatNumber(data.yearly_average);
     if (yearlyRankEl) yearlyRankEl.textContent = data.yearly_rank == null ? 'N/A' : String(data.yearly_rank);
+    if (noteDeStageEl) noteDeStageEl.textContent = data.note_de_stage == null ? 'N/A' : String(data.note_de_stage);
     if (retakeEl) retakeEl.textContent = data.retake ? 'Yes' : 'No';
 
     if (juryBadgeEl) {
@@ -290,8 +294,8 @@
     tbody.onclick = function (event) {
       var trigger = event.target.closest('[data-id]');
       if (!trigger) return;
-      var id = Number(trigger.getAttribute('data-id'));
-      if (!Number.isFinite(id)) return;
+      var id = String(trigger.getAttribute('data-id') || '').trim();
+      if (!id) return;
       viewProfile(id);
     };
   }
@@ -356,8 +360,8 @@
   }
 
   async function viewProfile(studentId) {
-    currentProfileStudentId = Number(studentId);
-    if (!Number.isFinite(currentProfileStudentId)) {
+    currentProfileStudentId = String(studentId || '').trim();
+    if (!currentProfileStudentId) {
       alert('Invalid student id');
       return;
     }
@@ -373,6 +377,24 @@
     var profilePage = document.getElementById('page-profile');
     if (studentsPage) studentsPage.classList.remove('active');
     if (profilePage) profilePage.classList.add('active');
+  }
+
+  async function openProfileFromQuery() {
+    var search = window.location && window.location.search ? window.location.search : '';
+    if (!search) return;
+
+    var params = new URLSearchParams(search);
+    var studentId = String(params.get('student_id') || '').trim();
+    if (!studentId) return;
+
+    try {
+      await viewProfile(studentId);
+    } finally {
+      if (window.history && window.history.replaceState) {
+        var cleanUrl = window.location.pathname;
+        window.history.replaceState({}, document.title, cleanUrl);
+      }
+    }
   }
 
   function showStudentsList() {
@@ -402,8 +424,11 @@
   function initSidebar() {
     var sidebar = document.getElementById('sidebar');
     var btn     = document.getElementById('collapseBtn');
+    var logoRow = sidebar ? sidebar.querySelector('.sidebar-logo') : null;
     if (btn && sidebar) {
-      btn.addEventListener('click', function () {
+      btn.addEventListener('click', function (event) {
+        event.preventDefault();
+        event.stopPropagation();
         sidebar.classList.toggle('collapsed');
       });
     }
@@ -423,6 +448,29 @@
         sidebar.classList.remove('collapsed');
       });
     }
+
+    if (logoRow && sidebar) {
+      logoRow.style.cursor = 'pointer';
+      logoRow.addEventListener('click', function (event) {
+        if (btn && (event.target === btn || btn.contains(event.target))) {
+          return;
+        }
+        sidebar.classList.remove('collapsed');
+      });
+    }
+  }
+
+  function syncSidebarActiveByPath() {
+    var current = (window.location.pathname.split('/').pop() || 'Dashboard.html').toLowerCase();
+    document.querySelectorAll('.nav-item').forEach(function (item) {
+      item.classList.remove('active');
+      var link = item.closest('a[href]');
+    var href = String(link ? link.getAttribute('href') : '').toLowerCase();
+    href = href.split('?')[0].replace(/^\.\//, '').replace(/^\.\.\//, '');
+    if (href && (current === href || current.indexOf(href) !== -1)) {
+        item.classList.add('active');
+      }
+    });
   }
 
   function setupAcademicYearSelect() {
@@ -495,7 +543,9 @@
   // Init
   setCurrentDate();
   initSidebar();
+  syncSidebarActiveByPath();
   setupAcademicYearSelect();
   setupTranscriptExport();
   loadStudents();
+  openProfileFromQuery();
 })();

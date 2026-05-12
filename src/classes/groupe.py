@@ -4,9 +4,9 @@ from datetime import datetime
 
 @dataclass(slots=True)
 class Groupe:
-    id: int | None = None
+    id: str | None = None
     code: str = ""
-    formation_id: int | None = None
+    formation_id: str | None = None
     created_at: datetime | None = None
     updated_at: datetime | None = None
 

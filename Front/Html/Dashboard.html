@@ -5,7 +5,7 @@
 <meta charset="UTF-8" />
 <link rel="stylesheet" href="../Css/Dashboard.css">
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Archive Management – Dashboard</title>
+<title>Archive Management � Dashboard</title>
 <!-- Inter font: loads from Google if online, falls back to system fonts -->
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
 <script>
@@ -62,7 +62,7 @@
 </svg>
 </div>
       <span class="sidebar-logo-title">ESI NEXUS</span>
-      <div class="sidebar-logo-btn" id="collapseBtn" title="Réduire">
+      <div class="sidebar-logo-btn" id="collapseBtn" onclick="return window.__toggleSidebar ? window.__toggleSidebar(event) : false;" title="R�duire">
    <svg xmlns="http://www.w3.org/2000/svg" height="20px" viewBox="0 -960 960 960" width="20px" fill="white"><path d="m291-240-51-51 189-189-189-189 51-51 189 189 189-189 51 51-189 189 189 189-51 51-189-189-189 189Z"/></svg>
 
 
@@ -74,7 +74,7 @@
     <div class="sidebar-divider"></div>
     <div class="sidebar-section-label">Navigation</div>
 <a href="Dashboard.html" style="text-decoration:none;">
-    <div class="nav-item active" onclick="setActive(this)">
+    <div class="nav-item" onclick="setActive(this)">
      <svg width="26" height="26" viewBox="0 0 26 26" fill="none" xmlns="http://www.w3.org/2000/svg">
 <path d="M9.58576 3.19531H4.26018C3.67193 3.19531 3.19507 3.67218 3.19507 4.26043V11.7162C3.19507 12.3045 3.67193 12.7813 4.26018 12.7813H9.58576C10.174 12.7813 10.6509 12.3045 10.6509 11.7162V4.26043C10.6509 3.67218 10.174 3.19531 9.58576 3.19531Z" stroke="#266FA3" stroke-width="2.12897" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M21.3019 3.19531H15.9764C15.3881 3.19531 14.9113 3.67218 14.9113 4.26043V7.45577C14.9113 8.04402 15.3881 8.52089 15.9764 8.52089H21.3019C21.8901 8.52089 22.367 8.04402 22.367 7.45577V4.26043C22.367 3.67218 21.8901 3.19531 21.3019 3.19531Z" stroke="#266FA3" stroke-width="2.12897" stroke-linecap="round" stroke-linejoin="round"/>
@@ -120,6 +120,16 @@
       <span class="nav-label">Validation</span>
     </div>
     </a>
+<a href="MatriculeConflicts.html" style="text-decoration:none;">
+    <div class="nav-item" onclick="setActive(this)">
+      <svg fill="none" stroke="#266FA3" stroke-width="1.8" viewBox="0 0 24 24">
+        <path d="M12 9v4"/>
+        <path d="M12 17h.01"/>
+        <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+      </svg>
+      <span class="nav-label">Conflicts</span>
+    </div>
+</a>
 <a href="Statistics.html" style="text-decoration:none; ">
     <div class="nav-item" onclick="setActive(this)">
       <svg fill="none" stroke="#266FA3" stroke-width="1.8" viewBox="0 0 24 24">
@@ -147,11 +157,6 @@
         <div class="sidebar-user-name">Admin User</div>
         <div class="sidebar-user-role">Administrator</div>
       </div>
-      <div class="sidebar-settings-btn">
-        <svg xmlns="http://www.w3.org/2000/svg" height="18px" viewBox="0 -960 960 960" width="18px" fill="#266FA3">
-          <path d="m370-80-16-128q-13-5-24.5-12T307-235l-119 50L78-375l103-78q-1-7-1-13.5v-27q0-6.5 1-13.5L78-585l110-190 119 50q11-8 23-15t24-12l16-128h220l16 128q13 5 24.5 12t22.5 15l119-50 110 190-103 78q1 7 1 13.5v27q0 6.5-2 13.5l103 78-110 190-118-50q-11 8-23 15t-24 12L590-80H370Zm70-80h79l14-106q31-8 57.5-23.5T639-327l99 41 39-68-86-65q5-14 7-29.5t2-31.5q0-16-2-31.5t-7-29.5l86-65-39-68-99 42q-22-23-48.5-38.5T533-694l-13-106h-79l-14 106q-31 8-57.5 23.5T321-633l-99-41-39 68 86 64q-5 15-7 30t-2 32q0 16 2 31t7 30l-86 65 39 68 99-42q22 23 48.5 38.5T427-266l13 106Zm42-180q58 0 99-41t41-99q0-58-41-99t-99-41q-59 0-99.5 41T342-480q0 58 40.5 99t99.5 41Zm-2-140Z"/>
-        </svg>
-      </div>
     </div>
   </div>
 
@@ -159,7 +164,7 @@
   <div class="main">
     <header class="header">
       <div>
-        <div class="header-greeting">Welcome back , 👋</div>
+        <div class="header-greeting">Welcome back </div>
         <div class="header-title">Dashboard</div>
       </div>
        <div class="header-right">
@@ -232,7 +237,7 @@
           Promotions
         </button>
 
-        <!-- Modules: document coin plié avec lignes -->
+        <!-- Modules: document coin pli� avec lignes -->
         <button class="tab-btn" data-tab="2">
           <svg width="15" height="15" viewBox="0 0 23 23" fill="none" stroke-width="1.90158" stroke-linecap="round" stroke-linejoin="round">
             <path d="M14.2614 1.90234H5.70432C5.19999 1.90234 4.71631 2.10269 4.3597 2.4593C4.00308 2.81592 3.80273 3.2996 3.80273 3.80393V19.0166C3.80273 19.5209 4.00308 20.0046 4.3597 20.3612C4.71631 20.7178 5.19999 20.9182 5.70432 20.9182H17.1138C17.6181 20.9182 18.1018 20.7178 18.4584 20.3612C18.8151 20.0046 19.0154 19.5209 19.0154 19.0166V6.6563L14.2614 1.90234Z"/>
@@ -261,7 +266,7 @@
       <div class="panel active" id="panel-0">
       <div>
         <div class="panel-title">Global Overview</div>
-        <div class="panel-sub">Comprehensive statistics across all promotions (1974-1988)</div>
+        <div class="panel-sub">Comprehensive statistics from backend data</div>
       </div>
 
       <!-- Stat Cards -->
@@ -281,8 +286,8 @@
             </div>
           </div>
           <div>
-            <div class="stat-value" style="color:#041f49; font-size:36px; font-weight:800;">10 000</div>
-            <div class="stat-sub" style="color:#5a6a80; font-size:13px;">Across 11 promotions</div>
+            <div class="stat-value" id="dashTotalStudentsValue" style="color:#041f49; font-size:36px; font-weight:800;">--</div>
+            <div class="stat-sub" id="dashTotalStudentsSub" style="color:#5a6a80; font-size:13px;">Waiting for backend data</div>
           </div>
         </div>
 
@@ -299,8 +304,8 @@
             </div>
           </div>
           <div>
-            <div class="stat-value" style="color:#7c00d4; font-size:36px; font-weight:800;">11</div>
-            <div class="stat-sub" style="color:#7c00d4; font-size:13px; opacity:0.8;">~909.09 students/promo</div>
+            <div class="stat-value" id="dashTotalPromotionsValue" style="color:#7c00d4; font-size:36px; font-weight:800;">--</div>
+            <div class="stat-sub" id="dashTotalPromotionsSub" style="color:#7c00d4; font-size:13px; opacity:0.8;">Waiting for backend data</div>
           </div>
         </div>
 
@@ -316,8 +321,8 @@
             </div>
           </div>
           <div>
-            <div class="stat-value" style="color:#008032; font-size:36px; font-weight:800;">122</div>
-            <div class="stat-sub" style="color:#008032; font-size:13px; opacity:0.85;">+1,22% success rate</div>
+            <div class="stat-value" id="dashGraduatesValue" style="color:#008032; font-size:36px; font-weight:800;">--</div>
+            <div class="stat-sub" id="dashGraduatesSub" style="color:#008032; font-size:13px; opacity:0.85;">Waiting for backend data</div>
           </div>
         </div>
 
@@ -334,8 +339,8 @@
             </div>
           </div>
           <div>
-            <div class="stat-value" style="color:#cc0010; font-size:36px; font-weight:800;">9 878</div>
-            <div class="stat-sub" style="color:#cc0010; font-size:13px; opacity:0.85;">98,78% failure rate</div>
+            <div class="stat-value" id="dashNonGraduatesValue" style="color:#cc0010; font-size:36px; font-weight:800;">--</div>
+            <div class="stat-sub" id="dashNonGraduatesSub" style="color:#cc0010; font-size:13px; opacity:0.85;">Waiting for backend data</div>
           </div>
         </div>
 
@@ -345,33 +350,33 @@
       <div class="metric-grid">
         <div class="card metric-card">
           <div class="metric-title">Graduation Rate</div>
-          <div class="metric-value" style="color:#55b5ff;">1,22%</div>
+          <div class="metric-value" id="dashGraduationRateValue" style="color:#55b5ff;">--</div>
           <div class="metric-sub">Overall success rate</div>
         </div>
         <div class="card metric-card">
           <div class="metric-title">Failure Rate</div>
-          <div class="metric-value" style="color:#e7000b;">98,78%</div>
+          <div class="metric-value" id="dashFailureRateValue" style="color:#e7000b;">--</div>
           <div class="metric-sub">Overall failure rate</div>
         </div>
         <div class="card metric-card">
           <div class="metric-title">Avg Final Grade</div>
-          <div class="metric-value" style="color:#155dfc;">11,5/20</div>
+          <div class="metric-value" id="dashAvgFinalGradeValue" style="color:#155dfc;">--</div>
           <div class="metric-sub">Global average</div>
         </div>
         <div class="card metric-card">
           <div class="metric-title">Median Grade</div>
-          <div class="metric-value" style="color:#041f49;">15,2/20</div>
+          <div class="metric-value" id="dashMedianGradeValue" style="color:#041f49;">--</div>
           <div class="metric-sub">Median final grade</div>
         </div>
         <div class="card metric-card">
           <div class="metric-title">Std Deviation</div>
-          <div class="metric-value" style="color:#041f49;">1,78</div>
+          <div class="metric-value" id="dashStdDeviationValue" style="color:#041f49;">--</div>
           <div class="metric-sub">Grade dispersion</div>
         </div>
         <div class="card metric-card">
           <div class="metric-title">Documents</div>
-          <div class="metric-value" style="color:#00a63e;">5</div>
-          <div class="metric-sub">2 validated</div>
+          <div class="metric-value" id="dashDocumentsValue" style="color:#00a63e;">--</div>
+          <div class="metric-sub" id="dashDocumentsSub">Waiting for backend data</div>
         </div>
       </div>
 
@@ -401,7 +406,7 @@
 
     </div><!-- /panel-0 -->
 
-      <!-- ══ PROMOTIONS PANEL ══ -->
+      <!-- -- PROMOTIONS PANEL -- -->
       <div class="panel" id="panel-1">
         <div>
           <div class="panel-title">Promotion Analysis</div>
@@ -414,11 +419,11 @@
               <svg width="20" height="20" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M20.2213 16.8438L22.2008 27.984C22.223 28.1151 22.2046 28.25 22.148 28.3704C22.0915 28.4908 21.9996 28.5911 21.8845 28.6579C21.7694 28.7247 21.6367 28.7547 21.5041 28.744C21.3715 28.7333 21.2453 28.6824 21.1424 28.5981L16.4647 25.0872C16.2389 24.9185 15.9646 24.8273 15.6827 24.8273C15.4009 24.8273 15.1265 24.9185 14.9007 25.0872L10.2152 28.5968C10.1124 28.681 9.98635 28.7318 9.85391 28.7425C9.72146 28.7532 9.58889 28.7233 9.4739 28.6567C9.35891 28.5901 9.26695 28.4901 9.2103 28.3699C9.15365 28.2497 9.13499 28.115 9.15683 27.984L11.1351 16.8438" stroke="#00A63E" stroke-width="2.61323" stroke-linecap="round" stroke-linejoin="round"/><path d="M15.6805 18.2946C20.0103 18.2946 23.5202 14.7847 23.5202 10.4549C23.5202 6.12519 20.0103 2.61523 15.6805 2.61523C11.3508 2.61523 7.84082 6.12519 7.84082 10.4549C7.84082 14.7847 11.3508 18.2946 15.6805 18.2946Z" stroke="#00A63E" stroke-width="2.61323" stroke-linecap="round" stroke-linejoin="round"/></svg>
               Best Promotion
             </div>
-            <div class="promo-year">1974-1978</div>
+            <div class="promo-year" id="bestPromoYear">-</div>
             <div class="promo-stats">
-              <div class="promo-stat"><span>Success Rate:</span><span class="stat-badge badge-green">100%</span></div>
-              <div class="promo-stat"><span>Avg Grade:</span><span class="stat-badge badge-green">14.6/20</span></div>
-              <div class="promo-stat"><span>Students:</span><span class="stat-badge badge-green">10</span></div>
+              <div class="promo-stat"><span>Success Rate:</span><span class="stat-badge badge-green" id="bestPromoSuccess">-</span></div>
+              <div class="promo-stat"><span>Avg Grade:</span><span class="stat-badge badge-green" id="bestPromoAvg">-</span></div>
+              <div class="promo-stat"><span>Students:</span><span class="stat-badge badge-green" id="bestPromoStudents">-</span></div>
             </div>
           </div>
           <div class="promo-card worst">
@@ -426,16 +431,16 @@
               <svg width="20" height="20" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M28.7454 22.2127L17.6391 11.1064L11.106 17.6395L2.61304 9.14648" stroke="#E7000B" stroke-width="2.61323" stroke-linecap="round" stroke-linejoin="round"/><path d="M20.9065 22.2128H28.7462V14.373" stroke="#E7000B" stroke-width="2.61323" stroke-linecap="round" stroke-linejoin="round"/></svg>
               Worst Promotion
             </div>
-            <div class="promo-year">1974-1978</div>
+            <div class="promo-year" id="worstPromoYear">-</div>
             <div class="promo-stats">
-              <div class="promo-stat"><span>Success Rate:</span><span class="stat-badge badge-red">100%</span></div>
-              <div class="promo-stat"><span>Avg Grade:</span><span class="stat-badge badge-red">14.6/20</span></div>
-              <div class="promo-stat"><span>Students:</span><span class="stat-badge badge-red">10</span></div>
+              <div class="promo-stat"><span>Success Rate:</span><span class="stat-badge badge-red" id="worstPromoSuccess">-</span></div>
+              <div class="promo-stat"><span>Avg Grade:</span><span class="stat-badge badge-red" id="worstPromoAvg">-</span></div>
+              <div class="promo-stat"><span>Students:</span><span class="stat-badge badge-red" id="worstPromoStudents">-</span></div>
             </div>
           </div>
         </div>
 
-        <!-- Chart 1: Success Rate per Promotion — barres rouges (failure) et vertes (success) par année -->
+        <!-- Chart 1: Success Rate per Promotion � barres rouges (failure) et vertes (success) par ann�e -->
         <div class="promo-chart-card">
           <div class="promo-chart-title">Success Rate per Promotion</div>
           <div class="promo-chart-wrap"><canvas id="promoSuccessChart"></canvas></div>
@@ -445,7 +450,7 @@
           </div>
         </div>
 
-        <!-- Chart 2: Failure Rate per Promotion — axe 0-4, labels 1974-1978 en diagonale -->
+        <!-- Chart 2: Failure Rate per Promotion � axe 0-4, labels 1974-1978 en diagonale -->
         <div class="promo-chart-card">
           <div class="promo-chart-title">Failure Rate per Promotion</div>
           <div class="promo-chart-wrap"><canvas id="promoFailureChart"></canvas></div>
@@ -454,7 +459,7 @@
           </div>
         </div>
 
-        <!-- Chart 3: Average Final Grade — courbe violette, points blancs bordés violet -->
+        <!-- Chart 3: Average Final Grade � courbe violette, points blancs bord�s violet -->
         <div class="promo-chart-card">
           <div class="promo-chart-title">Average Final Grade per Promotion</div>
           <div class="promo-chart-wrap"><canvas id="promoGradeChart"></canvas></div>
@@ -467,7 +472,7 @@
         </div>
       </div><!-- /panel-1 -->
 
-      <!-- ══ MODULES PANEL ══ -->
+      <!-- -- MODULES PANEL -- -->
       <div class="panel" id="panel-2">
         <div>
           <div class="panel-title">Module Analysis</div>
@@ -481,12 +486,12 @@
               <svg width="22" height="22" viewBox="0 0 29 30" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M14.4131 27.2645C21.0462 27.2645 26.4234 21.716 26.4234 14.8715C26.4234 8.02705 21.0462 2.47852 14.4131 2.47852C7.78003 2.47852 2.40283 8.02705 2.40283 14.8715C2.40283 21.716 7.78003 27.2645 14.4131 27.2645Z" stroke="#E7000B" stroke-width="2.44" stroke-linecap="round" stroke-linejoin="round"/><path d="M14.4137 22.3072C18.3936 22.3072 21.6199 18.978 21.6199 14.8714C21.6199 10.7647 18.3936 7.43555 14.4137 7.43555C10.4338 7.43555 7.20752 10.7647 7.20752 14.8714C7.20752 18.978 10.4338 22.3072 14.4137 22.3072Z" stroke="#E7000B" stroke-width="2.44" stroke-linecap="round" stroke-linejoin="round"/><path d="M14.4118 17.3498C15.7384 17.3498 16.8139 16.2401 16.8139 14.8712C16.8139 13.5023 15.7384 12.3926 14.4118 12.3926C13.0852 12.3926 12.0098 13.5023 12.0098 14.8712C12.0098 16.2401 13.0852 17.3498 14.4118 17.3498Z" stroke="#E7000B" stroke-width="2.44" stroke-linecap="round" stroke-linejoin="round"/></svg>
               Most Difficult Module
             </div>
-            <div class="promo-year" style="color:#dc2626;">SFSD</div>
-            <div style="color:#dc2626;font-size:15px;font-weight:600;margin-bottom:10px;">Structure fichiers</div>
+            <div class="promo-year" style="color:#dc2626;" id="hardModuleCode">-</div>
+            <div style="color:#dc2626;font-size:15px;font-weight:600;margin-bottom:10px;" id="hardModuleName">-</div>
             <div class="promo-stats">
-              <div class="promo-stat"><span style="color:#dc2626;">Avg Grade:</span><span class="stat-badge badge-red">13.3/20</span></div>
-              <div class="promo-stat"><span style="color:#dc2626;">Success Rate:</span><span class="stat-badge badge-red">100%</span></div>
-              <div class="promo-stat"><span style="color:#dc2626;">Dispersion:</span><span class="stat-badge badge-red">σ = 2.22</span></div>
+              <div class="promo-stat"><span style="color:#dc2626;">Avg Grade:</span><span class="stat-badge badge-red" id="hardModuleAvg">-</span></div>
+              <div class="promo-stat"><span style="color:#dc2626;">Success Rate:</span><span class="stat-badge badge-red" id="hardModuleSuccess">-</span></div>
+              <div class="promo-stat"><span style="color:#dc2626;">Dispersion:</span><span class="stat-badge badge-red" id="hardModuleDisp">-</span></div>
             </div>
           </div>
           <div class="promo-card best">
@@ -494,12 +499,12 @@
               <svg width="22" height="22" viewBox="0 0 29 30" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M18.5911 15.9727L20.4106 26.5389C20.431 26.6634 20.4141 26.7912 20.3622 26.9055C20.3102 27.0197 20.2257 27.1148 20.1199 27.1782C20.0141 27.2415 19.8922 27.27 19.7703 27.2598C19.6484 27.2497 19.5324 27.2014 19.4378 27.1214L15.1381 23.7914C14.9306 23.6314 14.6784 23.5449 14.4193 23.5449C14.1602 23.5449 13.9081 23.6314 13.7005 23.7914L9.3936 27.1202C9.2991 27.2 9.18325 27.2482 9.06151 27.2584C8.93976 27.2686 8.81791 27.2402 8.71221 27.177C8.60651 27.1139 8.52198 27.0189 8.46991 26.9049C8.41783 26.7909 8.40069 26.6633 8.42076 26.5389L10.2391 15.9727" stroke="#00A63E" stroke-width="2.44" stroke-linecap="round" stroke-linejoin="round"/><path d="M14.4147 17.3501C18.3945 17.3501 21.6209 14.021 21.6209 9.91432C21.6209 5.80764 18.3945 2.47852 14.4147 2.47852C10.4348 2.47852 7.2085 5.80764 7.2085 9.91432C7.2085 14.021 10.4348 17.3501 14.4147 17.3501Z" stroke="#00A63E" stroke-width="2.44" stroke-linecap="round" stroke-linejoin="round"/></svg>
               Easiest Module
             </div>
-            <div class="promo-year" style="color:#15803d;">ANG3</div>
-            <div style="color:#15803d;font-size:15px;font-weight:600;margin-bottom:10px;">Anglais3</div>
+            <div class="promo-year" style="color:#15803d;" id="easyModuleCode">-</div>
+            <div style="color:#15803d;font-size:15px;font-weight:600;margin-bottom:10px;" id="easyModuleName">-</div>
             <div class="promo-stats">
-              <div class="promo-stat"><span style="color:#15803d;">Avg Grade:</span><span class="stat-badge badge-green">14.8/20</span></div>
-              <div class="promo-stat"><span style="color:#15803d;">Success Rate:</span><span class="stat-badge badge-green">100%</span></div>
-              <div class="promo-stat"><span style="color:#15803d;">Dispersion:</span><span class="stat-badge badge-green">σ = 2.3</span></div>
+              <div class="promo-stat"><span style="color:#15803d;">Avg Grade:</span><span class="stat-badge badge-green" id="easyModuleAvg">-</span></div>
+              <div class="promo-stat"><span style="color:#15803d;">Success Rate:</span><span class="stat-badge badge-green" id="easyModuleSuccess">-</span></div>
+              <div class="promo-stat"><span style="color:#15803d;">Dispersion:</span><span class="stat-badge badge-green" id="easyModuleDisp">-</span></div>
             </div>
           </div>
         </div>
@@ -546,7 +551,7 @@
 
       </div><!-- /panel-2 -->
 
-      <!-- ══ STUDENTS PANEL ══ -->
+      <!-- -- STUDENTS PANEL -- -->
       <div class="panel" id="panel-3">
         <div>
           <div class="panel-title">Student Performance</div>
@@ -574,21 +579,21 @@
           </div>
         </div>
 
-        <!-- Bottom stat cards — from Figma -->
+        <!-- Bottom stat cards � from Figma -->
         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:16px;">
           <div class="promo-chart-card" style="padding:22px 24px;">
             <div style="font-size:13px;font-weight:500;color:#041f49;margin-bottom:16px;">Top Student</div>
-            <div style="font-size:22px;font-weight:700;color:#101828;margin-bottom:4px;">adel</div>
-            <div style="font-size:14px;font-weight:600;color:#9810fa;">18/20</div>
+            <div style="font-size:22px;font-weight:700;color:#101828;margin-bottom:4px;" id="studentTopName">-</div>
+            <div style="font-size:14px;font-weight:600;color:#9810fa;" id="studentTopAvg">-</div>
           </div>
           <div class="promo-chart-card" style="padding:22px 24px;">
             <div style="font-size:13px;font-weight:500;color:#041f49;margin-bottom:16px;">Top Promotion</div>
-            <div style="font-size:22px;font-weight:700;color:#101828;margin-bottom:4px;">1975-1979</div>
-            <div style="font-size:14px;color:#4a5565;">Best performer</div>
+            <div style="font-size:22px;font-weight:700;color:#101828;margin-bottom:4px;" id="studentTopPromo">-</div>
+            <div style="font-size:14px;color:#4a5565;" id="studentTopPromoHint">Best performer</div>
           </div>
           <div class="promo-chart-card" style="padding:22px 24px;">
             <div style="font-size:13px;font-weight:500;color:#041f49;margin-bottom:16px;">Total Ranked</div>
-            <div style="font-size:34px;font-weight:800;color:#101828;margin-bottom:4px;">150</div>
+            <div style="font-size:34px;font-weight:800;color:#101828;margin-bottom:4px;" id="studentTotalRanked">-</div>
             <div style="font-size:14px;color:#4a5565;">All students</div>
           </div>
           <div class="promo-chart-card" style="padding:22px 24px;display:flex;flex-direction:column;">
@@ -603,7 +608,111 @@
   </div><!-- /main -->
 </div><!-- /app -->
 
-<script src="../Js/Dashboard.js"></script>
+<script src="../Js/apiClient.js?v=20260511"></script>
+<script src="../Js/Dashboard.js?v=20260515"></script>
 
+<script>
+(function setupSidebar(){
+  var map = {
+    'dashboard.html':'dashboard.html',
+    'students.html':'students.html',
+    'digitization.html':'digitization.html',
+    'validation.html':'validation.html',
+    'matriculeconflicts.html':'matriculeconflicts.html',
+    'samematriculeconflicts.html':'matriculeconflicts.html',
+    'statistics.html':'statistics.html',
+    'database.html':'database.html'
+  };
+
+  function readPref(key){
+    try { return localStorage.getItem(key); } catch (e) { return null; }
+  }
+
+  function writePref(key, value){
+    try { localStorage.setItem(key, value); } catch (e) {}
+  }
+
+  function syncActive(){
+    var file = (location.pathname.split('/').pop() || 'Dashboard.html').toLowerCase();
+    var expected = map[file] || file;
+    document.querySelectorAll('.sidebar a[href] .nav-item').forEach(function(item){ item.classList.remove('active'); });
+    document.querySelectorAll('.sidebar a[href]').forEach(function(a){
+      var href = (a.getAttribute('href') || '').split('?')[0].toLowerCase();
+      var normalizedHref = href.replace(/^\.\//, '').replace(/^\.\.\//, '');
+      if(normalizedHref === expected || normalizedHref.endsWith('/' + expected)){
+        var item = a.querySelector('.nav-item');
+        if(item){ item.classList.add('active'); }
+      }
+    });
+  }
+
+  function applyAutoCollapse(){
+    var sidebar = document.getElementById('sidebar');
+    if(!sidebar) return;
+    var pref = readPref('sidebarCollapsed');
+    if(pref === '1') sidebar.classList.add('collapsed');
+    else sidebar.classList.remove('collapsed');
+  }
+
+  
+  window.__toggleSidebar = function(ev){
+    if(ev){
+      if(ev.preventDefault) ev.preventDefault();
+      if(ev.stopPropagation) ev.stopPropagation();
+    }
+    var sidebar = document.getElementById('sidebar');
+    if(!sidebar) return false;
+    sidebar.classList.toggle('collapsed');
+    writePref('sidebarCollapsed', sidebar.classList.contains('collapsed') ? '1' : '0');
+    return false;
+  };
+
+  var btn = document.getElementById('collapseBtn');
+  var sidebar = document.getElementById('sidebar');
+
+  if(btn && sidebar && !btn.dataset.bound){
+    btn.dataset.bound = '1';
+    btn.addEventListener('click', function(){
+      sidebar.classList.toggle('collapsed');
+      writePref('sidebarCollapsed', sidebar.classList.contains('collapsed') ? '1' : '0');
+    });
+  }
+
+  if(sidebar){
+    var logoRow = sidebar.querySelector('.sidebar-logo');
+    if(logoRow && !logoRow.dataset.boundOpen){
+      logoRow.dataset.boundOpen = '1';
+      logoRow.addEventListener('click', function(ev){
+        var collapseBtn = document.getElementById('collapseBtn');
+        if(collapseBtn && (ev.target === collapseBtn || collapseBtn.contains(ev.target))){
+          return;
+        }
+        if(sidebar.classList.contains('collapsed')){
+          sidebar.classList.remove('collapsed');
+          writePref('sidebarCollapsed', '0');
+        }
+      });
+    }
+  }
+
+  syncActive();
+  applyAutoCollapse();
+})();
+</script>
 </body>
 </html>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

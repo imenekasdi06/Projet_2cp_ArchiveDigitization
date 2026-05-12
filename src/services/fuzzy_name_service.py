@@ -4,6 +4,7 @@ import re
 import unicodedata
 from collections.abc import Iterable
 from datetime import datetime
+from uuid import UUID
 
 from sqlalchemy import func, or_
 from sqlalchemy.orm import Session, selectinload
@@ -24,6 +25,20 @@ def normalize_text(value: str | None) -> str:
 	lowered = _NON_ALNUM_SPACE_RE.sub(" ", lowered)
 	lowered = _WHITESPACE_RE.sub(" ", lowered)
 	return lowered.strip()
+
+
+def _as_uuid(value: UUID | str | None) -> UUID | None:
+	if isinstance(value, UUID):
+		return value
+	if value is None:
+		return None
+	raw = str(value).strip()
+	if not raw:
+		return None
+	try:
+		return UUID(raw)
+	except (TypeError, ValueError):
+		return None
 
 
 def _soundex(value: str | None) -> str:
@@ -145,8 +160,8 @@ def _find_candidate_ids(
 	nom_metaphone: str,
 	prenom_metaphone: str,
 	cap: int = 2500,
-) -> list[int]:
-	candidate_ids: set[int] = set()
+) -> list[UUID]:
+	candidate_ids: set[UUID] = set()
 
 	if nom_n:
 		rows = (
@@ -212,12 +227,16 @@ def _find_candidate_ids(
 		candidate_ids.update(row[0] for row in rows)
 
 	if len(candidate_ids) > cap:
-		return list(sorted(candidate_ids))[:cap]
+		return list(sorted(candidate_ids, key=lambda item: str(item)))[:cap]
 
 	return list(candidate_ids)
 
 
-def _search_history_boost_map(db: Session, normalized_term: str, candidate_ids: list[int]) -> dict[int, int]:
+def _search_history_boost_map(
+	db: Session,
+	normalized_term: str,
+	candidate_ids: list[UUID],
+) -> dict[UUID, int]:
 	if not normalized_term or not candidate_ids:
 		return {}
 
@@ -233,7 +252,7 @@ def _search_history_boost_map(db: Session, normalized_term: str, candidate_ids: 
 		.all()
 	)
 
-	return {int(etudiant_id): int(count) for etudiant_id, count in rows if etudiant_id is not None}
+	return {etudiant_id: int(count) for etudiant_id, count in rows if etudiant_id is not None}
 
 
 def _best_variation_match(student: Etudiant, full_query: str, nom_n: str, prenom_n: str) -> tuple[float, str | None]:
@@ -425,15 +444,18 @@ def suggest_student_candidates(
 def register_selected_suggestion(
 	db: Session,
 	*,
-	selected_student_id: int,
+	selected_student_id: UUID | str,
 	searched_nom: str,
 	searched_prenom: str,
 	searched_matricule: str | None = None,
 	result_count: int = 0,
 ) -> dict:
-	student = db.query(Etudiant).filter(Etudiant.id == selected_student_id).first()
+	selected_uuid = _as_uuid(selected_student_id)
+	if selected_uuid is None:
+		raise ValueError("selected_student_id must be a valid UUID")
+	student = db.query(Etudiant).filter(Etudiant.id == selected_uuid).first()
 	if not student:
-		raise ValueError(f"Student with id={selected_student_id} was not found")
+		raise ValueError(f"Student with id={selected_uuid} was not found")
 
 	raw_search = _assemble_search_term(searched_nom, searched_prenom, searched_matricule)
 	normalized_search = normalize_text(raw_search)

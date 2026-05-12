@@ -13,7 +13,7 @@
 
   <!-- -- SIDEBAR -- -->
   <div class="sidebar" id="sidebar">
-    <div class="sidebar-logo">
+     <div class="sidebar-logo">
        
    <svg width="64" height="52" viewBox="0 0 64 52" fill="none" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
 <rect width="64" height="51.2" fill="url(#pattern0_308_892)"/>
@@ -36,18 +36,19 @@
 </svg>
 </div>
       <span class="sidebar-logo-title">ESI NEXUS</span>
-      <div class="sidebar-logo-btn" id="collapseBtn" title="R&eacute;duire">
+      <div class="sidebar-logo-btn" id="collapseBtn" onclick="return window.__toggleSidebar ? window.__toggleSidebar(event) : false;" title="Réduire">
    <svg xmlns="http://www.w3.org/2000/svg" height="20px" viewBox="0 -960 960 960" width="20px" fill="white"><path d="m291-240-51-51 189-189-189-189 51-51 189 189 189-189 51 51-189 189 189 189-51 51-189-189-189 189Z"/></svg>
 
 
       </div>
     </div>
 
+
     <div class="sidebar-badge">ESI records 1974-1988</div>
     <div class="sidebar-divider"></div>
     <div class="sidebar-section-label">Navigation</div>
 <a href="Dashboard.html" style="text-decoration:none;">
-    <div class="nav-item " onclick="setActive(this)">
+    <div class="nav-item" onclick="setActive(this)">
      <svg width="26" height="26" viewBox="0 0 26 26" fill="none" xmlns="http://www.w3.org/2000/svg">
 <path d="M9.58576 3.19531H4.26018C3.67193 3.19531 3.19507 3.67218 3.19507 4.26043V11.7162C3.19507 12.3045 3.67193 12.7813 4.26018 12.7813H9.58576C10.174 12.7813 10.6509 12.3045 10.6509 11.7162V4.26043C10.6509 3.67218 10.174 3.19531 9.58576 3.19531Z" stroke="#266FA3" stroke-width="2.12897" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M21.3019 3.19531H15.9764C15.3881 3.19531 14.9113 3.67218 14.9113 4.26043V7.45577C14.9113 8.04402 15.3881 8.52089 15.9764 8.52089H21.3019C21.8901 8.52089 22.367 8.04402 22.367 7.45577V4.26043C22.367 3.67218 21.8901 3.19531 21.3019 3.19531Z" stroke="#266FA3" stroke-width="2.12897" stroke-linecap="round" stroke-linejoin="round"/>
@@ -58,8 +59,7 @@
       <span class="nav-label">Dashboard</span>
     </div>
   </a>
-      <a href="Students.html" style="text-decoration:none;">
-
+  <a href="Students.html" style="text-decoration:none;">
     <div class="nav-item" onclick="setActive(this)">
      <svg fill="none" stroke="#266FA3" stroke-width="1.8" viewBox="0 0 24 24">
         <path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/>
@@ -69,7 +69,7 @@
 
       <span class="nav-label">Students</span>
     </div>
-      </a>
+  </a>
  <a href="Digitization.html" style="text-decoration:none;">
     <div class="nav-item " onclick="setActive(this)">
      <svg width="29" height="29" viewBox="0 0 29 29" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -86,7 +86,7 @@
     </div>
 </a>
     <a href="Validation.html" style="text-decoration:none;">
-    <div class="nav-item active" onclick="setActive(this)">
+    <div class="nav-item" onclick="setActive(this)">
       <svg fill="none" stroke="#266FA3" stroke-width="1.8" viewBox="0 0 24 24">
         <polyline points="9 11 12 14 22 4"/>
         <path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/>
@@ -94,7 +94,17 @@
       <span class="nav-label">Validation</span>
     </div>
     </a>
-    <a href="Statistics.html" style="text-decoration:none;">
+<a href="MatriculeConflicts.html" style="text-decoration:none;">
+    <div class="nav-item" onclick="setActive(this)">
+      <svg fill="none" stroke="#266FA3" stroke-width="1.8" viewBox="0 0 24 24">
+        <path d="M12 9v4"/>
+        <path d="M12 17h.01"/>
+        <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+      </svg>
+      <span class="nav-label">Conflicts</span>
+    </div>
+</a>
+<a href="Statistics.html" style="text-decoration:none; ">
     <div class="nav-item" onclick="setActive(this)">
       <svg fill="none" stroke="#266FA3" stroke-width="1.8" viewBox="0 0 24 24">
         <line x1="18" y1="20" x2="18" y2="10"/>
@@ -103,8 +113,8 @@
       </svg>
       <span class="nav-label">Statistics</span>
     </div>
-    </a>
-    <a href="Database.html" style="text-decoration:none;">
+</a>
+<a href="Database.html" style="text-decoration:none;">
     <div class="nav-item" onclick="setActive(this)">
       <svg fill="none" stroke="#266FA3" stroke-width="1.8" viewBox="0 0 24 24">
         <ellipse cx="12" cy="5" rx="9" ry="3"/>
@@ -113,7 +123,7 @@
       </svg>
       <span class="nav-label">Database</span>
     </div>
-    </a>
+</a>
     <div class="sidebar-spacer"></div>
     <div class="sidebar-user">
       <div class="sidebar-avatar">AD</div>
@@ -121,21 +131,15 @@
         <div class="sidebar-user-name">Admin User</div>
         <div class="sidebar-user-role">Administrator</div>
       </div>
-      <div class="sidebar-settings-btn">
-        <svg xmlns="http://www.w3.org/2000/svg" height="18px" viewBox="0 -960 960 960" width="18px" fill="#266FA3">
-          <path d="m370-80-16-128q-13-5-24.5-12T307-235l-119 50L78-375l103-78q-1-7-1-13.5v-27q0-6.5 1-13.5L78-585l110-190 119 50q11-8 23-15t24-12l16-128h220l16 128q13 5 24.5 12t22.5 15l119-50 110 190-103 78q1 7 1 13.5v27q0 6.5-2 13.5l103 78-110 190-118-50q-11 8-23 15t-24 12L590-80H370Zm70-80h79l14-106q31-8 57.5-23.5T639-327l99 41 39-68-86-65q5-14 7-29.5t2-31.5q0-16-2-31.5t-7-29.5l86-65-39-68-99 42q-22-23-48.5-38.5T533-694l-13-106h-79l-14 106q-31 8-57.5 23.5T321-633l-99-41-39 68 86 64q-5 15-7 30t-2 32q0 16 2 31t7 30l-86 65 39 68 99-42q22 23 48.5 38.5T427-266l13 106Zm42-180q58 0 99-41t41-99q0-58-41-99t-99-41q-59 0-99.5 41T342-480q0 58 40.5 99t99.5 41Zm-2-140Z"/>
-        </svg>
-      </div>
     </div>
   </div>
 
-  <!-- -- MAIN -- -->
+  <!-- MAIN -->
   <div class="main">
 
     <!-- Header -->
     <div class="header">
       <div>
-        <div class="header-greeting">Welcome back , &#128075;</div>
         <div class="header-title">Data Validation</div>
       </div>
       <div class="header-right">
@@ -167,6 +171,7 @@
             <div class="panel-header">Scanned Document Preview</div>
             <div class="preview-body">
               <div class="pdf-placeholder">
+                <div class="pdf-placeholder-surface" id="previewSurface"></div>
                 <svg width="115" height="115" viewBox="0 0 115 115" fill="none" xmlns="http://www.w3.org/2000/svg">
 <g opacity="0.4">
 <path d="M71.4708 9.52734H28.5889C26.0616 9.52734 23.6377 10.5313 21.8506 12.3184C20.0635 14.1055 19.0596 16.5293 19.0596 19.0567V95.2912C19.0596 97.8186 20.0635 100.242 21.8506 102.029C23.6377 103.817 26.0616 104.821 28.5889 104.821H85.7648C88.2922 104.821 90.716 103.817 92.5031 102.029C94.2902 100.242 95.2942 97.8186 95.2942 95.2912V33.3507L71.4708 9.52734Z" stroke="#5576B6" stroke-width="9.52932" stroke-linecap="round" stroke-linejoin="round"/>
@@ -180,19 +185,22 @@
                 <div class="pdf-placeholder-label" id="pageLabel">PDF Preview - Page 1</div>
               </div>
               <div class="pagination-row">
-                <button class="btn-page" onclick="changePage(-1)">Previous</button>
+                <button class="btn-page" id="prevPageBtn" type="button">Previous</button>
                 <span id="pageInfo">Page 1 / 45</span>
-                <button class="btn-page" onclick="changePage(1)">Next</button>
+                <button class="btn-page" id="nextPageBtn" type="button">Next</button>
               </div>
               <div class="zoom-controls">
                 <button class="btn-page" onclick="adjustPreviewZoom(-0.1)">-</button>
                 <span id="zoomValue">100%</span>
                 <button class="btn-page" onclick="adjustPreviewZoom(0.1)">+</button>
                 <button class="btn-page" onclick="resetPreviewZoom()">Reset</button>
+                <button class="btn-page" onclick="rotatePreview(-90)">⟲</button>
+                <button class="btn-page" onclick="rotatePreview(90)">⟳</button>
+                <button class="btn-page" onclick="resetPreviewRotation()">Reset Rot</button>
               </div>
               <div class="action-row">
-                <button class="btn-validate">&#10003; Validate &amp; Save</button>
-                <button class="btn-reject">&#10005; Reject</button>
+                <button class="btn-validate" type="button">&#10003; Validate &amp; Save</button>
+                <button class="btn-reject" type="button">&#10005; Reject</button>
               </div>
             </div>
           </div>
@@ -202,7 +210,7 @@
         <div class="right-col">
         <div class="extracted-header">
           <div class="extracted-title">Extracted Data</div>
-          <button class="btn-edit" id="editBtn" onclick="toggleEditMode()">
+          <button class="btn-edit" id="editBtn" type="button">
             <svg id="editBtnIcon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/>
               <path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/>
@@ -251,7 +259,14 @@
             </tbody>
           </table>
           <div class="table-actions" id="tableActions">
+            <button class="edit-action-btn" id="setStudentsPageBtn" type="button">Set as Students Page</button>
+            <button class="edit-action-btn" id="setMatieresPageBtn" type="button">Set as Matieres Page</button>
+            <button class="edit-action-btn" id="setResultatsPageBtn" type="button">Set as Results Page</button>
+            <button class="edit-action-btn" id="addStudentBtn" type="button">+ Student</button>
+            <button class="edit-action-btn" id="removeStudentBtn" type="button">- Student</button>
+            <button class="edit-action-btn" id="removeModuleBtn" type="button">- Module</button>
             <button class="edit-action-btn" id="addModuleBtn" type="button">+ Module</button>
+            <button class="edit-action-btn" id="removeMatiereBtn" type="button">- Mati&egrave;re</button>
             <button class="edit-action-btn" id="addMatiereBtn" type="button">+ Mati&egrave;re</button>
           </div>
         </div>
@@ -272,7 +287,113 @@
   </div><!-- end main -->
 </div><!-- end app -->
 
+<div class="preview-modal" id="previewModal" aria-hidden="true">
+  <div class="preview-modal-content" role="dialog" aria-modal="true" aria-label="Document preview">
+    <button class="preview-modal-close" id="previewModalClose" type="button" aria-label="Close preview">&times;</button>
+    <img class="preview-modal-image" id="previewModalImage" alt="Document preview enlarged">
+  </div>
+</div>
+
 <script src="../Js/apiClient.js"></script>
 <script src="../Js/Validation.js"></script>
+<script>
+(function setupSidebar(){
+  var map = {
+    'dashboard.html':'dashboard.html',
+    'students.html':'students.html',
+    'digitization.html':'digitization.html',
+    'validation.html':'validation.html',
+    'matriculeconflicts.html':'matriculeconflicts.html',
+    'samematriculeconflicts.html':'matriculeconflicts.html',
+    'statistics.html':'statistics.html',
+    'database.html':'database.html'
+  };
+
+  function readPref(key){
+    try { return localStorage.getItem(key); } catch (e) { return null; }
+  }
+
+  function writePref(key, value){
+    try { localStorage.setItem(key, value); } catch (e) {}
+  }
+
+  function syncActive(){
+    var file = (location.pathname.split('/').pop() || 'Dashboard.html').toLowerCase();
+    var expected = map[file] || file;
+    document.querySelectorAll('.sidebar a[href] .nav-item').forEach(function(item){ item.classList.remove('active'); });
+    document.querySelectorAll('.sidebar a[href]').forEach(function(a){
+      var href = (a.getAttribute('href') || '').split('?')[0].toLowerCase();
+      var normalizedHref = href.replace(/^\.\//, '').replace(/^\.\.\//, '');
+      if(normalizedHref === expected || normalizedHref.endsWith('/' + expected)){
+        var item = a.querySelector('.nav-item');
+        if(item){ item.classList.add('active'); }
+      }
+    });
+  }
+
+  function applyAutoCollapse(){
+    var sidebar = document.getElementById('sidebar');
+    if(!sidebar) return;
+    var pref = readPref('sidebarCollapsed');
+    if(pref === '1') sidebar.classList.add('collapsed');
+    else sidebar.classList.remove('collapsed');
+  }
+
+  
+  window.__toggleSidebar = function(ev){
+    if(ev){
+      if(ev.preventDefault) ev.preventDefault();
+      if(ev.stopPropagation) ev.stopPropagation();
+    }
+    var sidebar = document.getElementById('sidebar');
+    if(!sidebar) return false;
+    sidebar.classList.toggle('collapsed');
+    writePref('sidebarCollapsed', sidebar.classList.contains('collapsed') ? '1' : '0');
+    return false;
+  };
+
+  var btn = document.getElementById('collapseBtn');
+  var sidebar = document.getElementById('sidebar');
+
+  if(btn && sidebar && !btn.dataset.bound){
+    btn.dataset.bound = '1';
+    btn.addEventListener('click', function(){
+      sidebar.classList.toggle('collapsed');
+      writePref('sidebarCollapsed', sidebar.classList.contains('collapsed') ? '1' : '0');
+    });
+  }
+
+  if(sidebar){
+    var logoRow = sidebar.querySelector('.sidebar-logo');
+    if(logoRow && !logoRow.dataset.boundOpen){
+      logoRow.dataset.boundOpen = '1';
+      logoRow.addEventListener('click', function(ev){
+        var collapseBtn = document.getElementById('collapseBtn');
+        if(collapseBtn && (ev.target === collapseBtn || collapseBtn.contains(ev.target))){
+          return;
+        }
+        if(sidebar.classList.contains('collapsed')){
+          sidebar.classList.remove('collapsed');
+          writePref('sidebarCollapsed', '0');
+        }
+      });
+    }
+  }
+
+  syncActive();
+  applyAutoCollapse();
+})();
+</script>
 </body>
 </html>
+
+
+
+
+
+
+
+
+
+
+

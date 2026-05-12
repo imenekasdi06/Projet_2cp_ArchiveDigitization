@@ -3,7 +3,7 @@ Chart.defaults.font.family = "'Inter', sans-serif";
 Chart.defaults.font.size = 11;
 Chart.defaults.color = '#30456a';
 
-const YEARS = [1974,1975,1976,1977,1978,1979,1980,1981,1982,1983,1984];
+const YEARS = [];
 
 // Dashed grid lines like in captures
 const GRID_DASHED = {
@@ -30,14 +30,14 @@ const chart1 = new Chart(document.getElementById('c1'), {
     datasets: [
       {
         label: 'Success Rate (%)',
-        data: [2,3,5,4,6,3,4,5,3,4,2],
+        data: [],
         backgroundColor: '#10b981',
         borderRadius: 0,
         barPercentage: 0.65,
       },
       {
         label: 'Failure Rate (%)',
-        data: [98,97,95,96,94,97,96,95,97,96,98],
+        data: [],
         backgroundColor: '#ef4444',
         borderRadius: 0,
         barPercentage: 0.65,
@@ -76,7 +76,7 @@ const chart2 = new Chart(document.getElementById('c2'), {
     labels: YEARS,
     datasets: [{
       label: 'Avg Grade (/20)',
-      data: [11.6,11.4,11.5,11.6,11.5,11.4,11.5,11.6,11.5,11.4,11.5],
+      data: [],
       borderColor: '#4a7bff',
       backgroundColor: 'rgba(74,123,255,0.0)',
       tension: 0,
@@ -130,7 +130,7 @@ const chart3 = new Chart(document.getElementById('c3'), {
   data: {
     labels: YEARS,
     datasets:[{
-      data:[920,865,910,935,905,915,950,908,960,895,933],
+      data:[],
       backgroundColor:'#7c3aed',
       borderRadius:3,
       barPercentage:0.65,
@@ -151,12 +151,12 @@ const chart3 = new Chart(document.getElementById('c3'), {
 const chart4 = new Chart(document.getElementById('c4'), {
   type: 'pie',
   data: {
-    labels: ['Male: 85.3%', 'Female: 14.7%'],
+    labels: ['No data', 'No data'],
     datasets:[{
-      data:[85.3, 14.7],
-      backgroundColor:['#4a7bff','#7c3aed'],
-      borderWidth: 1.5,
-      borderColor: 'rgba(255,255,255,0.9)',
+      data:[1, 1],
+      backgroundColor:['#00BFFF','#ff2d9b'],
+      borderWidth: 2,
+      borderColor: '#ffffff',
       hoverOffset: 6,
     }]
   },
@@ -166,7 +166,8 @@ const chart4 = new Chart(document.getElementById('c4'), {
     plugins:{
       legend:{ display:false },
       tooltip:{ callbacks:{ label: ctx => ` ${ctx.label}` } }
-    }
+    },
+    layout: { padding: { left: 42, right: 42, top: 8, bottom: 8 } }
   },
   plugins:[{
     id:'pieLabels',
@@ -174,23 +175,21 @@ const chart4 = new Chart(document.getElementById('c4'), {
       const {ctx} = chart;
       const meta = chart.getDatasetMeta(0);
       if(!meta || !meta.data.length) return;
-      const arc0 = meta.data[0];
-      const cx = arc0.x, cy = arc0.y;
-      const r = arc0.outerRadius;
-      ctx.save();
-      ctx.font = '600 12.5px Inter';
-      ctx.textBaseline = 'middle';
-      const maleLabel = chart.data.labels[0];
-      const femaleLabel = chart.data.labels[1];
-      // Male label (left)
-      ctx.fillStyle = '#4a7bff';
-      ctx.textAlign = 'right';
-      ctx.fillText(maleLabel, cx - r - 26, cy - 10);
-      // Female label (right)
-      ctx.fillStyle = '#7c3aed';
-      ctx.textAlign = 'left';
-      ctx.fillText(femaleLabel, cx + r + 22, cy + 10);
-      ctx.restore();
+      const ds = chart.data && chart.data.datasets && chart.data.datasets[0] ? chart.data.datasets[0] : null;
+      const hasNoData = !!(ds && ds._noGenderData === true);
+      if (hasNoData) {
+        const arc = meta.data[0];
+        if (!arc) return;
+        ctx.save();
+        ctx.font = '600 13px Inter';
+        ctx.fillStyle = '#64748b';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('No gender data', arc.x, arc.y);
+        ctx.restore();
+      }
+      // Intentionally hide side labels (Male/Female percentages) around pie chart.
+      return;
     }
   }]
 });
@@ -201,7 +200,7 @@ const chart5 = new Chart(document.getElementById('c5'), {
   data:{
     labels:['0-5','5-10','10-12','12-14','14-16','16-18','18-20'],
     datasets:[{
-      data:[0,480,6760,2810,35,0,0],
+      data:[0,0,0,0,0,0,0],
       backgroundColor:'#e34298',
       borderRadius:4,
       barPercentage:0.68,
@@ -222,9 +221,9 @@ const chart5 = new Chart(document.getElementById('c5'), {
 const chart6 = new Chart(document.getElementById('c6'), {
   type: 'bar',
   data:{
-    labels:['LNG201','INF201','INF401','MAT202','MAT102','MAT201','INF403','INF101','INF302','INF303'],
+    labels:[],
     datasets:[{
-      data:[62.76,62.43,62.39,62.27,62.18,62.17,62.13,62.01,62.00,61.79],
+      data:[],
       backgroundColor:'#1cb98a',
       borderRadius:3,
       barPercentage:0.72,
@@ -243,25 +242,7 @@ const chart6 = new Chart(document.getElementById('c6'), {
 });
 
 // ── TABLE ──
-const rows=[
-  ['LNG201','Anglais Technique','62.76%','37.24%','11.57/20','9.26'],
-  ['INF201','Algorithmique et Programmation II','62.43%','37.57%','11.55/20','9.24'],
-  ['INF401','Génie Logiciel','62.39%','37.61%','11.55/20','9.24'],
-  ['MAT202','Probabilités','62.27%','37.73%','11.55/20','9.24'],
-  ['MAT102','Algèbre','62.18%','37.82%','11.57/20','9.26'],
-  ['MAT201','Mathématiques II','62.17%','37.83%','11.52/20','9.22'],
-  ['INF403','Intelligence Artificielle','62.13%','37.87%','11.49/20','9.19'],
-  ['INF101','Algorithmique et Programmation I','62.01%','37.99%','11.54/20','9.23'],
-  ['INF302',"Systèmes d'Exploitation",'62%','38%','11.5/20','9.2'],
-  ['INF303','Réseaux Informatiques','61.79%','38.21%','11.49/20','9.19'],
-  ['INF102','Architecture des Ordinateurs','61.73%','38.27%','11.46/20','9.17'],
-  ['INF404',"Projet de Fin d'Études",'61.67%','38.33%','11.49/20','9.19'],
-  ['MAT301','Recherche Opérationnelle','61.64%','38.36%','11.5/20','9.2'],
-  ['INF301','Bases de Données','61.57%','38.43%','11.46/20','9.17'],
-  ['INF202','Structures de Données','61.53%','38.47%','11.43/20','9.14'],
-  ['INF402','Compilation','61.45%','38.55%','11.41/20','9.13'],
-  ['MAT101','Mathématiques I','60.6%','39.4%','11.45/20','9.16'],
-];
+const rows = [];
 const tb = document.getElementById('tbody');
 rows.forEach(r => tb.insertAdjacentHTML('beforeend',`
   <tr>
@@ -310,45 +291,10 @@ const basePromotionData = {
   average: [...chartAverage.data.datasets[0].data],
   students: [...chartStudents.data.datasets[0].data],
 };
-const baseGradeDistribution = [0,480,6760,2810,35,0,0];
-const baseGenderDistribution = { male: 85.3, female: 14.7 };
-const dashboardDistributionData = {
-  grade: {
-    all: {
-      all: [...baseGradeDistribution],
-      INF: [0,420,6480,3010,95,18,0],
-      MAT: [10,620,5920,3250,160,26,4],
-      LNG: [0,260,7020,2380,60,8,0],
-    },
-    byPromotion: {
-      // Ready for later:
-      // 1974: { all:[...], INF:[...], MAT:[...], LNG:[...] }
-    },
-  },
-  gender: {
-    all: {
-      all: { ...baseGenderDistribution },
-      INF: { male: 83.8, female: 16.2 },
-      MAT: { male: 88.1, female: 11.9 },
-      LNG: { male: 79.6, female: 20.4 },
-    },
-    byPromotion: {
-      1974: { all:{ male: 84.6, female: 15.4 } },
-      1975: { all:{ male: 84.9, female: 15.1 } },
-      1976: { all:{ male: 85.1, female: 14.9 } },
-      1977: { all:{ male: 85.4, female: 14.6 } },
-      1978: { all:{ male: 85.6, female: 14.4 } },
-      1979: { all:{ male: 85.3, female: 14.7 } },
-      1980: { all:{ male: 85.8, female: 14.2 } },
-      1981: { all:{ male: 86.0, female: 14.0 } },
-      1982: { all:{ male: 86.2, female: 13.8 } },
-      1983: { all:{ male: 85.7, female: 14.3 } },
-      1984: { all:{ male: 85.5, female: 14.5 } },
-    },
-  },
-};
+let baseGradeDistribution = [0, 0, 0, 0, 0, 0, 0];
+let baseGenderDistribution = { male: 0, female: 0 };
 
-const moduleData = rows.map(r => ({
+let moduleData = rows.map(r => ({
   code: r[0],
   name: r[1],
   success: parseFloat(r[2]),
@@ -373,6 +319,26 @@ function formatCompact(value) {
   return Number.isInteger(rounded * 10) ? rounded.toFixed(1) : rounded.toFixed(2).replace(/0$/, '');
 }
 
+function applyGenderChartValues(male, female) {
+  const m = Number(male || 0);
+  const f = Number(female || 0);
+  const total = m + f;
+  const dataset = chartGender.data.datasets[0];
+  if (!dataset) return;
+
+  if (!(total > 0)) {
+    chartGender.data.labels = ['No data', 'No data'];
+    dataset.data = [1, 1];
+    dataset.backgroundColor = ['#cbd5e1', '#e2e8f0'];
+    dataset._noGenderData = true;
+  } else {
+    chartGender.data.labels = [`Male: ${m}%`, `Female: ${f}%`];
+    dataset.data = [m, f];
+    dataset.backgroundColor = ['#00BFFF', '#ff2d9b'];
+    dataset._noGenderData = false;
+  }
+}
+
 function renderRows(data) {
   tb.innerHTML = '';
   data.forEach(r => tb.insertAdjacentHTML('beforeend', `
@@ -388,7 +354,8 @@ function renderRows(data) {
 
 function getSelectedPromotionIndex() {
   const value = promotionFilter ? promotionFilter.value : 'all';
-  return value === 'all' ? -1 : YEARS.indexOf(Number(value));
+  if (value === 'all') return -1;
+  return basePromotionData.labels.findIndex(item => String(item) === String(value));
 }
 
 function getSelectedModuleFamily() {
@@ -398,7 +365,7 @@ function getSelectedModuleFamily() {
 
 function getSelectedPromotionKey() {
   const index = getSelectedPromotionIndex();
-  return index >= 0 ? String(YEARS[index]) : 'all';
+  return index >= 0 ? String(basePromotionData.labels[index]) : 'all';
 }
 
 function buildModuleViewData() {
@@ -410,41 +377,18 @@ function buildModuleViewData() {
 }
 
 function buildGradeDistribution() {
-  const promotionKey = getSelectedPromotionKey();
-  const family = getSelectedModuleFamily();
-  const promotionBucket = dashboardDistributionData.grade.byPromotion[promotionKey];
-
-  if (promotionBucket && promotionBucket[family]) {
-    return [...promotionBucket[family]];
-  }
-
-  if (promotionBucket && promotionBucket.all && family === 'all') {
-    return [...promotionBucket.all];
-  }
-
-  const globalBucket = dashboardDistributionData.grade.all;
-  if (globalBucket[family]) {
-    return [...globalBucket[family]];
-  }
-
-  return [...globalBucket.all];
+  return baseGradeDistribution.slice();
 }
 
 function buildGenderDistribution() {
-  const promotionKey = getSelectedPromotionKey();
-  const promotionBucket = dashboardDistributionData.gender.byPromotion[promotionKey];
-
-  if (promotionBucket && promotionBucket.all) {
-    return { ...promotionBucket.all };
-  }
-
-  return { ...dashboardDistributionData.gender.all.all };
+  return { ...baseGenderDistribution };
 }
 
 function updatePromotionCharts() {
   const value = promotionFilter ? promotionFilter.value : 'all';
   const isAll = value === 'all';
   const index = getSelectedPromotionIndex();
+  if (!isAll && index < 0) return;
   const labels = isAll ? [...basePromotionData.labels] : [basePromotionData.labels[index]];
 
   chartSuccess.data.labels = labels;
@@ -462,7 +406,7 @@ function updatePromotionCharts() {
 
   const studentsValue = isAll
     ? basePromotionData.students.reduce((sum, item) => sum + item, 0)
-    : basePromotionData.students[index];
+    : Number(basePromotionData.students[index] || 0);
 
   if (kpiStudents) kpiStudents.textContent = studentsValue.toLocaleString('en-US');
   if (kpiPromotions) kpiPromotions.textContent = isAll ? String(basePromotionData.labels.length) : '1';
@@ -471,8 +415,7 @@ function updatePromotionCharts() {
   chart5.update();
 
   const genderDistribution = buildGenderDistribution();
-  chartGender.data.labels = [`Male: ${genderDistribution.male}%`, `Female: ${genderDistribution.female}%`];
-  chartGender.data.datasets[0].data = [genderDistribution.male, genderDistribution.female];
+  applyGenderChartValues(genderDistribution.male, genderDistribution.female);
   chartGender.update();
 }
 
@@ -489,14 +432,14 @@ function updateModuleViews() {
   chartTopModules.update();
 
   const avgSuccess = family === 'all' && promotionIndex >= 0
-    ? basePromotionData.success[promotionIndex]
-    : filtered.reduce((sum, item) => sum + item.success, 0) / filtered.length;
+    ? Number(basePromotionData.success[promotionIndex] || 0)
+    : (filtered.length ? filtered.reduce((sum, item) => sum + item.success, 0) / filtered.length : 0);
   const avgFailure = family === 'all' && promotionIndex >= 0
-    ? basePromotionData.failure[promotionIndex]
-    : filtered.reduce((sum, item) => sum + item.failure, 0) / filtered.length;
+    ? Number(basePromotionData.failure[promotionIndex] || 0)
+    : (filtered.length ? filtered.reduce((sum, item) => sum + item.failure, 0) / filtered.length : 0);
   const avgGrade = family === 'all' && promotionIndex >= 0
-    ? basePromotionData.average[promotionIndex]
-    : filtered.reduce((sum, item) => sum + item.avg, 0) / filtered.length;
+    ? Number(basePromotionData.average[promotionIndex] || 0)
+    : (filtered.length ? filtered.reduce((sum, item) => sum + item.avg, 0) / filtered.length : 0);
 
   if (kpiSuccess) kpiSuccess.textContent = formatPercent(avgSuccess);
   if (kpiFailure) kpiFailure.textContent = formatPercent(avgFailure);
@@ -506,8 +449,7 @@ function updateModuleViews() {
   chart5.update();
 
   const genderDistribution = buildGenderDistribution();
-  chartGender.data.labels = [`Male: ${genderDistribution.male}%`, `Female: ${genderDistribution.female}%`];
-  chartGender.data.datasets[0].data = [genderDistribution.male, genderDistribution.female];
+  applyGenderChartValues(genderDistribution.male, genderDistribution.female);
   chartGender.update();
 }
 
@@ -516,9 +458,23 @@ function applyDashboardFilters() {
   updateModuleViews();
 }
 
+function setStatisticsLoadError(message) {
+  const statusEl = document.getElementById('kpiStudents');
+  if (statusEl) statusEl.textContent = message;
+}
+
+function computeAvg80FromGrade(grade) {
+  const value = (Number(grade) || 0) * 0.8;
+  return Math.round(value * 100) / 100;
+}
+
 if (promotionFilter) promotionFilter.addEventListener('change', applyDashboardFilters);
 if (moduleFilter) moduleFilter.addEventListener('change', applyDashboardFilters);
 applyDashboardFilters();
+setTimeout(function() {
+  loadStatisticsOverviewFromBackend();
+  loadStatisticsModulesFromBackend();
+}, 0);
 
 /* sidebar */
 function setActive(el) {
@@ -538,22 +494,202 @@ function setActive(el) {
   }
 }
 
+function syncSidebarActiveByPath() {
+  var current = (window.location.pathname.split('/').pop() || 'Dashboard.html').toLowerCase();
+  document.querySelectorAll('.nav-item').forEach(function(item) {
+    item.classList.remove('active');
+    var link = item.closest('a[href]');
+    var href = String(link ? link.getAttribute('href') : '').toLowerCase();
+    href = href.split('?')[0].replace(/^\.\//, '').replace(/^\.\.\//, '');
+    if (href && (current === href || current.indexOf(href) !== -1)) {
+      item.classList.add('active');
+    }
+  });
+}
+
 
 document.addEventListener('DOMContentLoaded', function() {
+  syncSidebarActiveByPath();
   var sidebar = document.getElementById('sidebar');
   var collapseBtn = document.getElementById('collapseBtn');
+  var logoRow = sidebar ? sidebar.querySelector('.sidebar-logo') : null;
   if (collapseBtn && sidebar) {
-    collapseBtn.addEventListener('click', function() {
+    collapseBtn.addEventListener('click', function(event) {
+      event.preventDefault();
+      event.stopPropagation();
       sidebar.classList.toggle('collapsed');
+    });
+  }
+  if (logoRow && sidebar) {
+    logoRow.style.cursor = 'pointer';
+    logoRow.addEventListener('click', function(event) {
+      if (collapseBtn && (event.target === collapseBtn || collapseBtn.contains(event.target))) {
+        return;
+      }
+      if (sidebar.classList.contains('collapsed')) {
+        sidebar.classList.remove('collapsed');
+      }
     });
   }
 });
 
-const sidebar = document.getElementById("sidebar");
-const logo = document.querySelector(".sidebar-logo .esi svg");
-
-logo.addEventListener("click", () => {
-  if (sidebar.classList.contains("collapsed")) {
-    sidebar.classList.remove("collapsed");
+function getApiBaseUrlStatistics() {
+  try {
+    return (localStorage.getItem('apiBaseUrl') || 'http://127.0.0.1:8000').replace(/\/$/, '');
+  } catch (e) {
+    return 'http://127.0.0.1:8000';
   }
-});
+}
+
+function getApiBaseCandidatesStatistics() {
+  const candidates = [];
+  const pushUnique = (url) => {
+    if (!url) return;
+    const clean = String(url).replace(/\/$/, '');
+    if (!clean) return;
+    if (!candidates.includes(clean)) candidates.push(clean);
+  };
+
+  try {
+    pushUnique(localStorage.getItem('apiBaseUrl'));
+  } catch (_err) {
+    // ignore storage access errors
+  }
+
+  if (window.location && /^https?:/i.test(window.location.protocol || '')) {
+    pushUnique(window.location.origin);
+  }
+  pushUnique('http://127.0.0.1:8000');
+  pushUnique('http://localhost:8000');
+  return candidates;
+}
+
+async function fetchBackendJsonStatistics(path, options) {
+  const candidates = getApiBaseCandidatesStatistics();
+  let lastError = null;
+  for (let i = 0; i < candidates.length; i += 1) {
+    const base = candidates[i];
+    try {
+      const response = await fetch(`${base}${path}`, options || {});
+      if (!response.ok) {
+        lastError = new Error(`${path} failed on ${base} (${response.status})`);
+        continue;
+      }
+      const payload = await response.json();
+      if (base !== getApiBaseUrlStatistics()) {
+        try {
+          localStorage.setItem('apiBaseUrl', base);
+        } catch (_err) {
+          // ignore storage errors
+        }
+      }
+      return payload;
+    } catch (err) {
+      lastError = err;
+    }
+  }
+  throw lastError || new Error('Backend unreachable');
+}
+
+async function loadStatisticsOverviewFromBackend() {
+  try {
+    const payload = await fetchBackendJsonStatistics('/statistics/overview');
+
+    const kpis = payload.kpis || {};
+    const series = payload.series || {};
+    const gradeDist = Array.isArray(payload.grade_distribution) ? payload.grade_distribution : null;
+    const gender = payload.gender_distribution || null;
+
+    if (Array.isArray(payload.years) && payload.years.length) {
+      chartSuccess.data.labels = payload.years;
+      chartAverage.data.labels = payload.years;
+      chartStudents.data.labels = payload.years;
+      basePromotionData.labels = payload.years.slice();
+    }
+    if (Array.isArray(series.success)) {
+      chartSuccess.data.datasets[0].data = series.success;
+      basePromotionData.success = series.success.slice();
+    }
+    if (Array.isArray(series.failure)) {
+      chartSuccess.data.datasets[1].data = series.failure;
+      basePromotionData.failure = series.failure.slice();
+    }
+    if (Array.isArray(series.average)) {
+      chartAverage.data.datasets[0].data = series.average;
+      basePromotionData.average = series.average.slice();
+    }
+    if (Array.isArray(series.students)) {
+      chartStudents.data.datasets[0].data = series.students;
+      basePromotionData.students = series.students.slice();
+    }
+
+    if (typeof kpis.total_students === 'number' && kpiStudents) kpiStudents.textContent = String(kpis.total_students);
+    if (typeof kpis.success_rate === 'number' && kpiSuccess) kpiSuccess.textContent = formatPercent(kpis.success_rate);
+    if (typeof kpis.failure_rate === 'number' && kpiFailure) kpiFailure.textContent = formatPercent(kpis.failure_rate);
+    if (typeof kpis.avg_grade === 'number' && kpiAvg) kpiAvg.textContent = formatGrade(kpis.avg_grade);
+    if (typeof kpis.promotions_count === 'number' && kpiPromotions) kpiPromotions.textContent = String(kpis.promotions_count);
+
+    if (gradeDist) {
+      chart5.data.datasets[0].data = gradeDist;
+      baseGradeDistribution = gradeDist.slice();
+    }
+    if (gender && typeof gender.male === 'number' && typeof gender.female === 'number') {
+      const maleCount = Number(gender.male_count || 0);
+      const femaleCount = Number(gender.female_count || 0);
+      if (maleCount + femaleCount > 0) {
+        applyGenderChartValues(gender.male, gender.female);
+        baseGenderDistribution = {
+          male: Number(gender.male || 0),
+          female: Number(gender.female || 0),
+        };
+      } else {
+        applyGenderChartValues(0, 0);
+        baseGenderDistribution = { male: 0, female: 0 };
+      }
+    }
+
+    chartSuccess.update();
+    chartAverage.update();
+    chartStudents.update();
+    chart5.update();
+    chartGender.update();
+    applyDashboardFilters();
+  } catch (err) {
+    console.error('Statistics backend integration failed:', err);
+    setStatisticsLoadError('Backend error');
+  }
+}
+
+async function loadStatisticsModulesFromBackend() {
+  try {
+    const payload = await fetchBackendJsonStatistics('/dashboard/overview');
+    const modules = payload && payload.modules && Array.isArray(payload.modules.table)
+      ? payload.modules.table
+      : [];
+
+    if (!modules.length) return;
+
+    moduleData = modules.map(item => ({
+      code: String(item.code || 'N/A'),
+      name: String(item.name || 'N/A'),
+      success: Number(item.success || 0),
+      failure: Number(item.failure || 0),
+      avg: Number(item.grade || 0),
+      avg80: computeAvg80FromGrade(item.grade),
+      family: String(item.code || 'N/A').slice(0, 3),
+    }));
+
+    const topModules = [...moduleData]
+      .sort((a, b) => b.success - a.success)
+      .slice(0, 10);
+    chartTopModules.data.labels = topModules.map(item => item.code);
+    chartTopModules.data.datasets[0].data = topModules.map(item => item.success);
+    chartTopModules.update();
+
+    updateModuleViews();
+  } catch (err) {
+    console.error('Statistics modules backend integration failed:', err);
+  }
+}
+
+

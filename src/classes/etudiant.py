@@ -4,7 +4,7 @@ from datetime import date, datetime
 
 @dataclass(slots=True)
 class Etudiant:
-	id: int | None = None
+	id: str | None = None
 	nom: str = ""
 	prenom: str = ""
 	matricule: str | None = None

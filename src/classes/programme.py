@@ -4,7 +4,7 @@ from datetime import datetime
 
 @dataclass(slots=True)
 class Programme:
-	id: int | None = None
+	id: str | None = None
 	code: str = ""
 	titre: str = ""
 	doctorat: bool = False

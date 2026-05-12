@@ -4,11 +4,12 @@ from datetime import datetime
 
 @dataclass(slots=True)
 class InscriptionPeriode:
-    id: int | None = None
-    inscription_id: int | None = None
-    periodepgm_id: int | None = None
-    groupe_id: int | None = None
+    id: str | None = None
+    inscription_id: str | None = None
+    periodepgm_id: str | None = None
+    groupe_id: str | None = None
     moy: float | None = None
+    rank_periode: int | None = None
     created_at: datetime | None = None
     updated_at: datetime | None = None
 

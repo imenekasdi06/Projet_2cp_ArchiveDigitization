@@ -20,6 +20,19 @@ function setActive(el) {
   }
 }
 
+function syncSidebarActiveByPath() {
+  var current = (window.location.pathname.split('/').pop() || 'Dashboard.html').toLowerCase();
+  document.querySelectorAll('.nav-item').forEach(function(item) {
+    item.classList.remove('active');
+    var link = item.closest('a[href]');
+    var href = String(link ? link.getAttribute('href') : '').toLowerCase();
+    href = href.split('?')[0].replace(/^\.\//, '').replace(/^\.\.\//, '');
+    if (href && (current === href || current.indexOf(href) !== -1)) {
+      item.classList.add('active');
+    }
+  });
+}
+
 function openModal(html) {
   var old = document.getElementById('modalOverlay');
   if (old) old.remove();
@@ -81,24 +94,268 @@ function handlePdfSelect(input) {
 function simulateImport() {
   var status = document.getElementById('pdfStatus');
   var btn = document.getElementById('importConfirmBtn');
-  if (status) status.innerHTML = '<span style="color:#3c8bc1;">⏳ Importing...</span>';
+  var input = document.getElementById('pdfFileInput');
+  var file = input && input.files ? input.files[0] : null;
+  if (!file) {
+    alert('Please select a PDF file first.');
+    return;
+  }
+  if (status) status.innerHTML = '<span style="color:#3c8bc1;">Importing...</span>';
   if (btn) btn.disabled = true;
-  setTimeout(function() {
-    if (status) status.innerHTML = '<span style="color:#00a63e;font-weight:600;">✓ Import successful!</span>';
-    setTimeout(closeModal, 1200);
-  }, 1500);
+  if (!window.DigitizationApiClient) {
+    if (status) status.innerHTML = '<span style="color:#e7000b;font-weight:600;">Import unavailable</span>';
+    if (btn) btn.disabled = false;
+    alert('Import service is not loaded (DigitizationApiClient missing).');
+    return;
+  }
+  var api = new window.DigitizationApiClient();
+  api.extractPdf(file)
+    .then(function() {
+      if (status) status.innerHTML = '<span style="color:#00a63e;font-weight:600;">Import successful!</span>';
+      setTimeout(closeModal, 1200);
+    })
+    .catch(function(err) {
+      if (status) status.innerHTML = '<span style="color:#e7000b;font-weight:600;">Import failed</span>';
+      if (btn) btn.disabled = false;
+      alert('Import failed: ' + String(err && err.message ? err.message : err));
+    });
 }
 
-function simulateGenerate() {
-  var checked = [].slice.call(document.querySelectorAll('#modalBox input[type=checkbox]')).filter(function(c) { return c.checked; });
-  if (!checked.length) { alert('Please select at least one report.'); return; }
+function setSelectLoading(el, label) {
+  if (!el) return;
+  el.innerHTML = '';
+  var opt = document.createElement('option');
+  opt.value = '';
+  opt.textContent = label;
+  opt.disabled = true;
+  opt.selected = true;
+  el.appendChild(opt);
+}
+
+function fillExportSelect(el, items, allLabel, getLabel, getValue) {
+  if (!el) return;
+  el.innerHTML = '';
+  var optAll = document.createElement('option');
+  optAll.value = '';
+  optAll.textContent = allLabel;
+  el.appendChild(optAll);
+
+  if (!Array.isArray(items) || items.length === 0) {
+    var optEmpty = document.createElement('option');
+    optEmpty.value = '';
+    optEmpty.textContent = 'No data';
+    optEmpty.disabled = true;
+    el.appendChild(optEmpty);
+    return;
+  }
+
+  var labelFn = getLabel || function(item) { return String(item); };
+  var valueFn = getValue || function(item) { return String(item); };
+
+  items.forEach(function(item) {
+    var value = valueFn(item);
+    if (value === null || value === undefined || value === '') return;
+    var opt = document.createElement('option');
+    opt.value = value;
+    opt.textContent = labelFn(item);
+    el.appendChild(opt);
+  });
+}
+
+function exportSelectHasValue(el, value) {
+  if (!el || value === null || value === undefined || value === '') return false;
+  for (var i = 0; i < el.options.length; i++) {
+    if (el.options[i].value === value) return true;
+  }
+  return false;
+}
+
+function buildExportFiltersQuery(filters) {
+  var parts = [];
+  if (filters.programme_code) parts.push('programme_code=' + encodeURIComponent(filters.programme_code));
+  if (filters.academic_year) parts.push('academic_year=' + encodeURIComponent(filters.academic_year));
+  if (filters.annee_etude) parts.push('annee_etude=' + encodeURIComponent(filters.annee_etude));
+  return parts.length ? ('?' + parts.join('&')) : '';
+}
+
+var exportFiltersUpdating = false;
+
+function applyExportFilters(payload, current) {
+  var programmeEl = document.getElementById('exportProgrammeCode');
+  var academicYearEl = document.getElementById('exportAcademicYear');
+  var anneeEtudeEl = document.getElementById('exportAnneeEtude');
+  if (!programmeEl || !academicYearEl || !anneeEtudeEl) return false;
+
+  var programmes = payload && Array.isArray(payload.programmes) ? payload.programmes : [];
+  var academicYears = payload && Array.isArray(payload.academic_years) ? payload.academic_years : [];
+  var anneeEtudes = payload && Array.isArray(payload.annee_etudes) ? payload.annee_etudes : [];
+
+  fillExportSelect(
+    programmeEl,
+    programmes,
+    'All programmes',
+    function(item) {
+      var code = String(item.code || '').trim();
+      var title = String(item.title || '').trim();
+      return title ? (code + ' - ' + title) : code;
+    },
+    function(item) {
+      return String(item.code || '').trim();
+    }
+  );
+  fillExportSelect(academicYearEl, academicYears, 'All academic years');
+  fillExportSelect(anneeEtudeEl, anneeEtudes, 'All levels');
+
+  var changed = false;
+  if (current.programme_code && exportSelectHasValue(programmeEl, current.programme_code)) {
+    programmeEl.value = current.programme_code;
+  } else if (programmeEl.value !== '') {
+    programmeEl.value = '';
+    if (current.programme_code) changed = true;
+  }
+
+  if (current.academic_year && exportSelectHasValue(academicYearEl, current.academic_year)) {
+    academicYearEl.value = current.academic_year;
+  } else if (academicYearEl.value !== '') {
+    academicYearEl.value = '';
+    if (current.academic_year) changed = true;
+  }
+
+  if (current.annee_etude && exportSelectHasValue(anneeEtudeEl, current.annee_etude)) {
+    anneeEtudeEl.value = current.annee_etude;
+  } else if (anneeEtudeEl.value !== '') {
+    anneeEtudeEl.value = '';
+    if (current.annee_etude) changed = true;
+  }
+
+  return changed;
+}
+
+function updateExportFilters() {
+  if (exportFiltersUpdating) return;
+  var programmeEl = document.getElementById('exportProgrammeCode');
+  var academicYearEl = document.getElementById('exportAcademicYear');
+  var anneeEtudeEl = document.getElementById('exportAnneeEtude');
+  if (!programmeEl || !academicYearEl || !anneeEtudeEl) return;
+
+  var filters = {
+    programme_code: programmeEl.value ? programmeEl.value.trim() : '',
+    academic_year: academicYearEl.value ? academicYearEl.value.trim() : '',
+    annee_etude: anneeEtudeEl.value ? anneeEtudeEl.value.trim() : ''
+  };
+
+  exportFiltersUpdating = true;
+  var apiBaseUrl = getApiBaseUrlDashboard();
+  fetch(apiBaseUrl + '/exports/filters' + buildExportFiltersQuery(filters))
+    .then(function(res) {
+      if (!res.ok) throw new Error('filters failed: ' + res.status);
+      return res.json();
+    })
+    .then(function(payload) {
+      var changed = applyExportFilters(payload, filters);
+      exportFiltersUpdating = false;
+      if (changed) updateExportFilters();
+    })
+    .catch(function(err) {
+      exportFiltersUpdating = false;
+      console.error('Export filters failed:', err);
+    });
+}
+
+function loadExportFilters() {
+  var programmeEl = document.getElementById('exportProgrammeCode');
+  var academicYearEl = document.getElementById('exportAcademicYear');
+  var anneeEtudeEl = document.getElementById('exportAnneeEtude');
+  if (!programmeEl || !academicYearEl || !anneeEtudeEl) return;
+
+  setSelectLoading(programmeEl, 'Loading programmes...');
+  setSelectLoading(academicYearEl, 'Loading academic years...');
+  setSelectLoading(anneeEtudeEl, 'Loading levels...');
+
+  if (!programmeEl.dataset.bound) {
+    programmeEl.dataset.bound = '1';
+    academicYearEl.dataset.bound = '1';
+    anneeEtudeEl.dataset.bound = '1';
+
+    programmeEl.addEventListener('change', updateExportFilters);
+    academicYearEl.addEventListener('change', updateExportFilters);
+    anneeEtudeEl.addEventListener('change', updateExportFilters);
+  }
+
+  updateExportFilters();
+}
+
+function simulateGenerate(exportType) {
+  var endpointMap = {
+    matieres: { endpoint: '/exports/matieres', type: 'matieres' },
+    etudiants: { endpoint: '/exports/etudiants', type: 'etudiants' },
+    decision_moyenne_annuel: { endpoint: '/exports/decision-moyenne-annuel', type: 'decision_moyenne_annuel' },
+    notes_s1: { endpoint: '/exports/notes-s1', type: 'notes_s1' },
+    notes_s2: { endpoint: '/exports/notes-s2', type: 'notes_s2' },
+    moyenne_semestrielle_s1: { endpoint: '/exports/moyenne-semestrielle-s1', type: 'moyenne_semestrielle_s1' },
+    moyenne_semestrielle_s2: { endpoint: '/exports/moyenne-semestrielle-s2', type: 'moyenne_semestrielle_s2' }
+  };
+
+  var item = endpointMap[exportType];
+  if (!item) {
+    alert('No valid export selected.');
+    return;
+  }
+
+  var programmeCodeEl = document.getElementById('exportProgrammeCode');
+  var academicYearEl = document.getElementById('exportAcademicYear');
+  var anneeEtudeEl = document.getElementById('exportAnneeEtude');
+
+  var filters = {
+    programme_code: programmeCodeEl ? programmeCodeEl.value.trim() : '',
+    academic_year: academicYearEl ? academicYearEl.value.trim() : '',
+    annee_etude: anneeEtudeEl ? anneeEtudeEl.value.trim() : ''
+  };
+
+  var hasFilters = !!(filters.programme_code || filters.academic_year || filters.annee_etude);
+
+  var apiBaseUrl = (function() {
+    try {
+      return (localStorage.getItem('apiBaseUrl') || 'http://127.0.0.1:8000').replace(/\/$/, '');
+    } catch (e) {
+      return 'http://127.0.0.1:8000';
+    }
+  })();
+
   var box = document.getElementById('modalBox');
   box.innerHTML = '<div style="text-align:center;padding:20px 0;"><div style="font-size:40px;margin-bottom:16px;">📄</div><div style="font-size:17px;font-weight:700;color:#02112a;margin-bottom:8px;">Generating Report...</div><div style="background:#e5e7eb;border-radius:99px;height:6px;overflow:hidden;margin:16px 0;"><div id="progressBar" style="height:100%;background:linear-gradient(90deg,#3c8bc1,#70b2e9);width:0%;transition:width 1.2s ease;border-radius:99px;"></div></div><div id="genStatus" style="font-size:13px;color:#6b7280;">Preparing data...</div></div>';
-  requestAnimationFrame(function() { var pb = document.getElementById('progressBar'); if (pb) pb.style.width = '100%'; });
-  setTimeout(function() { var el = document.getElementById('genStatus'); if (el) el.textContent = 'Finalizing PDF...'; }, 600);
-  setTimeout(function() {
-    box.innerHTML = '<div style="text-align:center;padding:20px 0;"><div style="font-size:44px;margin-bottom:12px;">✅</div><div style="font-size:17px;font-weight:700;color:#02112a;margin-bottom:6px;">Report Ready!</div><div style="font-size:13px;color:#6b7280;margin-bottom:20px;">' + checked.length + ' report(s) generated</div><button onclick="closeModal()" style="background:linear-gradient(116deg,#3c8bc1,#70b2e9);border:none;border-radius:10px;padding:12px 32px;font-size:14px;font-weight:600;color:#fff;cursor:pointer;">Done</button></div>';
-  }, 1400);
+  requestAnimationFrame(function() {
+    var pb = document.getElementById('progressBar');
+    if (pb) pb.style.width = '100%';
+  });
+
+  var requestOptions = { method: 'POST' };
+
+  if (hasFilters) {
+    requestOptions.headers = { 'Content-Type': 'application/json' };
+    requestOptions.body = JSON.stringify(filters);
+  }
+
+  fetch(apiBaseUrl + item.endpoint, requestOptions)
+    .then(function(res) {
+      if (!res.ok) {
+        return res.text().then(function(text) {
+          throw new Error(item.type + ': ' + text);
+        });
+      }
+      return res.json();
+    })
+    .then(function(payload) {
+      var fileName = payload && payload.file_name ? payload.file_name : null;
+      var downloadUrl = payload && payload.download_url ? payload.download_url : null;
+      var href = downloadUrl ? (apiBaseUrl + downloadUrl) : '#';
+      var label = fileName || (item.type + '.xlsx');
+
+      box.innerHTML = '<div style="padding:12px 2px;"><div style="text-align:center;"><div style="font-size:40px;margin-bottom:10px;">✅</div><div style="font-size:17px;font-weight:700;color:#02112a;margin-bottom:4px;">Excel export ready</div><div style="font-size:13px;color:#6b7280;margin-bottom:16px;">1 file generated</div></div><div style="display:flex;flex-direction:column;gap:10px;max-height:220px;overflow:auto;"><a href="' + href + '" target="_blank" rel="noopener" style="display:flex;align-items:center;justify-content:space-between;padding:10px 12px;border:1px solid #dbe5ff;border-radius:10px;background:#f8faff;text-decoration:none;color:#0f2d55;"><span style="font-size:13px;font-weight:600;">' + label + '</span><span style="font-size:12px;color:#3c8bc1;font-weight:700;">Download</span></a></div><div style="display:flex;gap:10px;margin-top:16px;"><button onclick="closeModal()" style="flex:1;background:#f3f4f6;border:none;border-radius:10px;padding:12px;font-size:14px;font-weight:600;color:#374151;cursor:pointer;">Close</button></div></div>';
+    })
+    .catch(function(err) {
+      box.innerHTML = '<div style="text-align:center;padding:20px 0;"><div style="font-size:44px;margin-bottom:12px;">⚠️</div><div style="font-size:17px;font-weight:700;color:#02112a;margin-bottom:8px;">Unexpected error</div><div style="font-size:13px;color:#6b7280;margin-bottom:16px;">' + String(err && err.message ? err.message : err) + '</div><button onclick="closeModal()" style="background:linear-gradient(116deg,#3c8bc1,#70b2e9);border:none;border-radius:10px;padding:12px 32px;font-size:14px;font-weight:600;color:#fff;cursor:pointer;">Close</button></div>';
+    });
 }
 
 function searchStudents(q) {
@@ -162,6 +419,7 @@ function renderBrowseTable() {
    INIT — après chargement du DOM
    ═══════════════════════════════════════════════════ */
 document.addEventListener('DOMContentLoaded', function() {
+  syncSidebarActiveByPath();
 
   /* Date */
   var days   = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
@@ -222,9 +480,20 @@ document.addEventListener('DOMContentLoaded', function() {
   /* Sidebar collapse */
   var collapseBtn = document.getElementById('collapseBtn');
   if (collapseBtn) {
-    collapseBtn.addEventListener('click', function() {
+    collapseBtn.addEventListener('click', function(event) {
+      event.preventDefault();
+      event.stopPropagation();
       var sb = document.querySelector('.sidebar');
       if (sb) sb.classList.toggle('collapsed');
+    });
+  }
+  var sidebar = document.getElementById('sidebar');
+  var logoRow = sidebar ? sidebar.querySelector('.sidebar-logo') : null;
+  if (sidebar && logoRow) {
+    logoRow.style.cursor = 'pointer';
+    logoRow.addEventListener('click', function(event) {
+      if (collapseBtn && (event.target === collapseBtn || collapseBtn.contains(event.target))) return;
+      sidebar.classList.remove('collapsed');
     });
   }
 
@@ -252,25 +521,25 @@ document.addEventListener('DOMContentLoaded', function() {
   safeChart('lineChart', {
     type: 'line',
     data: {
-      labels: ['1974','1975','1976','1977','1978','1979','1980','1981','1982','1983','1984'],
-      datasets: [{ label: 'Success Rate (%)', data: [1.0,1.65,0.8,1.05,1.85,0.65,1.95,0.45,1.1,1.45,1.75], borderColor: '#5b8def', borderWidth: 2.5, pointBackgroundColor: '#ffffff', pointBorderColor: '#5b8def', pointRadius: 4, pointHoverRadius: 6, pointBorderWidth: 2, fill: false, tension: 0.4 }]
+      labels: [],
+      datasets: [{ label: 'Success Rate (%)', data: [], borderColor: '#5b8def', borderWidth: 2.5, pointBackgroundColor: '#ffffff', pointBorderColor: '#5b8def', pointRadius: 4, pointHoverRadius: 6, pointBorderWidth: 2, fill: false, tension: 0 }]
     },
-    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: Object.assign({}, tooltipBase, { callbacks: { label: function(ctx) { return ' ' + ctx.parsed.y + '%'; } } }) }, scales: { x: { grid: { color: gc, borderDash: [4,4] }, ticks: { color: '#8a9cc0', font: { size: 11 }, maxTicksLimit: 7 }, border: { display: false } }, y: { min: 0, max: 2, grid: { color: gc, borderDash: [4,4] }, ticks: { color: '#8a9cc0', font: { size: 11 }, stepSize: .5 }, border: { display: false } } } }
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: Object.assign({}, tooltipBase, { callbacks: { label: function(ctx) { return ' ' + ctx.parsed.y + '%'; } } }) }, scales: { x: { grid: { color: gc, borderDash: [4,4] }, ticks: { color: '#8a9cc0', font: { size: 11 }, maxTicksLimit: 7 }, border: { display: false } }, y: { min: 0, max: 100, grid: { color: gc, borderDash: [4,4] }, ticks: { color: '#8a9cc0', font: { size: 11 }, stepSize: 10 }, border: { display: false } } } }
   });
 
   /* Donut Chart */
   safeChart('donutChart', {
     type: 'pie',
-    data: { labels: ['Male','Female'], datasets: [{ data: [85,15], backgroundColor: ['#00BFFF','#ff2d9b'], borderWidth: 2, borderColor: '#ffffff', hoverOffset: 6 }] },
-    options: { responsive: false, maintainAspectRatio: true, aspectRatio: 1, rotation: -215, plugins: { legend: { display: false }, tooltip: Object.assign({}, tooltipBase, { callbacks: { label: function(ctx) { return ' ' + ctx.label + ': ' + ctx.parsed + '%'; } } }) } }
+    data: { labels: ['No data','No data'], datasets: [{ data: [1,1], backgroundColor: ['#cbd5e1','#e2e8f0'], borderWidth: 2, borderColor: '#ffffff', hoverOffset: 6 }] },
+    options: { responsive: true, maintainAspectRatio: false, rotation: -215, plugins: { legend: { display: false }, tooltip: Object.assign({}, tooltipBase, { callbacks: { label: function(ctx) { return ' ' + ctx.label + ': ' + ctx.parsed + '%'; } } }) }, layout: { padding: { left: 20, right: 20, top: 10, bottom: 10 } } }
   });
 
   /* Promo charts */
-  var promoLabels4yr = ['1974-1978','1975-1979','1976-1980','1977-1981','1978-1982','1979-1983','1980-1984','1981-1985','1982-1986','1983-1987','1984-1988'];
-  var promoLabelsYr  = ['1974','1975','1976','1977','1978','1979','1980','1981','1982','1983','1984'];
-  var promoSuccess   = [1.0,1.2,0.9,1.05,1.3,0.7,1.8,0.5,1.1,1.4,1.6];
-  var promoFailure   = [99.0,98.8,99.1,98.95,98.7,99.3,98.2,99.5,98.9,98.6,98.4];
-  var promoAvgGrade  = [14.6,15.2,15.5,14.8,14.9,14.7,15.1,14.9,13.1,14.5,15.0];
+  var promoLabels4yr = [];
+  var promoLabelsYr  = [];
+  var promoSuccess   = [];
+  var promoFailure   = [];
+  var promoAvgGrade  = [];
 
   safeChart('promoSuccessChart', {
     type: 'bar',
@@ -280,8 +549,8 @@ document.addEventListener('DOMContentLoaded', function() {
 
   safeChart('promoFailureChart', {
     type: 'bar',
-    data: { labels: promoLabels4yr, datasets: [{ label: 'Failure Rate (%)', data: [0,0,0,0,0,0,0,0,0,0,0], backgroundColor: 'rgba(239,68,68,0.7)', borderRadius: 3, barPercentage: 0.5 }] },
-    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: tooltipBase }, scales: { x: { grid: { color: gc, borderDash: [4,4] }, ticks: { color: tc, font: { size: 10 }, maxRotation: 45, minRotation: 45 }, border: { display: false } }, y: { min: 0, max: 4, ticks: { color: tc, font: { size: 11 }, stepSize: 1 }, grid: { color: gc, borderDash: [4,4] }, border: { display: false } } } }
+    data: { labels: promoLabels4yr, datasets: [{ label: 'Failure Rate (%)', data: [], backgroundColor: 'rgba(239,68,68,0.7)', borderRadius: 3, barPercentage: 0.5 }] },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: tooltipBase }, scales: { x: { grid: { color: gc, borderDash: [4,4] }, ticks: { color: tc, font: { size: 10 }, maxRotation: 45, minRotation: 45 }, border: { display: false } }, y: { min: 0, max: 100, ticks: { color: tc, font: { size: 11 }, stepSize: 10 }, grid: { color: gc, borderDash: [4,4] }, border: { display: false } } } }
   });
 
   safeChart('promoGradeChart', {
@@ -291,10 +560,10 @@ document.addEventListener('DOMContentLoaded', function() {
   });
 
   /* Module charts */
-  var modLabels  = ['INF101','INF102','MAT101','INF201','INF202','MAT102','PHY101','MAT201','MAT202','PHY102'];
-  var modGrades  = [14.0,14.3,14.2,14.5,13.3,14.1,13.9,14.0,14.0,14.5];
-  var modSuccess = [100,100,100,100,100,100,100,100,100,100];
-  var modFailure = [0,0,0,0,0,0,0,0,0,0];
+  var modLabels  = [];
+  var modGrades  = [];
+  var modSuccess = [];
+  var modFailure = [];
 
   safeChart('modSuccessChart', {
     type: 'bar',
@@ -309,23 +578,7 @@ document.addEventListener('DOMContentLoaded', function() {
   });
 
   /* Modules table */
-  var modulesData = [
-    { code:'SYST',  name:'System',                    students:67,  grade:14.0, success:100, failure:0, disp:2.37 },
-    { code:'SFSD',  name:'Structure fichiers',         students:28,  grade:14.3, success:100, failure:0, disp:2.11 },
-    { code:'ANA2',  name:'ANALYSE2',                   students:148, grade:14.2, success:100, failure:0, disp:2.30 },
-    { code:'BDD',   name:'Bases de données',           students:28,  grade:14.5, success:100, failure:0, disp:2.47 },
-    { code:'SYST2', name:"Systèmes d'exploitation",   students:28,  grade:13.3, success:100, failure:0, disp:2.22 },
-    { code:'ALG',   name:'Algèbre',                   students:66,  grade:14.1, success:100, failure:0, disp:2.26 },
-    { code:'MECA',  name:'Mecanique',                  students:91,  grade:13.9, success:100, failure:0, disp:2.26 },
-    { code:'ANA3',  name:'Analyse3',                   students:40,  grade:14.0, success:100, failure:0, disp:2.51 },
-    { code:'PRST',  name:'Probabilités',               students:40,  grade:14.0, success:100, failure:0, disp:2.40 },
-    { code:'OOP',   name:'Object Oriented Programming',students:22,  grade:14.5, success:100, failure:0, disp:2.50 },
-    { code:'OOE',   name:'Optique',                   students:22,  grade:14.3, success:100, failure:0, disp:2.64 },
-    { code:'ALSDS', name:'Algorithmique',              students:22,  grade:14.1, success:100, failure:0, disp:2.48 },
-    { code:'ANG2',  name:'Anglais2',                  students:80,  grade:14.0, success:100, failure:0, disp:2.17 },
-    { code:'TOE',   name:"Technique d'expression",    students:30,  grade:14.3, success:100, failure:0, disp:2.27 },
-    { code:'STRM',  name:'Structure machine',          students:30,  grade:14.4, success:100, failure:0, disp:2.50 }
-  ];
+  var modulesData = [];
   var modTbody = document.getElementById('modulesTableBody');
   if (modTbody) {
     modTbody.innerHTML = modulesData.map(function(m, i) {
@@ -334,18 +587,7 @@ document.addEventListener('DOMContentLoaded', function() {
   }
 
   /* Students data */
-  var studentsData = [
-    { rank:1,  mat:'79/1234', name:'Adel',    promo:'1975-1979', avg:18.0, status:'Graduate' },
-    { rank:2,  mat:'81/323',  name:'Walid',   promo:'1981-1985', avg:18.0, status:'Graduate' },
-    { rank:3,  mat:'78/425',  name:'Ranim',   promo:'1978-1982', avg:18.0, status:'Graduate' },
-    { rank:4,  mat:'75/326',  name:'Karima',  promo:'1975-1979', avg:17.8, status:'Graduate' },
-    { rank:5,  mat:'76/345',  name:'Toufik',  promo:'1976-1980', avg:17.8, status:'Graduate' },
-    { rank:6,  mat:'76/268',  name:'Reda',    promo:'1976-1980', avg:17.7, status:'Graduate' },
-    { rank:7,  mat:'75/001',  name:'Mohamed', promo:'1975-1979', avg:17.7, status:'Graduate' },
-    { rank:8,  mat:'74/003',  name:'Hakima',  promo:'1974-1978', avg:17.7, status:'Graduate' },
-    { rank:9,  mat:'77/012',  name:'Rima',    promo:'1977-1981', avg:17.7, status:'Graduate' },
-    { rank:10, mat:'80/325',  name:'Widad',   promo:'1980-1984', avg:17.7, status:'Graduate' }
-  ];
+  var studentsData = [];
 
   var iconGold   = '<svg width="22" height="22" viewBox="0 0 23 23" fill="none"><path d="M14.7141 12.2559L16.1546 20.3623C16.1707 20.4578 16.1573 20.5559 16.1162 20.6435C16.0751 20.7311 16.0082 20.8041 15.9244 20.8527C15.8407 20.9013 15.7441 20.9232 15.6476 20.9154C15.5511 20.9076 15.4593 20.8706 15.3844 20.8092L11.9806 18.2544C11.8163 18.1316 11.6167 18.0653 11.4116 18.0653C11.2065 18.0653 11.0068 18.1316 10.8425 18.2544L7.43298 20.8082C7.35817 20.8695 7.26646 20.9065 7.17008 20.9143C7.0737 20.9221 6.97724 20.9003 6.89356 20.8518C6.80988 20.8034 6.74296 20.7306 6.70174 20.6431C6.66052 20.5556 6.64695 20.4577 6.66284 20.3623L8.10233 12.2559" stroke="#F0B100" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><path d="M11.4118 13.3118C14.5624 13.3118 17.1165 10.7577 17.1165 7.60709C17.1165 4.45645 14.5624 1.90234 11.4118 1.90234C8.26113 1.90234 5.70703 4.45645 5.70703 7.60709C5.70703 10.7577 8.26113 13.3118 11.4118 13.3118Z" stroke="#F0B100" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   var iconSilver = '<svg width="22" height="22" viewBox="0 0 23 23" fill="none"><path d="M14.7141 12.2559L16.1546 20.3623C16.1707 20.4578 16.1573 20.5559 16.1162 20.6435C16.0751 20.7311 16.0082 20.8041 15.9244 20.8527C15.8407 20.9013 15.7441 20.9232 15.6476 20.9154C15.5511 20.9076 15.4593 20.8706 15.3844 20.8092L11.9806 18.2544C11.8163 18.1316 11.6167 18.0653 11.4116 18.0653C11.2065 18.0653 11.0068 18.1316 10.8425 18.2544L7.43298 20.8082C7.35817 20.8695 7.26646 20.9065 7.17008 20.9143C7.0737 20.9221 6.97724 20.9003 6.89356 20.8518C6.80988 20.8034 6.74296 20.7306 6.70174 20.6431C6.66052 20.5556 6.64695 20.4577 6.66284 20.3623L8.10233 12.2559" stroke="#99A1AF" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><path d="M11.4118 13.3118C14.5624 13.3118 17.1165 10.7577 17.1165 7.60709C17.1165 4.45645 14.5624 1.90234 11.4118 1.90234C8.26113 1.90234 5.70703 4.45645 5.70703 7.60709C5.70703 10.7577 8.26113 13.3118 11.4118 13.3118Z" stroke="#99A1AF" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -360,14 +602,14 @@ document.addEventListener('DOMContentLoaded', function() {
   }
 
   /* allStudentsData (150) */
-  var promos     = ['1974-1978','1975-1979','1976-1980','1977-1981','1978-1982','1979-1983','1980-1984','1981-1985','1982-1986','1983-1987','1984-1988'];
-  var firstNames = ['Adel','Walid','Ranim','Karima','Toufik','Reda','Mohamed','Hakima','Rima','Widad','Samir','Nadia','Karim','Fatima','Yacine','Amira','Rachid','Salima','Bilal','Meriem','Sofiane','Asma','Khaled','Hanane','Djamel','Lynda','Farid','Sonia','Tarek','Naima','Brahim','Rania','Aziz','Yasmine','Hamza','Dalila','Omar','Houria','Fares','Leila','Anis','Sabrina','Nassim','Khadija','Lotfi','Djamila','Ryad','Lamia','Chafik','Zineb'];
-  var surNames   = ['Belarbi','Meziane','Boudali','Hadj','Ferrahi','Amrani','Tebbal','Haddad','Mahmoudi','Bensalem','Cheikh','Allaoua','Zerrouk','Ouadfel','Benchikh','Tlemcani','Zaidi','Ghezali','Mekki','Rahmani'];
+  var promos     = [];
+  var firstNames = [];
+  var surNames   = [];
   var allData    = studentsData.slice();
   var usedMats   = {};
   studentsData.forEach(function(s) { usedMats[s.mat] = true; });
   var rankCnt = 11;
-  for (var p = 0; p < promos.length && allData.length < 150; p++) {
+  for (var p = 0; p < 0; p++) {
     var yr = parseInt(promos[p]);
     for (var i = 0; i < 14 && allData.length < 150; i++) {
       var avg = parseFloat((10 + Math.random() * 8).toFixed(1));
@@ -386,7 +628,10 @@ document.addEventListener('DOMContentLoaded', function() {
   var browseBtn = document.getElementById('browseAllBtn');
   if (browseBtn) {
     browseBtn.addEventListener('click', function() {
-      var promoOpts  = ['All Promotions','1974-1978','1975-1979','1976-1980','1977-1981','1978-1982','1979-1983','1980-1984','1981-1985','1982-1986','1983-1987','1984-1988'].map(function(p) { return '<option value="' + p + '">' + p + '</option>'; }).join('');
+      var promoValues = ['All Promotions'].concat(
+        Array.from(new Set(allData.map(function(s) { return String(s.promo || '').trim(); }).filter(Boolean))).sort()
+      );
+      var promoOpts  = promoValues.map(function(p) { return '<option value="' + p + '">' + p + '</option>'; }).join('');
       var statusOpts = ['All Status','Graduate','Non-Graduate'].map(function(s) { return '<option value="' + s + '">' + s + '</option>'; }).join('');
       openModal(
         modalHeader('Browse All Students') +
@@ -438,24 +683,442 @@ document.addEventListener('DOMContentLoaded', function() {
   /* Generate Reports button */
   if (searchBtns[1]) {
     searchBtns[1].addEventListener('click', function() {
-      var reports = [['Full Archive Report','All promotions 1974–1988'],['Promotions Summary','Success & failure rates'],['Modules Performance','Grades & dispersion'],['Top Students Ranking','Best 150 students']];
+      var reports = [
+        ['matieres', 'Matieres Excel', 'code, titre, coef, programme, diplôme(cycle)'],
+        ['etudiants', 'Etudiants Excel', 'student registry export'],
+        ['decision_moyenne_annuel', 'Decision Moyenne Annuel', 'annual decision and average'],
+        ['notes_s1', 'Notes S1', 'dynamic module columns for S1'],
+        ['notes_s2', 'Notes S2', 'dynamic module columns for S2'],
+        ['moyenne_semestrielle_s1', 'Moyenne Semestrielle S1', 'Matricule, Moy, RACMoy, Formation, Annee'],
+        ['moyenne_semestrielle_s2', 'Moyenne Semestrielle S2', 'Matricule, Moy, RACMoy, Formation, Annee']
+      ];
       openModal(
-        modalHeader('Generate Report') +
+        modalHeader('Generate Excel Files') +
+        '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px;">' +
+          '<select id="exportProgrammeCode" style="padding:9px 10px;border:1.4px solid #d1d5db;border-radius:10px;font-size:13px;outline:none;background:#fff;"></select>' +
+          '<select id="exportAcademicYear" style="padding:9px 10px;border:1.4px solid #d1d5db;border-radius:10px;font-size:13px;outline:none;background:#fff;"></select>' +
+          '<select id="exportAnneeEtude" style="padding:9px 10px;border:1.4px solid #d1d5db;border-radius:10px;font-size:13px;outline:none;background:#fff;grid-column:1 / span 2;"></select>' +
+        '</div>' +
+        '<div style="font-size:12px;color:#6b7280;margin:-4px 0 12px;">Use one button to generate one Excel file. Filters apply to Notes S1/S2 only.</div>' +
         '<div style="display:flex;flex-direction:column;gap:10px;margin-bottom:20px;">' +
-        reports.map(function(r, i) {
-          return '<label style="display:flex;align-items:center;gap:14px;padding:14px 16px;border-radius:12px;border:1.4px solid #e5e7eb;cursor:pointer;" onmouseover="this.style.borderColor=\'#3c8bc1\';this.style.background=\'#f0f7ff\'" onmouseout="this.style.borderColor=\'#e5e7eb\';this.style.background=\'#fff\'"><input type="checkbox" id="rep' + i + '" style="width:16px;height:16px;accent-color:#3c8bc1;cursor:pointer;"/><div><div style="font-size:14px;font-weight:600;color:#02112a;">' + r[0] + '</div><div style="font-size:12px;color:#6b7280;">' + r[1] + '</div></div></label>';
+        reports.map(function(r) {
+          return '<button onclick="simulateGenerate(\'' + r[0] + '\')" style="display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px 16px;border-radius:12px;border:1.4px solid #e5e7eb;cursor:pointer;background:#fff;text-align:left;" onmouseover="this.style.borderColor=\'#3c8bc1\';this.style.background=\'#f0f7ff\'" onmouseout="this.style.borderColor=\'#e5e7eb\';this.style.background=\'#fff\'"><div><div style="font-size:14px;font-weight:600;color:#02112a;">' + r[1] + '</div><div style="font-size:12px;color:#6b7280;">' + r[2] + '</div></div><span style="font-size:12px;font-weight:700;color:#3c8bc1;white-space:nowrap;">Generate</span></button>';
         }).join('') +
-        '</div><div style="display:flex;gap:10px;"><button onclick="closeModal()" style="flex:1;background:#f3f4f6;border:none;border-radius:10px;padding:12px;font-size:14px;font-weight:600;color:#374151;cursor:pointer;">Cancel</button><button onclick="simulateGenerate()" style="flex:1;background:linear-gradient(116deg,#3c8bc1,#70b2e9);border:none;border-radius:10px;padding:12px;font-size:14px;font-weight:600;color:#fff;cursor:pointer;">Generate PDF</button></div>'
+        '</div><div style="display:flex;gap:10px;"><button onclick="closeModal()" style="flex:1;background:#f3f4f6;border:none;border-radius:10px;padding:12px;font-size:14px;font-weight:600;color:#374151;cursor:pointer;">Close</button></div>'
       );
+      loadExportFilters();
     });
   }
 
-}); // fin DOMContentLoaded
-const sidebar = document.getElementById("sidebar");
-const logo = document.querySelector(".sidebar-logo .esi svg");
+  setTimeout(function() {
+    loadDashboardOverviewFromBackend();
+  }, 0);
 
-logo.addEventListener("click", () => {
-  if (sidebar.classList.contains("collapsed")) {
-    sidebar.classList.remove("collapsed");
+}); // fin DOMContentLoaded
+
+function getApiBaseUrlDashboard() {
+  try {
+    return (localStorage.getItem('apiBaseUrl') || 'http://127.0.0.1:8000').replace(/\/$/, '');
+  } catch (e) {
+    return 'http://127.0.0.1:8000';
   }
-});
+}
+
+function getApiBaseCandidatesDashboard() {
+  var candidates = [];
+  function pushUnique(url) {
+    if (!url) return;
+    var clean = String(url).replace(/\/$/, '');
+    if (!clean) return;
+    if (candidates.indexOf(clean) === -1) candidates.push(clean);
+  }
+
+  try {
+    pushUnique(localStorage.getItem('apiBaseUrl'));
+  } catch (_err) {
+    // ignore storage access errors
+  }
+
+  if (window.location && /^https?:/i.test(window.location.protocol || '')) {
+    pushUnique(window.location.origin);
+  }
+  pushUnique('http://127.0.0.1:8000');
+  pushUnique('http://localhost:8000');
+  return candidates;
+}
+
+async function fetchBackendJsonDashboard(path, options) {
+  var candidates = getApiBaseCandidatesDashboard();
+  var lastError = null;
+  for (var i = 0; i < candidates.length; i++) {
+    var base = candidates[i];
+    try {
+      var response = await fetch(base + path, options || {});
+      if (!response.ok) {
+        lastError = new Error(path + ' failed on ' + base + ' (' + response.status + ')');
+        continue;
+      }
+      var payload = await response.json();
+      if (base !== getApiBaseUrlDashboard()) {
+        try {
+          localStorage.setItem('apiBaseUrl', base);
+        } catch (_err) {
+          // ignore storage errors
+        }
+      }
+      return payload;
+    } catch (err) {
+      lastError = err;
+    }
+  }
+  throw lastError || new Error('Backend unreachable');
+}
+
+function renderStudentsFromBackendDashboard(students) {
+  if (!Array.isArray(students)) return;
+  window._allStudentsData = students.slice();
+  window._browseFiltered = students.slice();
+  window._browsePage = 0;
+}
+
+function renderModulesFromBackendDashboard(modules) {
+  var modTbody = document.getElementById('modulesTableBody');
+  if (!modTbody || !Array.isArray(modules)) return;
+  modTbody.innerHTML = modules.map(function(m, i) {
+    return '<tr style="border-bottom:1px solid rgba(150,180,230,.2);background:' + (i%2===0?'rgba(215,225,245,.13)':'transparent') + ';"><td style="padding:11px 14px;color:#2563eb;font-weight:700;">' + m.code + '</td><td style="padding:11px 14px;color:#1e293b;">' + m.name + '</td><td style="padding:11px 14px;text-align:center;color:#7c3aed;font-weight:600;">' + m.students + '</td><td style="padding:11px 14px;text-align:center;"><span style="background:#0f2044;color:#fff;padding:4px 12px;border-radius:8px;font-weight:700;font-size:13px;">' + Number(m.grade || 0).toFixed(2) + '/20</span></td><td style="padding:11px 14px;text-align:center;color:#16a34a;font-weight:700;">' + Number(m.success || 0).toFixed(2) + '%</td><td style="padding:11px 14px;text-align:center;color:#dc2626;font-weight:700;">' + Number(m.failure || 0).toFixed(2) + '%</td><td style="padding:11px 14px;text-align:center;color:#7c3aed;font-weight:600;">' + Number(m.disp || 0).toFixed(2) + '</td></tr>';
+  }).join('');
+}
+
+function renderTopStudentsFromBackendDashboard(studentsTop10) {
+  var stTbody = document.getElementById('studentsTableBody');
+  if (!stTbody || !Array.isArray(studentsTop10)) return;
+  stTbody.innerHTML = studentsTop10.map(function(s, i) {
+    var isGrad = String(s.status || '').toLowerCase() === 'graduate';
+    var statusBg = isGrad ? '#00a63e' : '#dc2626';
+    var statusText = isGrad ? 'Graduate' : 'Non-Graduate';
+    return '<tr style="border-bottom:1px solid rgba(150,180,230,.2);background:' + (i%2===0?'rgba(215,225,245,.13)':'transparent') + ';"><td style="padding:13px 14px;"><b style="color:#101828;">#' + Number(s.rank || i + 1) + '</b></td><td style="padding:13px 14px;color:#9810fa;font-weight:600;">' + s.mat + '</td><td style="padding:13px 14px;color:#101828;">' + s.name + '</td><td style="padding:13px 14px;color:#4a5565;">' + s.promo + '</td><td style="padding:13px 14px;text-align:center;"><span style="background:#9810fa;color:#fff;padding:4px 12px;border-radius:10px;font-weight:700;font-size:13px;">' + Number(s.avg || 0).toFixed(2) + '/20</span></td><td style="padding:13px 14px;text-align:center;"><span style="background:' + statusBg + ';color:#fff;padding:5px 12px;border-radius:999px;font-weight:700;font-size:12px;display:inline-block;white-space:nowrap;line-height:1;">' + statusText + '</span></td><td style="padding:13px 14px;text-align:center;"><button onclick=\'viewStudent(' + JSON.stringify(s) + ')\' style="background:#fff;border:1.4px solid rgba(0,0,0,.12);border-radius:10px;padding:6px 20px;font-size:13px;font-weight:600;color:#101828;cursor:pointer;">View</button></td></tr>';
+  }).join('');
+}
+
+function formatPercentDashboard(value) {
+  return Number(value || 0).toFixed(2) + '%';
+}
+
+function formatGradeDashboard(value) {
+  return Number(value || 0).toFixed(2) + '/20';
+}
+
+function computeMedianDashboard(values) {
+  if (!Array.isArray(values) || !values.length) return 0;
+  var sorted = values.slice().sort(function (a, b) { return a - b; });
+  var mid = Math.floor(sorted.length / 2);
+  if (sorted.length % 2 === 0) {
+    return (sorted[mid - 1] + sorted[mid]) / 2;
+  }
+  return sorted[mid];
+}
+
+function computeStdDeviationDashboard(values) {
+  if (!Array.isArray(values) || !values.length) return 0;
+  var mean = values.reduce(function (sum, value) { return sum + value; }, 0) / values.length;
+  var variance = values.reduce(function (sum, value) {
+    var delta = value - mean;
+    return sum + (delta * delta);
+  }, 0) / values.length;
+  return Math.sqrt(variance);
+}
+
+function updatePromotionHighlightsFromSeries(years, success, average, students) {
+  if (!Array.isArray(years) || !years.length) return;
+  var rows = years.map(function(y, i) {
+    return {
+      year: String(y),
+      success: Number((success && success[i]) || 0),
+      average: Number((average && average[i]) || 0),
+      students: Number((students && students[i]) || 0),
+    };
+  }).filter(function(item) { return item.students > 0; });
+  if (!rows.length) return;
+
+  var best = rows.reduce(function(prev, cur) { return cur.success > prev.success ? cur : prev; }, rows[0]);
+  var worst = rows.reduce(function(prev, cur) { return cur.success < prev.success ? cur : prev; }, rows[0]);
+
+  var bestYear = document.getElementById('bestPromoYear');
+  var bestSuccess = document.getElementById('bestPromoSuccess');
+  var bestAvg = document.getElementById('bestPromoAvg');
+  var bestStudents = document.getElementById('bestPromoStudents');
+  var worstYear = document.getElementById('worstPromoYear');
+  var worstSuccess = document.getElementById('worstPromoSuccess');
+  var worstAvg = document.getElementById('worstPromoAvg');
+  var worstStudents = document.getElementById('worstPromoStudents');
+
+  if (bestYear) bestYear.textContent = best.year;
+  if (bestSuccess) bestSuccess.textContent = formatPercentDashboard(best.success);
+  if (bestAvg) bestAvg.textContent = formatGradeDashboard(best.average);
+  if (bestStudents) bestStudents.textContent = String(best.students);
+
+  if (worstYear) worstYear.textContent = worst.year;
+  if (worstSuccess) worstSuccess.textContent = formatPercentDashboard(worst.success);
+  if (worstAvg) worstAvg.textContent = formatGradeDashboard(worst.average);
+  if (worstStudents) worstStudents.textContent = String(worst.students);
+}
+
+function updateModuleHighlightsFromTable(modules) {
+  if (!Array.isArray(modules) || !modules.length) return;
+  var hardest = modules.reduce(function(prev, cur) { return Number(cur.grade || 0) < Number(prev.grade || 0) ? cur : prev; }, modules[0]);
+  var easiest = modules.reduce(function(prev, cur) { return Number(cur.grade || 0) > Number(prev.grade || 0) ? cur : prev; }, modules[0]);
+
+  var hardCode = document.getElementById('hardModuleCode');
+  var hardName = document.getElementById('hardModuleName');
+  var hardAvg = document.getElementById('hardModuleAvg');
+  var hardSuccess = document.getElementById('hardModuleSuccess');
+  var hardDisp = document.getElementById('hardModuleDisp');
+  if (hardCode) hardCode.textContent = String(hardest.code || 'N/A');
+  if (hardName) hardName.textContent = String(hardest.name || 'N/A');
+  if (hardAvg) hardAvg.textContent = formatGradeDashboard(hardest.grade);
+  if (hardSuccess) hardSuccess.textContent = formatPercentDashboard(hardest.success);
+  if (hardDisp) hardDisp.textContent = 'σ = ' + Number(hardest.disp || 0).toFixed(2);
+
+  var easyCode = document.getElementById('easyModuleCode');
+  var easyName = document.getElementById('easyModuleName');
+  var easyAvg = document.getElementById('easyModuleAvg');
+  var easySuccess = document.getElementById('easyModuleSuccess');
+  var easyDisp = document.getElementById('easyModuleDisp');
+  if (easyCode) easyCode.textContent = String(easiest.code || 'N/A');
+  if (easyName) easyName.textContent = String(easiest.name || 'N/A');
+  if (easyAvg) easyAvg.textContent = formatGradeDashboard(easiest.grade);
+  if (easySuccess) easySuccess.textContent = formatPercentDashboard(easiest.success);
+  if (easyDisp) easyDisp.textContent = 'σ = ' + Number(easiest.disp || 0).toFixed(2);
+}
+
+function updateStudentSummaryCards(allStudents, topStudents) {
+  var top = Array.isArray(topStudents) && topStudents.length ? topStudents[0] : null;
+  var topName = document.getElementById('studentTopName');
+  var topAvg = document.getElementById('studentTopAvg');
+  var topPromo = document.getElementById('studentTopPromo');
+  var totalRanked = document.getElementById('studentTotalRanked');
+  if (topName) topName.textContent = top ? String(top.name || 'N/A') : '-';
+  if (topAvg) topAvg.textContent = top ? formatGradeDashboard(top.avg) : '-';
+  if (topPromo) topPromo.textContent = top ? String(top.promo || 'N/A') : '-';
+  if (totalRanked) totalRanked.textContent = String(Array.isArray(allStudents) ? allStudents.length : 0);
+}
+
+function updateModuleChartsFromBackendDashboard(topModules) {
+  if (!Array.isArray(topModules) || typeof Chart === 'undefined') return;
+  var labels = topModules.map(function(item) { return item.code; });
+  var success = topModules.map(function(item) { return Number(item.success || 0); });
+  var failure = topModules.map(function(item) { return Number(item.failure || 0); });
+  var grades = topModules.map(function(item) { return Number(item.grade || 0); });
+
+  var successChart = Chart.getChart('modSuccessChart');
+  if (successChart) {
+    successChart.data.labels = labels;
+    successChart.data.datasets[0].data = success;
+    successChart.data.datasets[1].data = failure;
+    successChart.update();
+  }
+  var gradeChart = Chart.getChart('modGradeChart');
+  if (gradeChart) {
+    gradeChart.data.labels = labels;
+    gradeChart.data.datasets[0].data = grades;
+    gradeChart.update();
+  }
+}
+
+function applyDashboardGenderValues(donutChart, male, female) {
+  if (!donutChart || !donutChart.data || !donutChart.data.datasets || !donutChart.data.datasets[0]) return;
+  var m = Number(male || 0);
+  var f = Number(female || 0);
+  var total = m + f;
+  var ds = donutChart.data.datasets[0];
+  if (!(total > 0)) {
+    donutChart.data.labels = ['No data', 'No data'];
+    ds.data = [1, 1];
+    ds.backgroundColor = ['#cbd5e1', '#e2e8f0'];
+  } else {
+    donutChart.data.labels = ['Male', 'Female'];
+    ds.data = [m, f];
+    ds.backgroundColor = ['#00BFFF', '#ff2d9b'];
+  }
+}
+
+async function loadDashboardOverviewFromBackend() {
+  try {
+    var payload = await fetchBackendJsonDashboard('/dashboard/overview');
+    var allStudents = payload && payload.students && Array.isArray(payload.students.all) ? payload.students.all : [];
+    var topStudents = payload && payload.students && Array.isArray(payload.students.top10) ? payload.students.top10 : [];
+    var modulesTable = payload && payload.modules && Array.isArray(payload.modules.table) ? payload.modules.table : [];
+    var topModules = payload && payload.modules && Array.isArray(payload.modules.top10_success) ? payload.modules.top10_success : [];
+    var promotionSeries = payload && payload.promotion_series ? payload.promotion_series : null;
+    var gender = payload && payload.gender_distribution ? payload.gender_distribution : null;
+    var kpis = payload && payload.kpis ? payload.kpis : null;
+
+    renderStudentsFromBackendDashboard(allStudents);
+    renderTopStudentsFromBackendDashboard(topStudents);
+    renderModulesFromBackendDashboard(modulesTable);
+    updateModuleChartsFromBackendDashboard(topModules);
+    updateModuleHighlightsFromTable(modulesTable);
+    updateStudentSummaryCards(allStudents, topStudents);
+
+    if (promotionSeries && typeof Chart !== 'undefined') {
+      var yearsRaw = Array.isArray(promotionSeries.years) ? promotionSeries.years : [];
+      var successRaw = Array.isArray(promotionSeries.success) ? promotionSeries.success : [];
+      var failureRaw = Array.isArray(promotionSeries.failure) ? promotionSeries.failure : [];
+      var averageRaw = Array.isArray(promotionSeries.average) ? promotionSeries.average : [];
+      var studentsRaw = Array.isArray(promotionSeries.students) ? promotionSeries.students : [];
+      var filtered = [];
+      for (var pi = 0; pi < yearsRaw.length; pi++) {
+        if (Number(studentsRaw[pi] || 0) > 0) {
+          filtered.push({
+            y: String(yearsRaw[pi]),
+            s: Number(successRaw[pi] || 0),
+            f: Number(failureRaw[pi] || 0),
+            a: Number(averageRaw[pi] || 0),
+          });
+        }
+      }
+      var years = (filtered.length ? filtered.map(function(item) { return item.y; }) : yearsRaw.map(String));
+      var success = (filtered.length ? filtered.map(function(item) { return item.s; }) : successRaw);
+      var failure = (filtered.length ? filtered.map(function(item) { return item.f; }) : failureRaw);
+      var average = (filtered.length ? filtered.map(function(item) { return item.a; }) : averageRaw);
+      var studentsSeries = (filtered.length
+        ? filtered.map(function(item) {
+            var idx = yearsRaw.findIndex(function(y) { return String(y) === item.y; });
+            return idx >= 0 ? Number(studentsRaw[idx] || 0) : 0;
+          })
+        : studentsRaw.map(function(v) { return Number(v || 0); }));
+      var maxRate = Math.max(5, Math.ceil(Math.max.apply(null, success.concat(failure, [0])) / 10) * 10);
+      var stepRate = maxRate <= 20 ? 2 : 10;
+
+      var lineChart = Chart.getChart('lineChart');
+      if (lineChart) {
+        lineChart.data.labels = years;
+        lineChart.data.datasets[0].data = success;
+        if (lineChart.options && lineChart.options.scales && lineChart.options.scales.y) {
+          lineChart.options.scales.y.max = maxRate;
+          lineChart.options.scales.y.ticks.stepSize = stepRate;
+        }
+        lineChart.update();
+      }
+
+      var promoSuccessChart = Chart.getChart('promoSuccessChart');
+      if (promoSuccessChart) {
+        promoSuccessChart.data.labels = years;
+        promoSuccessChart.data.datasets[0].data = success;
+        promoSuccessChart.data.datasets[1].data = failure;
+        if (promoSuccessChart.options && promoSuccessChart.options.scales && promoSuccessChart.options.scales.y) {
+          promoSuccessChart.options.scales.y.max = maxRate;
+          promoSuccessChart.options.scales.y.ticks.stepSize = stepRate;
+        }
+        promoSuccessChart.update();
+      }
+
+      var promoFailureChart = Chart.getChart('promoFailureChart');
+      if (promoFailureChart) {
+        promoFailureChart.data.labels = years;
+        promoFailureChart.data.datasets[0].data = failure;
+        if (promoFailureChart.options && promoFailureChart.options.scales && promoFailureChart.options.scales.y) {
+          promoFailureChart.options.scales.y.max = maxRate;
+          promoFailureChart.options.scales.y.ticks.stepSize = stepRate;
+        }
+        promoFailureChart.update();
+      }
+
+      var promoGradeChart = Chart.getChart('promoGradeChart');
+      if (promoGradeChart) {
+        promoGradeChart.data.labels = years;
+        promoGradeChart.data.datasets[0].data = average;
+        promoGradeChart.update();
+      }
+
+      updatePromotionHighlightsFromSeries(years, success, average, studentsSeries);
+    }
+
+    if (gender && typeof Chart !== 'undefined') {
+      var donutChart = Chart.getChart('donutChart');
+      if (donutChart) {
+        var maleCount = Number(gender.male_count || 0);
+        var femaleCount = Number(gender.female_count || 0);
+        if (maleCount + femaleCount > 0) {
+          applyDashboardGenderValues(donutChart, gender.male, gender.female);
+        } else {
+          applyDashboardGenderValues(donutChart, 0, 0);
+        }
+        donutChart.update();
+      }
+    }
+
+    if (kpis) {
+      var totalStudentsEl = document.getElementById('dashTotalStudentsValue');
+      var totalPromotionsEl = document.getElementById('dashTotalPromotionsValue');
+      var graduatesEl = document.getElementById('dashGraduatesValue');
+      var nonGraduatesEl = document.getElementById('dashNonGraduatesValue');
+      var totalStudentsSubEl = document.getElementById('dashTotalStudentsSub');
+      var totalPromotionsSubEl = document.getElementById('dashTotalPromotionsSub');
+      var graduatesSubEl = document.getElementById('dashGraduatesSub');
+      var nonGraduatesSubEl = document.getElementById('dashNonGraduatesSub');
+      var graduationRateEl = document.getElementById('dashGraduationRateValue');
+      var failureRateEl = document.getElementById('dashFailureRateValue');
+      var avgFinalGradeEl = document.getElementById('dashAvgFinalGradeValue');
+      var medianGradeEl = document.getElementById('dashMedianGradeValue');
+      var stdDeviationEl = document.getElementById('dashStdDeviationValue');
+      var documentsEl = document.getElementById('dashDocumentsValue');
+      var documentsSubEl = document.getElementById('dashDocumentsSub');
+
+      var promotionStudents = (promotionSeries && Array.isArray(promotionSeries.students))
+        ? promotionSeries.students
+        : [];
+      var promotionCount = promotionStudents.filter(function (count) {
+        return Number(count || 0) > 0;
+      }).length;
+
+      var studentGrades = allStudents
+        .map(function (item) { return Number(item && item.avg); })
+        .filter(function (value) { return Number.isFinite(value); });
+
+      var medianGrade = Number(kpis.median_grade);
+      var stdDeviation = Number(kpis.std_deviation);
+      if (!Number.isFinite(medianGrade)) {
+        medianGrade = computeMedianDashboard(studentGrades);
+      }
+      if (!Number.isFinite(stdDeviation)) {
+        stdDeviation = computeStdDeviationDashboard(studentGrades);
+      }
+      var studentsCount = Number(kpis.students_count || 0);
+      var graduatesCount = Number(kpis.graduates_count);
+      var nonGraduatesCount = Number(kpis.non_graduates_count);
+      if (!Number.isFinite(graduatesCount)) {
+        graduatesCount = Math.round((studentsCount * Number(kpis.success_rate || 0)) / 100);
+      }
+      if (!Number.isFinite(nonGraduatesCount)) {
+        nonGraduatesCount = Math.max(0, studentsCount - graduatesCount);
+      }
+      if (Number.isFinite(Number(kpis.promotions_count))) {
+        promotionCount = Number(kpis.promotions_count);
+      }
+
+      if (totalStudentsEl) totalStudentsEl.textContent = String(studentsCount);
+      if (totalPromotionsEl) totalPromotionsEl.textContent = String(promotionCount);
+      if (graduatesEl) graduatesEl.textContent = String(graduatesCount);
+      if (nonGraduatesEl) nonGraduatesEl.textContent = String(nonGraduatesCount);
+      if (totalStudentsSubEl) totalStudentsSubEl.textContent = 'Loaded from backend';
+      if (totalPromotionsSubEl) totalPromotionsSubEl.textContent = 'Loaded from backend';
+      if (graduatesSubEl) graduatesSubEl.textContent = 'Students admitted';
+      if (nonGraduatesSubEl) nonGraduatesSubEl.textContent = 'Students not admitted';
+      if (graduationRateEl) graduationRateEl.textContent = Number(kpis.success_rate || 0).toFixed(2) + '%';
+      if (failureRateEl) failureRateEl.textContent = Number(kpis.failure_rate || 0).toFixed(2) + '%';
+      if (avgFinalGradeEl) avgFinalGradeEl.textContent = Number(kpis.avg_grade || 0).toFixed(2) + '/20';
+      if (medianGradeEl) medianGradeEl.textContent = Number(medianGrade || 0).toFixed(2) + '/20';
+      if (stdDeviationEl) stdDeviationEl.textContent = Number(stdDeviation || 0).toFixed(2);
+      if (documentsEl) documentsEl.textContent = String(kpis.students_count || 0);
+      if (documentsSubEl) documentsSubEl.textContent = 'Loaded from backend';
+    }
+  } catch (err) {
+    console.error('Dashboard backend integration failed:', err);
+  }
+}
+
+
+
+
+

@@ -3,15 +3,18 @@
 var dbData = {
   spec: [],
   mod: [],
+  validated: [],
   activeTab: 'spec',
   filters: {
     spec: { diploma: '', q: '' },
-    mod: { period: '', linkedOnly: false, q: '' }
+    mod: { period: '', linkedOnly: false, q: '' },
+    validated: { q: '' }
   },
   browser: {
     tables: [],
     tableQuery: '',
     selectedTable: '',
+    selectedTablePrimaryKey: [],
     columns: [],
     rows: [],
     page: 1,
@@ -20,7 +23,9 @@ var dbData = {
     totalCount: 0,
     query: '',
     sortBy: '',
-    sortDir: 'asc'
+    sortDir: 'asc',
+    selectionMode: false,
+    selectedRows: {}
   }
 };
 
@@ -112,14 +117,42 @@ function getFilteredMod() {
   });
 }
 
+function getFilteredValidated() {
+  var q = (dbData.filters.validated.q || '').toLowerCase().trim();
+  if (!q) return dbData.validated.slice();
+
+  return dbData.validated.filter(function(item) {
+    var sharedMeta = item.shared_meta || {};
+    var haystack = [
+      item.file_name || '',
+      sharedMeta.spec || '',
+      sharedMeta.title || '',
+      sharedMeta.level || '',
+      sharedMeta.year || '',
+      item.status || ''
+    ].join(' ').toLowerCase();
+    return haystack.includes(q);
+  });
+}
+
 function switchTab(tab) {
   dbData.activeTab = tab;
   document.getElementById('panelSpec').style.display = tab === 'spec' ? 'block' : 'none';
   document.getElementById('panelMod').style.display = tab === 'mod' ? 'block' : 'none';
+  document.getElementById('panelValidated').style.display = tab === 'validated' ? 'block' : 'none';
   document.getElementById('panelBrowser').style.display = tab === 'browser' ? 'block' : 'none';
   document.getElementById('tabSpec').classList.toggle('active', tab === 'spec');
   document.getElementById('tabMod').classList.toggle('active', tab === 'mod');
+  document.getElementById('tabValidated').classList.toggle('active', tab === 'validated');
   document.getElementById('tabBrowser').classList.toggle('active', tab === 'browser');
+
+  if (tab !== 'browser') {
+    resetBrowserSelection(false);
+  }
+
+  if (tab === 'validated' && !dbData.validated.length) {
+    loadValidatedRecords();
+  }
 
   if (tab === 'browser' && !dbData.browser.tables.length) {
     loadBrowserTables();
@@ -136,16 +169,17 @@ function renderSpec(data) {
   }
 
   tbody.innerHTML = data.map(function(item) {
+    var encodedId = encodeURIComponent(String(item.id || ''));
     return '<tr>' +
       '<td class="td-code">' + escapeHtml(item.code) + '</td>' +
       '<td class="td-name">' + escapeHtml(item.title) + '</td>' +
       '<td class="td-diploma">' + escapeHtml(item.diploma_label) + '</td>' +
       '<td class="td-cap">' + item.periods_count + ' periods / ' + item.formations_count + ' formations</td>' +
       '<td class="td-actions">' +
-        '<button class="action-edit" onclick="openEditModal(\'spec\',' + item.id + ')" title="Edit">' +
+        '<button class="action-edit" onclick="openEditModal(\'spec\',decodeURIComponent(\'' + encodedId + '\'))" title="Edit">' +
           editIcon() +
         '</button>' +
-        '<button class="action-del" onclick="confirmDelete(' + item.id + ',\'spec\')" title="Delete">' +
+        '<button class="action-del" onclick="confirmDelete(decodeURIComponent(\'' + encodedId + '\'),\'spec\')" title="Delete">' +
           deleteIcon() +
         '</button>' +
       '</td>' +
@@ -163,6 +197,7 @@ function renderMod(data) {
   }
 
   tbody.innerHTML = data.map(function(item) {
+    var encodedId = encodeURIComponent(String(item.id || ''));
     return '<tr>' +
       '<td class="subject">' + escapeHtml(item.code) + '</td>' +
       '<td>' + escapeHtml(item.title) + '</td>' +
@@ -170,10 +205,43 @@ function renderMod(data) {
       '<td>' + escapeHtml(item.periods_label) + '</td>' +
       '<td>' + item.module_count + '</td>' +
       '<td class="td-actions">' +
-        '<button class="action-edit" onclick="openEditModal(\'mod\',' + item.id + ')" title="Edit">' +
+        '<button class="action-edit" onclick="openEditModal(\'mod\',decodeURIComponent(\'' + encodedId + '\'))" title="Edit">' +
           editIcon() +
         '</button>' +
-        '<button class="action-del" onclick="confirmDelete(' + item.id + ',\'mod\')" title="Delete">' +
+        '<button class="action-del" onclick="confirmDelete(decodeURIComponent(\'' + encodedId + '\'),\'mod\')" title="Delete">' +
+          deleteIcon() +
+        '</button>' +
+      '</td>' +
+    '</tr>';
+  }).join('');
+}
+
+function renderValidated(data) {
+  var tbody = document.getElementById('validatedTbody');
+  if (!tbody) return;
+
+  if (!data.length) {
+    tbody.innerHTML = '<tr><td colspan="6"><div class="db-empty">No validated PDF records found.</div></td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = data.map(function(item) {
+    var sharedMeta = item.shared_meta || {};
+    var encodedId = encodeURIComponent(String(item.id || ''));
+    var statusLabel = escapeHtml(String(item.status || 'unknown'));
+    var pageSummary = String(item.ok_pages || 0) + '/' + String(item.total_pages || 0);
+
+    return '<tr>' +
+      '<td class="td-name">' + escapeHtml(item.file_name || '-') + '</td>' +
+      '<td>' + escapeHtml(sharedMeta.spec || '-') + '</td>' +
+      '<td>' + escapeHtml(sharedMeta.year || '-') + '</td>' +
+      '<td>' + escapeHtml(pageSummary) + '</td>' +
+      '<td>' + statusLabel + '</td>' +
+      '<td class="td-actions">' +
+        '<button class="action-edit" onclick="openValidationEditModal(decodeURIComponent(\'' + encodedId + '\'))" title="Modify">' +
+          editIcon() +
+        '</button>' +
+        '<button class="action-del" onclick="confirmDeleteValidationRecord(decodeURIComponent(\'' + encodedId + '\'))" title="Delete">' +
           deleteIcon() +
         '</button>' +
       '</td>' +
@@ -190,6 +258,11 @@ function filterTable(type) {
 
   dbData.filters.mod.q = document.getElementById('modSearch').value || '';
   renderMod(getFilteredMod());
+}
+
+function filterValidatedRecords() {
+  dbData.filters.validated.q = (document.getElementById('validatedSearch').value || '').trim();
+  renderValidated(getFilteredValidated());
 }
 
 function openAddModal(type) {
@@ -242,7 +315,7 @@ function openEditModal(type, itemId) {
   html += '' +
     '<div class="db-modal-btns">' +
       '<button class="db-modal-cancel" onclick="closeModal()">Cancel</button>' +
-      '<button class="db-modal-save" onclick="saveEdit(\'' + type + '\',' + itemId + ')">Update</button>' +
+      '<button class="db-modal-save" onclick="saveEdit(\'' + type + '\',\'' + escapeAttr(String(itemId || '')) + '\')">Update</button>' +
     '</div>';
 
   openModal(html);
@@ -267,9 +340,10 @@ function saveAdd(type) {
 
 function saveEdit(type, itemId) {
   var payload = buildPayload(type);
+  var safeId = encodeURIComponent(String(itemId || '').trim());
   var endpoint = type === 'spec'
-    ? '/database/programmes/' + itemId
-    : '/database/matieres/' + itemId;
+    ? '/database/programmes/' + safeId
+    : '/database/matieres/' + safeId;
 
   apiFetch(endpoint, {
     method: 'PUT',
@@ -290,15 +364,102 @@ function confirmDelete(itemId, type) {
   var label = type === 'spec' ? item.title : item.code + ' - ' + item.title;
   if (!window.confirm('Delete "' + label + '" from the database?')) return;
 
+  var safeId = encodeURIComponent(String(itemId || '').trim());
   var endpoint = type === 'spec'
-    ? '/database/programmes/' + itemId
-    : '/database/matieres/' + itemId;
+    ? '/database/programmes/' + safeId
+    : '/database/matieres/' + safeId;
 
   apiFetch(endpoint, { method: 'DELETE' }).then(function() {
     showToast('Entry deleted.');
     refreshData(type);
   }).catch(function(error) {
     showToast(error.message || 'Unable to delete entry.');
+  });
+}
+
+function findValidatedRecord(recordId) {
+  var target = String(recordId || '');
+  for (var i = 0; i < dbData.validated.length; i += 1) {
+    if (String(dbData.validated[i].id || '') === target) return dbData.validated[i];
+  }
+  return null;
+}
+
+function openValidationEditModal(recordId) {
+  var record = findValidatedRecord(recordId);
+  if (!record) return;
+
+  var meta = record.shared_meta || {};
+  var html = modalHeader('Modify Validated PDF');
+  html += '' +
+    '<div class="db-form-group"><label>File Name</label><input id="vr_file_name" type="text" value="' + escapeAttr(String(record.file_name || '')) + '" /></div>' +
+    '<div class="db-form-group"><label>Specialization</label><input id="vr_spec" type="text" value="' + escapeAttr(String(meta.spec || '')) + '" /></div>' +
+    '<div class="db-form-group"><label>Title</label><input id="vr_title" type="text" value="' + escapeAttr(String(meta.title || '')) + '" /></div>' +
+    '<div class="db-form-group"><label>Level</label><input id="vr_level" type="text" value="' + escapeAttr(String(meta.level || '')) + '" /></div>' +
+    '<div class="db-form-group"><label>Academic Year</label><input id="vr_year" type="text" value="' + escapeAttr(String(meta.year || '')) + '" /></div>' +
+    '<div class="db-modal-btns">' +
+      '<button class="db-modal-cancel" onclick="closeModal()">Cancel</button>' +
+      '<button class="db-modal-save" onclick="saveValidationRecordEdits(\'' + escapeAttr(String(recordId || '')) + '\')">Validate and Save</button>' +
+    '</div>';
+  openModal(html);
+}
+
+function saveValidationRecordEdits(recordId) {
+  var original = findValidatedRecord(recordId);
+  if (!original) {
+    showToast('Validated record not found.');
+    return;
+  }
+
+  var updated = JSON.parse(JSON.stringify(original));
+  updated.file_name = (document.getElementById('vr_file_name').value || '').trim() || updated.file_name;
+  if (!updated.shared_meta || typeof updated.shared_meta !== 'object') {
+    updated.shared_meta = {};
+  }
+  updated.shared_meta.spec = (document.getElementById('vr_spec').value || '').trim();
+  updated.shared_meta.title = (document.getElementById('vr_title').value || '').trim();
+  updated.shared_meta.level = (document.getElementById('vr_level').value || '').trim();
+  updated.shared_meta.year = (document.getElementById('vr_year').value || '').trim();
+
+  apiFetch('/verify/validation-record/save', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      record_id: String(recordId || ''),
+      source: 'validation_submit',
+      record: updated
+    })
+  }).then(function(payload) {
+    closeModal();
+    if (payload && payload.db_sync_status && payload.db_sync_status !== 'ok') {
+      showToast('Record updated, but DB sync reported an issue.');
+    } else {
+      showToast('Validated record updated and synced.');
+    }
+    loadValidatedRecords();
+  }).catch(function(error) {
+    showToast(error.message || 'Unable to update validated record.');
+  });
+}
+
+function confirmDeleteValidationRecord(recordId) {
+  var record = findValidatedRecord(recordId);
+  if (!record) return;
+  var label = String(record.file_name || record.id || 'this record');
+  if (!window.confirm('Delete validated record "' + label + '" and remove related DB data for this year/spec?')) {
+    return;
+  }
+
+  var endpoint = '/extract/completed/' + encodeURIComponent(String(recordId || '')) + '?purge_db=true';
+  apiFetch(endpoint, { method: 'DELETE' }).then(function(payload) {
+    if (payload && payload.db_cleanup_status === 'failed') {
+      showToast('Record deleted, but DB cleanup failed.');
+    } else {
+      showToast('Validated record and related DB data deleted.');
+    }
+    loadValidatedRecords();
+  }).catch(function(error) {
+    showToast(error.message || 'Unable to delete validated record.');
   });
 }
 
@@ -387,6 +548,10 @@ function refreshData(type) {
     return loadMatieres();
   }
 
+  if (type === 'validated') {
+    return loadValidatedRecords();
+  }
+
   return loadBrowserRows();
 }
 
@@ -410,6 +575,22 @@ function loadMatieres() {
   });
 }
 
+function loadValidatedRecords() {
+  var tbody = document.getElementById('validatedTbody');
+  if (tbody) {
+    tbody.innerHTML = '<tr><td colspan="6"><div class="db-empty">Loading validated files...</div></td></tr>';
+  }
+
+  return apiFetch('/extract/completed?limit=200').then(function(payload) {
+    dbData.validated = payload.records || [];
+    renderValidated(getFilteredValidated());
+  }).catch(function(error) {
+    dbData.validated = [];
+    renderValidated([]);
+    showToast(error.message || 'Unable to load validated files.');
+  });
+}
+
 function loadBrowserTables() {
   var listNode = document.getElementById('dbTableList');
   if (listNode) {
@@ -422,10 +603,12 @@ function loadBrowserTables() {
 
     if (!dbData.browser.tables.length) {
       dbData.browser.selectedTable = '';
+      dbData.browser.selectedTablePrimaryKey = [];
       dbData.browser.columns = [];
       dbData.browser.rows = [];
       dbData.browser.totalPages = 0;
       dbData.browser.totalCount = 0;
+      resetBrowserSelection(false);
       renderBrowserRows();
       return;
     }
@@ -478,12 +661,119 @@ function renderBrowserTables() {
   }).join('');
 }
 
+function resetBrowserSelection(keepMode) {
+  dbData.browser.selectedRows = {};
+  if (!keepMode) {
+    dbData.browser.selectionMode = false;
+  }
+  updateBrowserSelectionActions();
+}
+
+function updateBrowserSelectionActions() {
+  var selectBtn = document.getElementById('dbBrowserSelectBtn');
+  var deleteBtn = document.getElementById('dbBrowserDeleteBtn');
+  if (!selectBtn || !deleteBtn) return;
+
+  var selectedCount = Object.keys(dbData.browser.selectedRows || {}).length;
+  if (dbData.browser.selectionMode) {
+    selectBtn.style.display = 'inline-flex';
+    selectBtn.textContent = 'Unselect';
+    selectBtn.onclick = exitBrowserSelectionMode;
+    deleteBtn.style.display = 'inline-flex';
+    deleteBtn.textContent = 'Delete (' + selectedCount + ')';
+    deleteBtn.disabled = selectedCount === 0;
+  } else {
+    selectBtn.style.display = 'inline-flex';
+    selectBtn.textContent = 'Select';
+    selectBtn.onclick = enterBrowserSelectionMode;
+    deleteBtn.style.display = 'none';
+    deleteBtn.disabled = true;
+  }
+}
+
+function enterBrowserSelectionMode() {
+  if (!dbData.browser.rows.length) return;
+  dbData.browser.selectionMode = true;
+  dbData.browser.selectedRows = {};
+  updateBrowserSelectionActions();
+  renderBrowserRows();
+}
+
+function exitBrowserSelectionMode() {
+  resetBrowserSelection(false);
+  renderBrowserRows();
+}
+
+function getBrowserRowKey(row, rowIndex) {
+  var pkColumns = dbData.browser.selectedTablePrimaryKey || [];
+  if (pkColumns.length) {
+    var pkValues = pkColumns.map(function(pkColumn) {
+      return row[pkColumn];
+    });
+    if (pkValues.every(function(value) { return value !== null && typeof value !== 'undefined'; })) {
+      return JSON.stringify(pkValues);
+    }
+  }
+
+  if (typeof row.id !== 'undefined' && row.id !== null) {
+    return 'id:' + String(row.id);
+  }
+
+  return 'idx:' + String(rowIndex);
+}
+
+function toggleBrowserRowSelection(key, checked) {
+  if (!dbData.browser.selectionMode) return;
+
+  if (checked) {
+    for (var i = 0; i < dbData.browser.rows.length; i += 1) {
+      var candidate = dbData.browser.rows[i];
+      if (getBrowserRowKey(candidate, i) === key) {
+        dbData.browser.selectedRows[key] = candidate;
+        break;
+      }
+    }
+  } else {
+    delete dbData.browser.selectedRows[key];
+  }
+
+  updateBrowserSelectionActions();
+  renderBrowserRows();
+}
+
+function toggleBrowserSelectAll(checked) {
+  if (!dbData.browser.selectionMode) return;
+
+  if (!checked) {
+    dbData.browser.selectedRows = {};
+    updateBrowserSelectionActions();
+    renderBrowserRows();
+    return;
+  }
+
+  var nextSelected = {};
+  dbData.browser.rows.forEach(function(row, index) {
+    var key = getBrowserRowKey(row, index);
+    nextSelected[key] = row;
+  });
+  dbData.browser.selectedRows = nextSelected;
+  updateBrowserSelectionActions();
+  renderBrowserRows();
+}
+
 function selectBrowserTable(tableName) {
   if (!tableName) return;
   dbData.browser.selectedTable = tableName;
+  var selectedTableData = dbData.browser.tables.find(function(item) {
+    return item.name === tableName;
+  });
+  dbData.browser.selectedTablePrimaryKey = selectedTableData && selectedTableData.primary_key
+    ? selectedTableData.primary_key
+    : [];
   dbData.browser.page = 1;
   dbData.browser.sortBy = '';
   dbData.browser.sortDir = 'asc';
+  resetBrowserSelection(false);
   renderBrowserTables();
   loadBrowserRows();
 }
@@ -518,12 +808,16 @@ function loadBrowserRows() {
     dbData.browser.totalCount = payload.count || 0;
     dbData.browser.sortBy = payload.sort_by || dbData.browser.sortBy;
     dbData.browser.sortDir = payload.sort_dir || dbData.browser.sortDir;
+    resetBrowserSelection(true);
+    updateBrowserSelectionActions();
     renderBrowserRows();
   }).catch(function(error) {
     dbData.browser.columns = [];
     dbData.browser.rows = [];
     dbData.browser.totalPages = 0;
     dbData.browser.totalCount = 0;
+    resetBrowserSelection(true);
+    updateBrowserSelectionActions();
     renderBrowserRows();
     showToast(error.message || 'Unable to load table rows.');
   });
@@ -548,6 +842,7 @@ function renderBrowserRows() {
     pageInfo.textContent = 'Page 0 / 0';
     prevBtn.disabled = true;
     nextBtn.disabled = true;
+    updateBrowserSelectionActions();
     return;
   }
 
@@ -555,22 +850,50 @@ function renderBrowserRows() {
   meta.textContent = dbData.browser.totalCount + ' rows • ' + dbData.browser.columns.length + ' columns';
 
   var columns = dbData.browser.columns;
-  head.innerHTML = '<tr>' + columns.map(function(column) {
+  var selectedCount = Object.keys(dbData.browser.selectedRows || {}).length;
+  var hasRows = dbData.browser.rows.length > 0;
+  var allRowsSelected = hasRows && selectedCount === dbData.browser.rows.length;
+  var headerCells = '';
+
+  if (dbData.browser.selectionMode) {
+    headerCells += '<th class="db-checkbox-col">' +
+      '<input type="checkbox" class="db-row-check db-row-check-head"' + (allRowsSelected ? ' checked' : '') +
+      ' onchange="toggleBrowserSelectAll(this.checked)" />' +
+    '</th>';
+  }
+
+  headerCells += columns.map(function(column) {
     var encodedName = encodeURIComponent(column.name);
     var isActive = dbData.browser.sortBy === column.name;
     var arrow = isActive ? (dbData.browser.sortDir === 'asc' ? ' ▲' : ' ▼') : '';
     return '<th><button class="db-sort-btn' + (isActive ? ' active' : '') + '" onclick="setBrowserSort(decodeURIComponent(\'' + encodedName + '\'))">' +
       escapeHtml(column.name) + arrow +
     '</button></th>';
-  }).join('') + '</tr>';
+  }).join('');
+
+  head.innerHTML = '<tr>' + headerCells + '</tr>';
 
   if (!dbData.browser.rows.length) {
-    body.innerHTML = '<tr><td colspan="' + (columns.length || 1) + '"><div class="db-empty">No rows found.</div></td></tr>';
+    body.innerHTML = '<tr><td colspan="' + ((columns.length || 1) + (dbData.browser.selectionMode ? 1 : 0)) + '"><div class="db-empty">No rows found.</div></td></tr>';
   } else {
-    body.innerHTML = dbData.browser.rows.map(function(row) {
-      return '<tr>' + columns.map(function(column) {
+    body.innerHTML = dbData.browser.rows.map(function(row, rowIndex) {
+      var rowKey = getBrowserRowKey(row, rowIndex);
+      var encodedKey = encodeURIComponent(rowKey);
+      var selected = !!dbData.browser.selectedRows[rowKey];
+      var rowCells = '';
+
+      if (dbData.browser.selectionMode) {
+        rowCells += '<td class="db-checkbox-col">' +
+          '<input type="checkbox" class="db-row-check"' + (selected ? ' checked' : '') +
+          ' onchange="toggleBrowserRowSelection(decodeURIComponent(\'' + encodedKey + '\'), this.checked)" />' +
+        '</td>';
+      }
+
+      rowCells += columns.map(function(column) {
         return '<td>' + formatBrowserCell(row[column.name]) + '</td>';
-      }).join('') + '</tr>';
+      }).join('');
+
+      return '<tr class="' + (selected ? 'is-selected' : '') + '">' + rowCells + '</tr>';
     }).join('');
   }
 
@@ -578,6 +901,7 @@ function renderBrowserRows() {
   pageInfo.textContent = 'Page ' + currentPage + ' / ' + dbData.browser.totalPages;
   prevBtn.disabled = dbData.browser.page <= 1;
   nextBtn.disabled = dbData.browser.totalPages === 0 || dbData.browser.page >= dbData.browser.totalPages;
+  updateBrowserSelectionActions();
 }
 
 function setBrowserSort(columnName) {
@@ -591,6 +915,7 @@ function setBrowserSort(columnName) {
   }
 
   dbData.browser.page = 1;
+  resetBrowserSelection(true);
   loadBrowserRows();
 }
 
@@ -615,6 +940,7 @@ function onBrowserRowSearchInput() {
     var input = document.getElementById('dbRowSearch');
     dbData.browser.query = (input && input.value ? input.value : '').trim();
     dbData.browser.page = 1;
+    resetBrowserSelection(true);
     loadBrowserRows();
   }, 280);
 }
@@ -624,19 +950,73 @@ function clearBrowserRowSearch() {
   if (input) input.value = '';
   dbData.browser.query = '';
   dbData.browser.page = 1;
+  resetBrowserSelection(true);
   loadBrowserRows();
 }
 
 function dbBrowserPrevPage() {
   if (dbData.browser.page <= 1) return;
   dbData.browser.page -= 1;
+  resetBrowserSelection(true);
   loadBrowserRows();
 }
 
 function dbBrowserNextPage() {
   if (dbData.browser.page >= dbData.browser.totalPages) return;
   dbData.browser.page += 1;
+  resetBrowserSelection(true);
   loadBrowserRows();
+}
+
+function deleteSelectedBrowserRows() {
+  var keys = Object.keys(dbData.browser.selectedRows || {});
+  if (!keys.length) return;
+
+  var table = dbData.browser.selectedTable;
+  if (!table) return;
+
+  if (!window.confirm('Delete ' + keys.length + ' selected row(s)?')) {
+    return;
+  }
+
+  var normalized = table.toLowerCase();
+  var rows = keys.map(function(key) {
+    return dbData.browser.selectedRows[key];
+  });
+
+  var deletePromise;
+  if (normalized === 'programme' || normalized === 'programmes') {
+    deletePromise = Promise.all(rows.map(function(row) {
+      if (typeof row.id === 'undefined' || row.id === null) {
+        return Promise.reject(new Error('Selected rows are missing "id" for programme delete.'));
+      }
+      return apiFetch('/database/programmes/' + encodeURIComponent(row.id), { method: 'DELETE' });
+    }));
+  } else if (normalized === 'matiere' || normalized === 'matieres') {
+    deletePromise = Promise.all(rows.map(function(row) {
+      if (typeof row.id === 'undefined' || row.id === null) {
+        return Promise.reject(new Error('Selected rows are missing "id" for matiere delete.'));
+      }
+      return apiFetch('/database/matieres/' + encodeURIComponent(row.id), { method: 'DELETE' });
+    }));
+  } else {
+    deletePromise = apiFetch('/database/tables/' + encodeURIComponent(table) + '/rows?cascade=true', {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ items: rows })
+    });
+  }
+
+  deletePromise.then(function(payload) {
+    var deletedCount = payload && typeof payload.deleted_count === 'number'
+      ? payload.deleted_count
+      : rows.length;
+    showToast('Selected rows deleted (' + deletedCount + ').');
+    exitBrowserSelectionMode();
+    loadBrowserTables();
+  }).catch(function(error) {
+    showToast(error.message || 'Unable to delete selected rows.');
+  });
 }
 
 function buildPayload(type) {
@@ -657,8 +1037,9 @@ function buildPayload(type) {
 
 function findItem(type, itemId) {
   var pool = type === 'spec' ? dbData.spec : dbData.mod;
+  var target = String(itemId || '');
   for (var i = 0; i < pool.length; i += 1) {
-    if (pool[i].id === itemId) return pool[i];
+    if (String(pool[i].id || '') === target) return pool[i];
   }
   return null;
 }
@@ -716,5 +1097,6 @@ document.addEventListener('DOMContentLoaded', function() {
 
   loadProgrammes();
   loadMatieres();
+  loadValidatedRecords();
   loadBrowserTables();
 });

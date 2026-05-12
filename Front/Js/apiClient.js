@@ -57,11 +57,14 @@
     return this._request('/health');
   };
 
-  ApiClient.prototype.extractPdf = async function (file, operationId) {
+  ApiClient.prototype.extractPdf = async function (file, operationId, fileLayoutType) {
     var formData = new FormData();
     formData.append('file', file);
     if (operationId) {
       formData.append('operation_id', operationId);
+    }
+    if (fileLayoutType) {
+      formData.append('file_layout_type', fileLayoutType);
     }
 
     return this._request('/extract/pdf', {
@@ -70,7 +73,7 @@
     });
   };
 
-  ApiClient.prototype.extractPdfs = async function (files, operationId) {
+  ApiClient.prototype.extractPdfs = async function (files, operationId, fileLayoutType) {
     var formData = new FormData();
 
     files.forEach(function (file) {
@@ -78,6 +81,9 @@
     });
     if (operationId) {
       formData.append('operation_id', operationId);
+    }
+    if (fileLayoutType) {
+      formData.append('file_layout_type', fileLayoutType);
     }
 
     return this._request('/extract/pdfs', {
@@ -166,6 +172,13 @@
     return this._request('/matricules/conflicts' + suffix);
   };
 
+  ApiClient.prototype.applyPendingMatricules = async function (preview) {
+    var flag = typeof preview === 'boolean' ? preview : true;
+    return this._request('/matricules/pending/apply?preview=' + encodeURIComponent(String(flag)), {
+      method: 'POST',
+    });
+  };
+
   ApiClient.prototype.getMatriculeConflictDetail = async function (conflictId) {
     return this._request('/matricules/conflicts/' + encodeURIComponent(conflictId));
   };
@@ -182,6 +195,16 @@
 
   ApiClient.prototype.resolveMatriculeConflictMerge = async function (conflictId, payload) {
     return this._request('/matricules/conflicts/' + encodeURIComponent(conflictId) + '/merge', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload || {}),
+    });
+  };
+
+  ApiClient.prototype.generateMatriculeCandidate = async function (payload) {
+    return this._request('/matricules/generate', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

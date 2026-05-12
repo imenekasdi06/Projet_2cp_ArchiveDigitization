@@ -249,6 +249,34 @@ color: rgba(72, 93, 114, 1);
 );
 }
 .upload-title { font-size:15px; font-weight:700; color:var(--text-dark); }
+.upload-layout-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 4px;
+}
+.upload-layout-label {
+  color: var(--text-mid);
+  font-size: 13px;
+  font-weight: 600;
+}
+.upload-layout-select {
+  flex: 1;
+  min-height: 38px;
+  border: 1px solid rgba(100, 150, 210, 0.38);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.9);
+  color: var(--text-dark);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 0 12px;
+  outline: none;
+}
+.upload-layout-select:focus {
+  border-color: #2a78be;
+  box-shadow: 0 0 0 2px rgba(42, 120, 190, 0.15);
+}
 .btn-primary {
   background:linear-gradient(135deg,#1a78c2,#0ea5e9); color:white;
   border:none; border-radius:9px; padding:9px 18px;
@@ -393,3 +421,51 @@ color: rgba(72, 93, 114, 1);
 @keyframes fadeUp { from{opacity:0;transform:translateY(12px);} to{opacity:1;transform:translateY(0);} }
 @keyframes pulse  { 0%,100%{opacity:1;} 50%{opacity:0.45;} }
 .pulsing { animation:pulse 1.8s ease-in-out infinite; }
+
+/* ── TYPOGRAPHY CONSISTENCY (match Dashboard scale) ── */
+:root {
+  --app-heading-size: 26px;
+  --app-heading-line: 1.2;
+  --app-heading-track: -0.6px;
+  --app-body-size: 14px;
+  --app-body-line: 1.45;
+  --app-date-size: 13px;
+}
+
+.header {
+  padding: 18px 28px;
+  border-radius: 18px;
+  min-height: auto;
+}
+
+.header h1 {
+  font-size: var(--app-heading-size);
+  line-height: var(--app-heading-line);
+  letter-spacing: var(--app-heading-track);
+  font-weight: 800;
+}
+
+.header-date {
+  font-size: var(--app-date-size);
+  font-weight: 500;
+}
+
+.main,
+.stats,
+.upload-card,
+.workflow-section,
+.recent-docs-card,
+.doc-item,
+.drop-zone,
+.upload-title,
+.doc-name,
+.doc-meta {
+  font-size: var(--app-body-size);
+  line-height: var(--app-body-line);
+}
+
+@media (max-width: 900px) {
+  .header h1 {
+    font-size: 22px;
+  }
+}

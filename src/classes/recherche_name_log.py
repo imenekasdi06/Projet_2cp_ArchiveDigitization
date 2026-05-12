@@ -4,8 +4,8 @@ from datetime import datetime
 
 @dataclass(slots=True)
 class RechercheNameLog:
-    id: int | None = None
-    etudiant_id: int | None = None
+    id: str | None = None
+    etudiant_id: str | None = None
     terme_recherche: str = ""
     terme_normalise: str | None = None
     type_recherche: str | None = None
