@@ -533,12 +533,13 @@
       }
 
       var academicYear = academicYearSelect ? String(academicYearSelect.value || '').trim() : '';
-      var reportUrl = new URL('/students/' + encodeURIComponent(currentProfileStudentId) + '/report', window.location.origin);
+      var reportPath = '/students/' + encodeURIComponent(currentProfileStudentId) + '/report';
+      var reportUrl = api._buildUrl(reportPath);
       if (academicYear) {
-        reportUrl.searchParams.set('academic_year', academicYear);
+        reportUrl += (reportUrl.indexOf('?') === -1 ? '?' : '&') + 'academic_year=' + encodeURIComponent(academicYear);
       }
 
-      window.location.href = reportUrl.toString();
+      window.location.href = reportUrl;
     });
   }
 

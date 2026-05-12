@@ -67,7 +67,7 @@ from src.services.excel_export_service import (
     export_notes_s1_excel,
     export_notes_s2_excel,
 )
-from src.services.student_report_service import build_student_report_pdf
+from src.services.student_report_service import build_student_report_docx, build_student_report_pdf
 from src.services.validation_db_integration import persist_validation_record, purge_validation_record
 
 
@@ -2449,7 +2449,18 @@ async def get_student_report(student_id: str, academic_year: str | None = Query(
 
             profile = _build_student_profile(student, academic_year=academic_year)
 
-        pdf_bytes = build_student_report_pdf(profile)
+        try:
+            pdf_bytes = build_student_report_pdf(profile)
+        except RuntimeError as exc:
+            logger.warning("PDF conversion failed, returning DOCX instead: %s", exc)
+            docx_path = build_student_report_docx(profile)
+            return Response(
+                content=docx_path.read_bytes(),
+                media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                headers={
+                    "Content-Disposition": 'attachment; filename="student_report_last.docx"',
+                },
+            )
     except HTTPException:
         raise
     except Exception as exc:

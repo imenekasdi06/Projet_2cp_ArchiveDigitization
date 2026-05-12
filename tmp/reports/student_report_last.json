@@ -1,109 +1,85 @@
 {
-  "selected_academic_year": "2026-2027",
+  "selected_academic_year": "1983-1984",
   "periods_count": 2,
   "modules_counts": [
-    7,
-    8
+    2,
+    5
   ],
   "subject_rows_preview": [
     {
-      "module": "ANGLAIS",
-      "coef_s1": "3",
-      "note_s1": "12.83",
-      "coef_s2": "2",
-      "note_s2": "10.92",
-      "average": "11.88"
-    },
-    {
-      "module": "ASSEMBLEUR ET M.E B",
-      "coef_s1": "4",
-      "note_s1": "11.35",
-      "coef_s2": "3",
-      "note_s2": "13.25",
-      "average": "12.3"
-    },
-    {
-      "module": "LCP/COBBL",
-      "coef_s1": "4",
-      "note_s1": "7.96",
+      "module": "BASES DE DONNEES",
+      "coef_s1": "1",
+      "note_s1": "11.5",
       "coef_s2": "",
       "note_s2": "",
-      "average": "7.96"
+      "average": "11.5"
     },
     {
-      "module": "FINANCES PUBLIQUES",
-      "coef_s1": "3",
-      "note_s1": "9.75",
+      "module": "TELETRAITEMENT",
+      "coef_s1": "1",
+      "note_s1": "8.75",
       "coef_s2": "",
       "note_s2": "",
-      "average": "9.75"
+      "average": "8.75"
     },
     {
-      "module": "MATHEMATIQUES",
-      "coef_s1": "4",
-      "note_s1": "10",
+      "module": "EXPOSE",
+      "coef_s1": "",
+      "note_s1": "",
       "coef_s2": "3",
-      "note_s2": "9.9",
-      "average": "9.95"
+      "note_s2": "16",
+      "average": "16"
     },
     {
-      "module": "STATISTIQUES",
-      "coef_s1": "3",
-      "note_s1": "10.66",
-      "coef_s2": "2",
-      "note_s2": "9.16",
-      "average": "9.91"
-    },
-    {
-      "module": "STRUCTURE MACHINES",
-      "coef_s1": "3",
-      "note_s1": "13",
-      "coef_s2": "2",
-      "note_s2": "7",
-      "average": "10"
-    },
-    {
-      "module": "ELEMENTS D'ANALYSE",
+      "module": "GESTION",
       "coef_s1": "",
       "note_s1": "",
       "coef_s2": "2",
+      "note_s2": "10",
+      "average": "10"
+    },
+    {
+      "module": "ORGANISATION",
+      "coef_s1": "",
+      "note_s1": "",
+      "coef_s2": "2",
+      "note_s2": "16.4",
+      "average": "16.4"
+    },
+    {
+      "module": "RECH.OPERATIONNELLE",
+      "coef_s1": "",
+      "note_s1": "",
+      "coef_s2": "1",
       "note_s2": "11",
       "average": "11"
     },
     {
-      "module": "FICHTERS",
-      "coef_s1": "",
-      "note_s1": "",
-      "coef_s2": "3",
-      "note_s2": "8.31",
-      "average": "8.31"
-    },
-    {
-      "module": "COMPTABILITE GLE",
+      "module": "STATISTIQUES",
       "coef_s1": "",
       "note_s1": "",
       "coef_s2": "2",
-      "note_s2": "8.5",
-      "average": "8.5"
+      "note_s2": "10.75",
+      "average": "10.75"
     }
   ],
   "summary_rows": [
     {
       "label": "Semester 1",
-      "average": "10.66",
+      "average": "10.12",
       "rank": "",
-      "remarks": "Note de stage: 10 | Decision finale: admis"
+      "remarks": "Note de stage: 12.05 | Decision finale: admis"
     },
     {
       "label": "Semester 2",
-      "average": "9.87",
+      "average": "13.33",
       "rank": "",
       "remarks": ""
     },
     {
       "label": "GENERAL",
-      "average": "10.26",
-      "rank": "23",
+      "average": "12.05",
+      "rank": "8",
       "remarks": ""
     }
   ],
@@ -115,7 +91,7 @@
       "First Name:",
       "MOHAMED",
       "Matricule:",
-      "820217"
+      "81/0217"
     ],
     [
       "",
@@ -149,84 +125,60 @@
       ""
     ],
     [
-      "ANGLAIS",
+      "BASES DE DONNEES",
+      "1",
+      "11.5",
+      "",
+      "",
+      "11.5"
+    ],
+    [
+      "TELETRAITEMENT",
+      "1",
+      "8.75",
+      "",
+      "",
+      "8.75"
+    ],
+    [
+      "EXPOSE",
+      "",
+      "",
       "3",
-      "12.83",
+      "16",
+      "16"
+    ],
+    [
+      "GESTION",
+      "",
+      "",
       "2",
-      "10.92",
-      "11.88"
-    ],
-    [
-      "ASSEMBLEUR ET M.E B",
-      "4",
-      "11.35",
-      "3",
-      "13.25",
-      "12.3"
-    ],
-    [
-      "LCP/COBBL",
-      "4",
-      "7.96",
-      "",
-      "",
-      "7.96"
-    ],
-    [
-      "FINANCES PUBLIQUES",
-      "3",
-      "9.75",
-      "",
-      "",
-      "9.75"
-    ],
-    [
-      "MATHEMATIQUES",
-      "4",
       "10",
-      "3",
-      "9.9",
-      "9.95"
-    ],
-    [
-      "STATISTIQUES",
-      "3",
-      "10.66",
-      "2",
-      "9.16",
-      "9.91"
-    ],
-    [
-      "STRUCTURE MACHINES",
-      "3",
-      "13",
-      "2",
-      "7",
       "10"
     ],
     [
-      "ELEMENTS D'ANALYSE",
+      "ORGANISATION",
       "",
       "",
       "2",
+      "16.4",
+      "16.4"
+    ],
+    [
+      "RECH.OPERATIONNELLE",
+      "",
+      "",
+      "1",
       "11",
       "11"
     ],
     [
-      "FICHTERS",
-      "",
-      "",
-      "3",
-      "8.31",
-      "8.31"
-    ],
-    [
-      "COMPTABILITE GLE",
+      "STATISTIQUES",
       "",
       "",
       "2",
-      "8.5",
-      "8.5"
+      "10.75",
+      "10.75"
     ]
   ],
   "summary_table_snapshot": [
@@ -240,24 +192,24 @@
     [
       "SUMMARY",
       "Semester 1",
-      "10.66",
+      "10.12",
       "",
-      "Note de stage: 10 | Decision finale: admis"
+      "Note de stage: 12.05 | Decision finale: admis"
     ],
     [
       "",
       "Semester 2",
-      "9.87",
+      "13.33",
       "",
       ""
     ],
     [
       "",
       "GENERAL",
-      "10.26",
-      "23",
+      "12.05",
+      "8",
       ""
     ]
   ],
-  "remarks": 10.0
+  "remarks": 12.05
 }
