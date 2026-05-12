@@ -18,7 +18,7 @@ except Exception:  # pragma: no cover - optional runtime dependency
     PaddleOCR = None
 
 try:  # pragma: no cover - optional runtime dependency
-    from sklearn.cluster import KMeans
+    KMeans = importlib.import_module("sklearn.cluster").KMeans
 except Exception:  # pragma: no cover - scikit-learn is optional
     KMeans = None
 
