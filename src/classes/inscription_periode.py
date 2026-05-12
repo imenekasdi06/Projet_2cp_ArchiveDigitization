@@ -9,6 +9,7 @@ class InscriptionPeriode:
     periodepgm_id: str | None = None
     groupe_id: str | None = None
     moy: float | None = None
+    rank_periode: int | None = None
     created_at: datetime | None = None
     updated_at: datetime | None = None
 

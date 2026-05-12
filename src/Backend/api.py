@@ -8,6 +8,7 @@ import os
 import re
 import shutil
 import threading
+import unicodedata
 from collections import defaultdict
 from datetime import datetime
 from datetime import date
@@ -20,10 +21,11 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse, Response, FileResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy import MetaData, Table, and_, delete as sa_delete, func, inspect, text
+from sqlalchemy import MetaData, Table, and_, delete as sa_delete, func, inspect, text, or_
 from sqlalchemy.orm import selectinload
 
 from src.Backend.extraction_service import ExtractionCancelledError, extract_pdf_with_page_mapping_async
+from src.Backend.ocr_privacy import build_public_completed_record, build_public_extraction_payload
 from src.Database.models import (
     AnneeUniversitaire,
     Etudiant,
@@ -123,6 +125,49 @@ async def health_check() -> dict[str, str]:
 
 def _normalize_decision(value: str | None) -> str:
     return str(value or "").strip().lower()
+
+
+_MALE_FIRST_NAMES = {
+    "mohamed", "mohammed", "ahmed", "amine", "karim", "youssef", "yacine", "ilyes", "islam",
+    "abdelkader", "abdelkrim", "sofiane", "samir", "nassim", "mehdi", "hicham", "bilal", "walid",
+    "rami", "riadh", "mustapha", "hamza", "hakim", "anis", "omar", "farid", "khaled", "fouad",
+    "nabil", "said", "rachid", "adel", "mounir", "brahim", "amin", "aymen", "ismail",
+}
+_FEMALE_FIRST_NAMES = {
+    "fatima", "fatma", "khadidja", "khadija", "aicha", "amal", "asma", "asmaa", "samira",
+    "sabrina", "sarah", "selma", "lina", "linaa", "yasmine", "yasmina", "iman", "imane",
+    "nour", "noura", "hanane", "hanna", "nadia", "sonia", "soumeya", "soumaya", "zineb",
+    "malak", "meriem", "meryem", "rania", "dhia", "chaima", "chahinez", "ikram", "lamia",
+}
+
+
+def _normalize_token(value: str | None) -> str:
+    token = str(value or "").strip().lower()
+    if not token:
+        return ""
+    token = unicodedata.normalize("NFKD", token)
+    token = "".join(ch for ch in token if not unicodedata.combining(ch))
+    token = re.sub(r"[^a-z]", "", token)
+    return token
+
+
+def _infer_gender_from_first_name(first_name: str | None) -> str | None:
+    token = _normalize_token(first_name)
+    if not token:
+        return None
+    if token in _MALE_FIRST_NAMES:
+        return "M"
+    if token in _FEMALE_FIRST_NAMES:
+        return "F"
+    return None
+
+
+def _resolve_gender_code(student: Etudiant) -> str:
+    raw = str(student.sexe or "").strip().upper()
+    if raw in {"M", "F"}:
+        return raw
+    inferred = _infer_gender_from_first_name(student.prenom)
+    return inferred or "Autre"
 
 
 def _extract_specialization(programme_code: str | None) -> str:
@@ -247,6 +292,36 @@ def _format_academic_year(annee_univ: AnneeUniversitaire | None) -> str:
     return label or "N/A"
 
 
+def _normalize_text_for_match(value: str | None) -> str:
+    raw = str(value or "").strip().lower()
+    if not raw:
+        return ""
+    normalized = unicodedata.normalize("NFKD", raw)
+    return "".join(ch for ch in normalized if not unicodedata.combining(ch))
+
+
+def _extract_level_from_inscription(inscription: Inscription) -> int | None:
+    if inscription.niveau is not None:
+        try:
+            return int(inscription.niveau)
+        except (TypeError, ValueError):
+            return None
+
+    formation = inscription.formation
+    annee_univ = formation.annee_universitaire if formation else None
+    if annee_univ is None:
+        return None
+
+    label = str(annee_univ.annee or "").strip()
+    match = re.search(r"(\d+)", label)
+    if match:
+        try:
+            return int(match.group(1))
+        except (TypeError, ValueError):
+            return None
+    return None
+
+
 def _build_student_profile(student: Etudiant, academic_year: str | None = None) -> dict[str, Any]:
     valid_inscriptions: list[Inscription] = []
     for inscription in student.inscriptions or []:
@@ -262,7 +337,7 @@ def _build_student_profile(student: Etudiant, academic_year: str | None = None) 
         )
     )
 
-    admitted_end_years: list[int] = []
+    graduate_year_candidates: list[int] = []
     year_candidates: list[dict[str, Any]] = []
     selected_by_year: dict[str, Inscription] = {}
 
@@ -282,8 +357,24 @@ def _build_student_profile(student: Etudiant, academic_year: str | None = None) 
         )
         selected_by_year[year_label] = inscription
 
-        if annee_univ.date_fin and _normalize_decision(inscription.decisionJury) == "admis":
-            admitted_end_years.append(int(annee_univ.date_fin.year))
+        decision_norm = _normalize_text_for_match(inscription.decisionJury)
+        level = _extract_level_from_inscription(inscription)
+
+        graduate_year = None
+        if annee_univ.date_fin:
+            graduate_year = int(annee_univ.date_fin.year)
+        elif annee_univ.date_debut:
+            graduate_year = int(annee_univ.date_debut.year)
+        else:
+            match = re.search(r"(\d{4})", year_label)
+            if match:
+                graduate_year = int(match.group(1))
+
+        if graduate_year is not None:
+            if "diplome" in decision_norm:
+                graduate_year_candidates.append(graduate_year)
+            elif level == 4 and "admis" in decision_norm:
+                graduate_year_candidates.append(graduate_year)
 
     seen_years: set[str] = set()
     sorted_years = sorted(
@@ -376,12 +467,8 @@ def _build_student_profile(student: Etudiant, academic_year: str | None = None) 
 
     periods.sort(key=lambda item: (int(item["order"]), str(item["label"])))
 
-    graduation_year = _compute_graduation_year_from_admitted_end_years(admitted_end_years)
-    graduation_status = (
-        "Graduated"
-        if graduation_year != "N/A"
-        else "Not Graduated (requires at least 4 admitted years)"
-    )
+    graduation_year = str(max(graduate_year_candidates)) if graduate_year_candidates else "N/A"
+    graduation_status = "Graduated" if graduate_year_candidates else "Not Graduated"
 
     # Derive semester averages for legacy template keys
     moyenne_s1 = None
@@ -462,6 +549,42 @@ def _as_bool(value: Any) -> bool:
     if value is None:
         return False
     return str(value).strip().lower() in {"1", "true", "yes", "on", "doctorat", "doctoral"}
+
+
+_PERMANENT_MATRICULE_RE = re.compile(r"^(?:00)?(?P<yy>\d{2})/(?P<rank>\d{4})$")
+
+
+def _next_available_permanent_matricule(db, *, yy: str) -> str:
+    prefix = f"{yy}/"
+    legacy_prefix = f"00{yy}/"
+    rows = db.query(Etudiant.matricule).filter(
+        or_(
+            Etudiant.matricule.like(f"{prefix}%"),
+            Etudiant.matricule.like(f"{legacy_prefix}%"),
+        )
+    ).all()
+    max_rank = 0
+
+    for row in rows:
+        value = str(row[0] or "").strip()
+        match = _PERMANENT_MATRICULE_RE.match(value)
+        if not match:
+            continue
+        if match.group("yy") != yy:
+            continue
+        rank = int(match.group("rank"))
+        if rank > max_rank:
+            max_rank = rank
+
+    for offset in range(1, 10000):
+        rank = max_rank + offset
+        candidate = f"{yy}/{rank:04d}"
+        legacy = f"00{yy}/{rank:04d}"
+        exists = db.query(Etudiant.id).filter(or_(Etudiant.matricule == candidate, Etudiant.matricule == legacy)).first()
+        if exists is None:
+            return candidate
+
+    raise RuntimeError("Failed to allocate unique permanent matricule")
 
 
 def _serialize_programme(programme: Programme) -> dict[str, Any]:
@@ -589,28 +712,22 @@ def _make_progress_callback(operation_id: str):
     def _callback(progress: dict[str, Any]) -> None:
         current = EXTRACTION_PROGRESS_STATE.get(operation_id) or {}
         current_status = str(current.get("status") or "").strip().lower()
-        if current_status in {"cancelled", "canceled"}:
-            try:
-                pdf_bytes = build_student_report_pdf(profile)
-                return Response(
-                    content=pdf_bytes,
-                    media_type="application/pdf",
-                    headers={"Content-Disposition": 'attachment; filename="student_report_last.pdf"'},
-                )
-            except HTTPException:
-                raise
-            except RuntimeError as exc:
-                # PDF conversion not available: fall back to returning the DOCX file for compatibility
-                logger.warning("PDF conversion unavailable, falling back to DOCX: %s", exc)
-                docx_path = build_student_report_docx(profile)
-                return FileResponse(
-                    path=str(docx_path),
-                    media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-                    filename=os.path.basename(str(docx_path)),
-                )
-            except Exception as exc:
-                logger.exception("Failed to generate student report: %s", exc)
-                raise HTTPException(status_code=500, detail="Failed to generate report") from exc
+        if _is_terminal_status(current_status):
+            return
+        _upsert_operation_progress(operation_id, progress)
+
+    return _callback
+
+
+def _is_terminal_status(status: str | None) -> bool:
+    return status in {"ok", "failed", "completed", "cancelled", "canceled"}
+
+
+def _should_persist_completed_result(status: str | None) -> bool:
+    return status in {"ok", "failed", "cancelled", "canceled"}
+
+
+def _get_cancel_event(operation_id: str) -> threading.Event:
     event = EXTRACTION_CANCEL_FLAGS.get(operation_id)
     if event is None:
         event = threading.Event()
@@ -786,7 +903,8 @@ def _simple_student_suggestions(
 
 
 def _build_result_from_extraction_payload(saved_pdf: Path, extraction: dict) -> dict:
-    progress = _build_processing_progress(extraction)
+    public_extraction = build_public_extraction_payload(extraction)
+    progress = _build_processing_progress(public_extraction)
     return {
         "upload": {
             "original_filename": saved_pdf.name,
@@ -794,7 +912,7 @@ def _build_result_from_extraction_payload(saved_pdf: Path, extraction: dict) -> 
             "bytes": int(saved_pdf.stat().st_size if saved_pdf.exists() else 0),
         },
         "status": "ok",
-        "extraction": extraction,
+        "extraction": public_extraction,
         "processing_progress": progress,
         "error": None,
     }
@@ -806,9 +924,12 @@ def _build_result_from_completed_record(saved_pdf: Path, record: dict) -> dict:
         "total_pages": int(record.get("total_pages", 0) or 0),
         "ok_pages": int(record.get("ok_pages", 0) or 0),
         "failed_pages": int(record.get("failed_pages", 0) or 0),
+        "privacy_mode": record.get("privacy_mode") or "none",
+        "anonymized_student_count": int(record.get("anonymized_student_count", 0) or 0),
         "pages": record.get("pages") or [],
     }
-    progress = _build_processing_progress(extraction)
+    public_extraction = build_public_extraction_payload(extraction)
+    progress = _build_processing_progress(public_extraction)
 
     return {
         "upload": {
@@ -817,10 +938,18 @@ def _build_result_from_completed_record(saved_pdf: Path, record: dict) -> dict:
             "bytes": int(saved_pdf.stat().st_size if saved_pdf.exists() else 0),
         },
         "status": "ok",
-        "extraction": extraction,
+        "extraction": public_extraction,
         "processing_progress": progress,
         "error": None,
     }
+
+
+def _build_public_result_item(item: dict[str, Any]) -> dict[str, Any]:
+    public_item = dict(item)
+    extraction = item.get("extraction")
+    if isinstance(extraction, dict):
+        public_item["extraction"] = build_public_extraction_payload(extraction)
+    return public_item
 
 
 def _find_completed_record(state: dict[str, Any]) -> dict | None:
@@ -904,8 +1033,17 @@ def _persist_operation_completion_if_needed(operation_id: str, extraction: dict)
     if not saved_path or not batch_id:
         return
 
-    saved_pdf = Path(saved_path)
-    result = _build_result_from_extraction_payload(saved_pdf, extraction)
+    result = {
+        "upload": {
+            "original_filename": Path(saved_path).name,
+            "saved_path": str(saved_path),
+            "bytes": int(Path(saved_path).stat().st_size if Path(saved_path).exists() else 0),
+        },
+        "status": "ok",
+        "extraction": extraction,
+        "processing_progress": _build_processing_progress(extraction),
+        "error": None,
+    }
     _persist_completed_batch(batch_id, [result])
 
     _upsert_operation_progress(
@@ -1050,6 +1188,41 @@ async def _process_uploaded_pdf(file: UploadFile, batch_dir: Path, operation_id:
             extraction.get("ok_pages", 0),
             extraction.get("failed_pages", 0),
         )
+    except TimeoutError:
+        if operation_id:
+            _get_cancel_event(operation_id).set()
+        logger.error(
+            "Extraction timeout for '%s' after %s seconds",
+            file.filename,
+            EXTRACTION_REQUEST_TIMEOUT_SECONDS,
+        )
+        if operation_id:
+            _upsert_operation_progress(
+                operation_id,
+                {
+                    "status": "failed",
+                    "stage": "timeout",
+                    "error": (
+                        "Extraction timed out after "
+                        f"{EXTRACTION_REQUEST_TIMEOUT_SECONDS} seconds, "
+                        "and was stopped. Check your Gemini API keys."
+                    ),
+                },
+            )
+        return {
+            "upload": {
+                "original_filename": file.filename,
+                "saved_path": str(saved_pdf),
+                "bytes": len(file_bytes),
+            },
+            "status": "failed",
+            "extraction": None,
+            "processing_progress": _build_processing_progress(None),
+            "error": (
+                "Extraction timed out and was stopped. "
+                "Most configured Gemini API keys appear invalid or denied."
+            ),
+        }
     except ExtractionCancelledError as exc:
         logger.info("Extraction cancelled for '%s': %s", file.filename, exc)
         if operation_id:
@@ -1150,6 +1323,34 @@ async def _reprocess_saved_pdf(saved_pdf: Path, operation_id: str) -> dict:
             progress_callback=_make_progress_callback(operation_id),
             cancel_check=lambda: _cancel_requested(operation_id),
         )
+    except TimeoutError:
+        _get_cancel_event(operation_id).set()
+        _upsert_operation_progress(
+            operation_id,
+            {
+                "status": "failed",
+                "stage": "timeout",
+                "error": (
+                    "Extraction timed out after "
+                    f"{EXTRACTION_REQUEST_TIMEOUT_SECONDS} seconds, "
+                    "and was stopped. Check your Gemini API keys."
+                ),
+            },
+        )
+        return {
+            "upload": {
+                "original_filename": saved_pdf.name,
+                "saved_path": str(saved_pdf),
+                "bytes": int(saved_pdf.stat().st_size),
+            },
+            "status": "failed",
+            "extraction": None,
+            "processing_progress": _build_processing_progress(None),
+            "error": (
+                "Extraction timed out and was stopped. "
+                "Most configured Gemini API keys appear invalid or denied."
+            ),
+        }
     except ExtractionCancelledError as exc:
         _upsert_operation_progress(
             operation_id,
@@ -1250,6 +1451,8 @@ def _build_completed_record(batch_id: str, item: dict, *, processed_at: str) -> 
         "total_pages": total_pages,
         "ok_pages": ok_pages,
         "failed_pages": failed_pages,
+        "privacy_mode": extraction.get("privacy_mode") or "none",
+        "anonymized_student_count": int(extraction.get("anonymized_student_count", 0) or 0),
         "pages": [
             {
                 "page_number": int(page.get("page_number", 0) or 0),
@@ -1257,6 +1460,8 @@ def _build_completed_record(batch_id: str, item: dict, *, processed_at: str) -> 
                 "image_path": page.get("image_path"),
                 "result": page.get("result"),
                 "error": page.get("error"),
+                "privacy_mode": page.get("privacy_mode") or "none",
+                "privacy": page.get("privacy"),
             }
             for page in pages
         ],
@@ -1328,6 +1533,22 @@ def _load_completed_records(limit: int = 50) -> list[dict]:
             continue
 
     return records
+
+
+def _find_completed_record_by_id(record_id: str) -> dict | None:
+    if not COMPLETED_EXTRACTIONS_ROOT.exists():
+        return None
+
+    for file in COMPLETED_EXTRACTIONS_ROOT.glob("*.json"):
+        try:
+            payload = json.loads(file.read_text(encoding="utf-8"))
+            for item in payload.get("records") or []:
+                if str(item.get("id")) == record_id:
+                    return item
+        except Exception:
+            continue
+
+    return None
 
 
 def _delete_completed_record(record_id: str) -> bool:
@@ -1491,6 +1712,7 @@ async def extract_pdf(file: UploadFile = File(...), operation_id: str | None = F
     if _should_persist_completed_result(result.get("status")):
         _persist_completed_batch(batch_id, [result])
     batch_progress = _build_batch_processing_progress([result])
+    public_result = _build_public_result_item(result)
     return {
         "batch_id": batch_id,
         "total_files": 1,
@@ -1498,7 +1720,7 @@ async def extract_pdf(file: UploadFile = File(...), operation_id: str | None = F
         "failed_files": 0 if result.get("status") == "ok" else 1,
         "batch_processing_progress": batch_progress,
         "operation_id": operation_id,
-        "results": [result],
+        "results": [public_result],
     }
 
 
@@ -1526,6 +1748,7 @@ async def extract_pdfs(files: list[UploadFile] = File(...), operation_id: str | 
     if terminal_results:
         _persist_completed_batch(batch_id, terminal_results)
     batch_progress = _build_batch_processing_progress(results)
+    public_results = [_build_public_result_item(item) for item in results]
 
     return {
         "batch_id": batch_id,
@@ -1534,7 +1757,7 @@ async def extract_pdfs(files: list[UploadFile] = File(...), operation_id: str | 
         "failed_files": failed,
         "batch_processing_progress": batch_progress,
         "operation_id": operation_id,
-        "results": results,
+        "results": public_results,
     }
 
 
@@ -1594,6 +1817,7 @@ async def reprocess_extraction(payload: dict = Body(...)) -> dict:
         _persist_completed_batch(batch_id, [result])
 
     batch_progress = _build_batch_processing_progress([result])
+    public_result = _build_public_result_item(result)
     return {
         "batch_id": batch_id,
         "total_files": 1,
@@ -1601,7 +1825,7 @@ async def reprocess_extraction(payload: dict = Body(...)) -> dict:
         "failed_files": 0 if result.get("status") == "ok" else 1,
         "batch_processing_progress": batch_progress,
         "operation_id": operation_id,
-        "results": [result],
+        "results": [public_result],
     }
 
 
@@ -1666,7 +1890,7 @@ async def get_completed_extractions(limit: int = Query(default=50, ge=1, le=500)
     records = _load_completed_records(limit=limit)
     return {
         "count": len(records),
-        "records": records,
+        "records": [build_public_completed_record(record) for record in records],
     }
 
 
@@ -1799,7 +2023,7 @@ async def dashboard_overview() -> dict[str, Any]:
             latest = _latest_valid_inscription(student)
             admitted = _is_admitted(latest.decisionJury if latest else None)
             avg = float(latest.moy) if latest and latest.moy is not None else (12.0 if admitted else 9.0)
-            gender_counts[str(student.sexe or "Autre").strip() or "Autre"] += 1
+            gender_counts[_resolve_gender_code(student)] += 1
             match = re.search(r"(\d{4})-(\d{4})", str(row.get("formation") or ""))
             promo = match.group(0) if match else "N/A"
             mapped_students.append(
@@ -1900,6 +2124,20 @@ async def dashboard_overview() -> dict[str, Any]:
     admitted_count = sum(1 for item in mapped_students if item["status"] == "Graduate")
     failed_count = students_count - admitted_count
     denom = students_count if students_count else 1
+    all_grades = [float(item["avg"]) for item in mapped_students if item.get("avg") is not None]
+    if all_grades:
+        all_grades.sort()
+        middle = len(all_grades) // 2
+        if len(all_grades) % 2 == 0:
+            median_grade = (all_grades[middle - 1] + all_grades[middle]) / 2
+        else:
+            median_grade = all_grades[middle]
+        mean_grade = sum(all_grades) / len(all_grades)
+        variance = sum((value - mean_grade) ** 2 for value in all_grades) / len(all_grades)
+        std_deviation = math.sqrt(variance)
+    else:
+        median_grade = 0.0
+        std_deviation = 0.0
 
     success_series = []
     failure_series = []
@@ -1918,12 +2156,22 @@ async def dashboard_overview() -> dict[str, Any]:
     male_pct = round((male_count / denom) * 100, 2)
     female_pct = round((female_count / denom) * 100, 2)
 
+    documents_count = 0
+    if COMPLETED_EXTRACTIONS_ROOT.exists():
+        documents_count = sum(1 for _ in COMPLETED_EXTRACTIONS_ROOT.glob("*.json"))
+
     return {
         "kpis": {
             "students_count": students_count,
+            "graduates_count": admitted_count,
+            "non_graduates_count": failed_count,
             "success_rate": round((admitted_count / denom) * 100, 2),
             "failure_rate": round((failed_count / denom) * 100, 2),
             "avg_grade": round((sum(item["avg"] for item in mapped_students) / denom), 2),
+            "median_grade": round(median_grade, 2),
+            "std_deviation": round(std_deviation, 2),
+            "promotions_count": sum(1 for value in students_series if value > 0),
+            "documents_count": documents_count,
         },
         "promotion_series": {
             "years": years,
@@ -1978,8 +2226,7 @@ async def statistics_overview() -> dict[str, Any]:
             if valid is None:
                 continue
             total_students += 1
-            gender = str(student.sexe or "Autre").strip() or "Autre"
-            gender_counts[gender] += 1
+            gender_counts[_resolve_gender_code(student)] += 1
 
             # Global KPIs are based on latest valid inscription
             admitted_latest = _is_admitted(valid.decisionJury)
@@ -2050,14 +2297,44 @@ async def statistics_overview() -> dict[str, Any]:
     female_count = gender_counts.get("F", 0)
     male_pct = round((male_count / total_for_rates) * 100, 2)
     female_pct = round((female_count / total_for_rates) * 100, 2)
+    all_grades: list[float] = []
+    for bucket, lower, upper in [
+        (grade_distribution[0], 0.0, 5.0),
+        (grade_distribution[1], 5.0, 10.0),
+        (grade_distribution[2], 10.0, 12.0),
+        (grade_distribution[3], 12.0, 14.0),
+        (grade_distribution[4], 14.0, 16.0),
+        (grade_distribution[5], 16.0, 18.0),
+        (grade_distribution[6], 18.0, 20.0),
+    ]:
+        if bucket > 0:
+            midpoint = (lower + upper) / 2
+            all_grades.extend([midpoint] * int(bucket))
+    if all_grades:
+        all_grades.sort()
+        mid = len(all_grades) // 2
+        if len(all_grades) % 2 == 0:
+            median_grade = (all_grades[mid - 1] + all_grades[mid]) / 2
+        else:
+            median_grade = all_grades[mid]
+        avg_grade = total_grade_sum / total_for_rates
+        variance = sum((value - avg_grade) ** 2 for value in all_grades) / len(all_grades)
+        std_deviation = math.sqrt(variance)
+    else:
+        median_grade = 0.0
+        std_deviation = 0.0
 
     return {
         "years": years,
         "kpis": {
             "total_students": total_students,
+            "graduates_count": total_success,
+            "non_graduates_count": total_failure,
             "success_rate": round((total_success / total_for_rates) * 100, 2),
             "failure_rate": round((total_failure / total_for_rates) * 100, 2),
             "avg_grade": round((total_grade_sum / total_for_rates), 2),
+            "median_grade": round(median_grade, 2),
+            "std_deviation": round(std_deviation, 2),
             "promotions_count": used_promotions,
         },
         "series": {
@@ -2341,7 +2618,13 @@ async def save_validation_record(payload: dict = Body(...)) -> dict:
     if not isinstance(record, dict) or not record:
         raise HTTPException(status_code=400, detail="Payload must contain a non-empty record object")
 
+    enriched_payload = dict(payload)
     record_id = str(payload.get("record_id") or record.get("id") or "").strip()
+    if record_id:
+        internal_record = _find_completed_record_by_id(record_id)
+        if internal_record:
+            enriched_payload["_internal_completed_record"] = internal_record
+
     source = str(payload.get("source") or "").strip().lower()
     allow_db_write = source == "validation_submit"
     snapshot_updated = _upsert_completed_record_snapshot(record_id, record) if record_id else False
@@ -2359,7 +2642,7 @@ async def save_validation_record(payload: dict = Body(...)) -> dict:
     elif _db_writes_enabled():
         try:
             with get_session() as db:
-                result = persist_validation_record(db, payload)
+                result = persist_validation_record(db, enriched_payload)
         except Exception as exc:
             logger.exception("Validation DB sync failed for record_id=%s: %s", record_id or "unknown", exc)
             db_sync_error = str(exc)
@@ -2406,6 +2689,26 @@ async def get_pending_matricule_conflicts() -> dict:
         "total_pending": report.get("total_pending", 0),
         "conflicts_count": report.get("conflicts_count", 0),
         "conflicts": report.get("conflicts", []),
+    }
+
+
+@app.post("/matricules/generate")
+async def generate_matricule_candidate(payload: dict = Body(default={})) -> dict:
+    raw_year = str((payload or {}).get("year_token") or "").strip()
+    year_token = raw_year or datetime.utcnow().strftime("%y")
+    if not re.fullmatch(r"\d{2}", year_token):
+        raise HTTPException(status_code=400, detail="year_token must be a 2-digit value like '26'")
+
+    with get_session() as db:
+        try:
+            matricule = _next_available_permanent_matricule(db, yy=year_token)
+        except RuntimeError as exc:
+            raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+    return {
+        "status": "ok",
+        "matricule": matricule,
+        "year_token": year_token,
     }
 
 
@@ -3324,6 +3627,117 @@ async def delete_matiere(matiere_id: str) -> dict:
         db.delete(matiere)
 
     return {"status": "ok", "deleted_id": str(matiere_uuid)}
+
+
+@app.get("/exports/filters")
+async def export_filters(
+    programme_code: str | None = Query(default=None),
+    academic_year: str | None = Query(default=None),
+    annee_etude: str | None = Query(default=None),
+) -> dict[str, Any]:
+    programme_value = str(programme_code or "").strip().lower() or None
+    academic_value = str(academic_year or "").strip().lower() or None
+    annee_value = str(annee_etude or "").strip().lower() or None
+
+    def _matches_programme(formation: Formation | None, expected: str | None) -> bool:
+        if not expected:
+            return True
+        programme = formation.programme if formation else None
+        code = str(programme.code or "").strip().lower() if programme else ""
+        return code == expected
+
+    def _matches_academic_year(formation: Formation | None, expected: str | None) -> bool:
+        if not expected:
+            return True
+        annee_univ = formation.annee_universitaire if formation else None
+        label = str(annee_univ.annee or "").strip().lower() if annee_univ else ""
+        range_label = _format_academic_year(annee_univ).strip().lower() if annee_univ else ""
+        return expected in {label, range_label}
+
+    def _matches_annee_etude(formation: Formation | None, expected: str | None) -> bool:
+        if not expected:
+            return True
+        annee_univ = formation.annee_universitaire if formation else None
+        label = str(annee_univ.annee or "").strip().lower() if annee_univ else ""
+        return expected in label
+
+    with get_session() as db:
+        formations = (
+            db.query(Formation)
+            .options(selectinload(Formation.programme), selectinload(Formation.annee_universitaire))
+            .all()
+        )
+
+        programme_candidates = [
+            formation
+            for formation in formations
+            if _matches_academic_year(formation, academic_value)
+            and _matches_annee_etude(formation, annee_value)
+        ]
+        academic_candidates = [
+            formation
+            for formation in formations
+            if _matches_programme(formation, programme_value)
+            and _matches_annee_etude(formation, annee_value)
+        ]
+        annee_candidates = [
+            formation
+            for formation in formations
+            if _matches_programme(formation, programme_value)
+            and _matches_academic_year(formation, academic_value)
+        ]
+
+        programme_map: dict[str, str] = {}
+        for formation in programme_candidates:
+            programme = formation.programme
+            if not programme:
+                continue
+            code = str(programme.code or "").strip()
+            title = str(programme.titre or "").strip()
+            if not code:
+                continue
+            if code not in programme_map:
+                programme_map[code] = title
+
+        programme_items = [
+            {"code": code, "title": programme_map[code]}
+            for code in sorted(programme_map.keys())
+        ]
+
+        academic_years: list[str] = []
+        annee_etudes: list[str] = []
+        seen_years: set[str] = set()
+        seen_etudes: set[str] = set()
+
+        for formation in academic_candidates:
+            annee_univ = formation.annee_universitaire
+            range_label = _format_academic_year(annee_univ)
+            if range_label and range_label != "N/A" and range_label not in seen_years:
+                seen_years.add(range_label)
+                academic_years.append(range_label)
+
+        for formation in annee_candidates:
+            annee_univ = formation.annee_universitaire
+            label = str(annee_univ.annee or "").strip() if annee_univ else ""
+            if label and label not in seen_etudes:
+                seen_etudes.add(label)
+                annee_etudes.append(label)
+
+        def _annee_sort_key(value: str) -> tuple[int, int, str]:
+            match = re.search(r"\d+", value)
+            if match:
+                return (0, int(match.group(0)), value)
+            return (1, 0, value)
+
+        academic_years.sort(key=_annee_sort_key)
+        annee_etudes.sort(key=_annee_sort_key)
+
+    return {
+        "status": "ok",
+        "programmes": programme_items,
+        "academic_years": academic_years,
+        "annee_etudes": annee_etudes,
+    }
 
 
 @app.post("/exports/matieres")

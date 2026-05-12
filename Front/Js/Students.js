@@ -432,8 +432,11 @@
   function initSidebar() {
     var sidebar = document.getElementById('sidebar');
     var btn     = document.getElementById('collapseBtn');
+    var logoRow = sidebar ? sidebar.querySelector('.sidebar-logo') : null;
     if (btn && sidebar) {
-      btn.addEventListener('click', function () {
+      btn.addEventListener('click', function (event) {
+        event.preventDefault();
+        event.stopPropagation();
         sidebar.classList.toggle('collapsed');
       });
     }
@@ -453,6 +456,29 @@
         sidebar.classList.remove('collapsed');
       });
     }
+
+    if (logoRow && sidebar) {
+      logoRow.style.cursor = 'pointer';
+      logoRow.addEventListener('click', function (event) {
+        if (btn && (event.target === btn || btn.contains(event.target))) {
+          return;
+        }
+        sidebar.classList.remove('collapsed');
+      });
+    }
+  }
+
+  function syncSidebarActiveByPath() {
+    var current = (window.location.pathname.split('/').pop() || 'Dashboard.html').toLowerCase();
+    document.querySelectorAll('.nav-item').forEach(function (item) {
+      item.classList.remove('active');
+      var link = item.closest('a[href]');
+    var href = String(link ? link.getAttribute('href') : '').toLowerCase();
+    href = href.split('?')[0].replace(/^\.\//, '').replace(/^\.\.\//, '');
+    if (href && (current === href || current.indexOf(href) !== -1)) {
+        item.classList.add('active');
+      }
+    });
   }
 
   function setupAcademicYearSelect() {
@@ -542,6 +568,7 @@
   // Init
   setCurrentDate();
   initSidebar();
+  syncSidebarActiveByPath();
   setupAcademicYearSelect();
   setupTranscriptExport();
   loadStudents();

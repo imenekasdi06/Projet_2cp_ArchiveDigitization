@@ -13,7 +13,7 @@
 
   <!-- -- SIDEBAR -- -->
   <div class="sidebar" id="sidebar">
-    <div class="sidebar-logo">
+     <div class="sidebar-logo">
        
    <svg width="64" height="52" viewBox="0 0 64 52" fill="none" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
 <rect width="64" height="51.2" fill="url(#pattern0_308_892)"/>
@@ -36,18 +36,19 @@
 </svg>
 </div>
       <span class="sidebar-logo-title">ESI NEXUS</span>
-      <div class="sidebar-logo-btn" id="collapseBtn" title="R&eacute;duire">
+      <div class="sidebar-logo-btn" id="collapseBtn" onclick="return window.__toggleSidebar ? window.__toggleSidebar(event) : false;" title="Réduire">
    <svg xmlns="http://www.w3.org/2000/svg" height="20px" viewBox="0 -960 960 960" width="20px" fill="white"><path d="m291-240-51-51 189-189-189-189 51-51 189 189 189-189 51 51-189 189 189 189-51 51-189-189-189 189Z"/></svg>
 
 
       </div>
     </div>
 
+
     <div class="sidebar-badge">ESI records 1974-1988</div>
     <div class="sidebar-divider"></div>
     <div class="sidebar-section-label">Navigation</div>
 <a href="Dashboard.html" style="text-decoration:none;">
-    <div class="nav-item " onclick="setActive(this)">
+    <div class="nav-item" onclick="setActive(this)">
      <svg width="26" height="26" viewBox="0 0 26 26" fill="none" xmlns="http://www.w3.org/2000/svg">
 <path d="M9.58576 3.19531H4.26018C3.67193 3.19531 3.19507 3.67218 3.19507 4.26043V11.7162C3.19507 12.3045 3.67193 12.7813 4.26018 12.7813H9.58576C10.174 12.7813 10.6509 12.3045 10.6509 11.7162V4.26043C10.6509 3.67218 10.174 3.19531 9.58576 3.19531Z" stroke="#266FA3" stroke-width="2.12897" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M21.3019 3.19531H15.9764C15.3881 3.19531 14.9113 3.67218 14.9113 4.26043V7.45577C14.9113 8.04402 15.3881 8.52089 15.9764 8.52089H21.3019C21.8901 8.52089 22.367 8.04402 22.367 7.45577V4.26043C22.367 3.67218 21.8901 3.19531 21.3019 3.19531Z" stroke="#266FA3" stroke-width="2.12897" stroke-linecap="round" stroke-linejoin="round"/>
@@ -58,8 +59,7 @@
       <span class="nav-label">Dashboard</span>
     </div>
   </a>
-      <a href="Students.html" style="text-decoration:none;">
-
+  <a href="Students.html" style="text-decoration:none;">
     <div class="nav-item" onclick="setActive(this)">
      <svg fill="none" stroke="#266FA3" stroke-width="1.8" viewBox="0 0 24 24">
         <path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/>
@@ -69,7 +69,7 @@
 
       <span class="nav-label">Students</span>
     </div>
-      </a>
+  </a>
  <a href="Digitization.html" style="text-decoration:none;">
     <div class="nav-item " onclick="setActive(this)">
      <svg width="29" height="29" viewBox="0 0 29 29" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -86,7 +86,7 @@
     </div>
 </a>
     <a href="Validation.html" style="text-decoration:none;">
-    <div class="nav-item active" onclick="setActive(this)">
+    <div class="nav-item" onclick="setActive(this)">
       <svg fill="none" stroke="#266FA3" stroke-width="1.8" viewBox="0 0 24 24">
         <polyline points="9 11 12 14 22 4"/>
         <path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/>
@@ -94,7 +94,7 @@
       <span class="nav-label">Validation</span>
     </div>
     </a>
-    <a href="MatriculeConflicts.html" style="text-decoration:none;">
+<a href="MatriculeConflicts.html" style="text-decoration:none;">
     <div class="nav-item" onclick="setActive(this)">
       <svg fill="none" stroke="#266FA3" stroke-width="1.8" viewBox="0 0 24 24">
         <path d="M12 9v4"/>
@@ -103,8 +103,8 @@
       </svg>
       <span class="nav-label">Conflicts</span>
     </div>
-    </a>
-<a href="Statistics.html" style="text-decoration:none;">
+</a>
+<a href="Statistics.html" style="text-decoration:none; ">
     <div class="nav-item" onclick="setActive(this)">
       <svg fill="none" stroke="#266FA3" stroke-width="1.8" viewBox="0 0 24 24">
         <line x1="18" y1="20" x2="18" y2="10"/>
@@ -113,7 +113,7 @@
       </svg>
       <span class="nav-label">Statistics</span>
     </div>
-    </a>
+</a>
 <a href="Database.html" style="text-decoration:none;">
     <div class="nav-item" onclick="setActive(this)">
       <svg fill="none" stroke="#266FA3" stroke-width="1.8" viewBox="0 0 24 24">
@@ -123,7 +123,7 @@
       </svg>
       <span class="nav-label">Database</span>
     </div>
-    </a>
+</a>
     <div class="sidebar-spacer"></div>
     <div class="sidebar-user">
       <div class="sidebar-avatar">AD</div>
@@ -131,15 +131,10 @@
         <div class="sidebar-user-name">Admin User</div>
         <div class="sidebar-user-role">Administrator</div>
       </div>
-      <div class="sidebar-settings-btn">
-        <svg xmlns="http://www.w3.org/2000/svg" height="18px" viewBox="0 -960 960 960" width="18px" fill="#266FA3">
-          <path d="m370-80-16-128q-13-5-24.5-12T307-235l-119 50L78-375l103-78q-1-7-1-13.5v-27q0-6.5 1-13.5L78-585l110-190 119 50q11-8 23-15t24-12l16-128h220l16 128q13 5 24.5 12t22.5 15l119-50 110 190-103 78q1 7 1 13.5v27q0 6.5-2 13.5l103 78-110 190-118-50q-11 8-23 15t-24 12L590-80H370Zm70-80h79l14-106q31-8 57.5-23.5T639-327l99 41 39-68-86-65q5-14 7-29.5t2-31.5q0-16-2-31.5t-7-29.5l86-65-39-68-99 42q-22-23-48.5-38.5T533-694l-13-106h-79l-14 106q-31 8-57.5 23.5T321-633l-99-41-39 68 86 64q-5 15-7 30t-2 32q0 16 2 31t7 30l-86 65 39 68 99-42q22 23 48.5 38.5T427-266l13 106Zm42-180q58 0 99-41t41-99q0-58-41-99t-99-41q-59 0-99.5 41T342-480q0 58 40.5 99t99.5 41Zm-2-140Z"/>
-        </svg>
-      </div>
     </div>
   </div>
 
-  <!-- -- MAIN -- -->
+  <!-- MAIN -->
   <div class="main">
 
     <!-- Header -->
@@ -301,5 +296,104 @@
 
 <script src="../Js/apiClient.js"></script>
 <script src="../Js/Validation.js"></script>
+<script>
+(function setupSidebar(){
+  var map = {
+    'dashboard.html':'dashboard.html',
+    'students.html':'students.html',
+    'digitization.html':'digitization.html',
+    'validation.html':'validation.html',
+    'matriculeconflicts.html':'matriculeconflicts.html',
+    'samematriculeconflicts.html':'matriculeconflicts.html',
+    'statistics.html':'statistics.html',
+    'database.html':'database.html'
+  };
+
+  function readPref(key){
+    try { return localStorage.getItem(key); } catch (e) { return null; }
+  }
+
+  function writePref(key, value){
+    try { localStorage.setItem(key, value); } catch (e) {}
+  }
+
+  function syncActive(){
+    var file = (location.pathname.split('/').pop() || 'Dashboard.html').toLowerCase();
+    var expected = map[file] || file;
+    document.querySelectorAll('.sidebar a[href] .nav-item').forEach(function(item){ item.classList.remove('active'); });
+    document.querySelectorAll('.sidebar a[href]').forEach(function(a){
+      var href = (a.getAttribute('href') || '').split('?')[0].toLowerCase();
+      var normalizedHref = href.replace(/^\.\//, '').replace(/^\.\.\//, '');
+      if(normalizedHref === expected || normalizedHref.endsWith('/' + expected)){
+        var item = a.querySelector('.nav-item');
+        if(item){ item.classList.add('active'); }
+      }
+    });
+  }
+
+  function applyAutoCollapse(){
+    var sidebar = document.getElementById('sidebar');
+    if(!sidebar) return;
+    var pref = readPref('sidebarCollapsed');
+    if(pref === '1') sidebar.classList.add('collapsed');
+    else sidebar.classList.remove('collapsed');
+  }
+
+  
+  window.__toggleSidebar = function(ev){
+    if(ev){
+      if(ev.preventDefault) ev.preventDefault();
+      if(ev.stopPropagation) ev.stopPropagation();
+    }
+    var sidebar = document.getElementById('sidebar');
+    if(!sidebar) return false;
+    sidebar.classList.toggle('collapsed');
+    writePref('sidebarCollapsed', sidebar.classList.contains('collapsed') ? '1' : '0');
+    return false;
+  };
+
+  var btn = document.getElementById('collapseBtn');
+  var sidebar = document.getElementById('sidebar');
+
+  if(btn && sidebar && !btn.dataset.bound){
+    btn.dataset.bound = '1';
+    btn.addEventListener('click', function(){
+      sidebar.classList.toggle('collapsed');
+      writePref('sidebarCollapsed', sidebar.classList.contains('collapsed') ? '1' : '0');
+    });
+  }
+
+  if(sidebar){
+    var logoRow = sidebar.querySelector('.sidebar-logo');
+    if(logoRow && !logoRow.dataset.boundOpen){
+      logoRow.dataset.boundOpen = '1';
+      logoRow.addEventListener('click', function(ev){
+        var collapseBtn = document.getElementById('collapseBtn');
+        if(collapseBtn && (ev.target === collapseBtn || collapseBtn.contains(ev.target))){
+          return;
+        }
+        if(sidebar.classList.contains('collapsed')){
+          sidebar.classList.remove('collapsed');
+          writePref('sidebarCollapsed', '0');
+        }
+      });
+    }
+  }
+
+  syncActive();
+  applyAutoCollapse();
+})();
+</script>
 </body>
 </html>
+
+
+
+
+
+
+
+
+
+
+

@@ -547,6 +547,7 @@ def _find_or_create_inscription_periode(
     periode_id: int,
     groupe_id: int,
     moy: float | None,
+    rank: int | None,
 ) -> InscriptionPeriode:
     item = (
         db.query(InscriptionPeriode)
@@ -559,6 +560,7 @@ def _find_or_create_inscription_periode(
     if item:
         item.groupe_id = groupe_id
         item.moy = moy
+        item.rank_periode = rank
         db.flush()
         return item
 
@@ -567,6 +569,7 @@ def _find_or_create_inscription_periode(
         periodepgm_id=periode_id,
         groupe_id=groupe_id,
         moy=moy,
+        rank_periode=rank,
     )
     try:
         with db.begin_nested():
@@ -585,6 +588,7 @@ def _find_or_create_inscription_periode(
         if existing is not None:
             existing.groupe_id = groupe_id
             existing.moy = moy
+            existing.rank_periode = rank
             db.flush()
             return existing
         raise
@@ -802,6 +806,8 @@ class StudentPersistPayload:
     note_de_stage: float | None
     s1_moy: float | None
     s2_moy: float | None
+    s1_rank: int | None
+    s2_rank: int | None
     modules: list[dict[str, Any]]
 
 
@@ -864,6 +870,8 @@ def _extract_students(record: dict[str, Any]) -> list[StudentPersistPayload]:
                     note_de_stage=_to_float(_first_non_empty(edited.get("stage"), edited.get("noteDeStage"))),
                     s1_moy=_to_float(_first_non_empty(edited.get("avg_s1"), summary.get("semestre1_moyenne"))),
                     s2_moy=_to_float(_first_non_empty(edited.get("avg_s2"), summary.get("semestre2_moyenne"))),
+                    s1_rank=_to_int(_first_non_empty(edited.get("rank_s1"), summary.get("semestre1_rang"))),
+                    s2_rank=_to_int(_first_non_empty(edited.get("rank_s2"), summary.get("semestre2_rang"))),
                     modules=modules,
                 )
             )
@@ -889,6 +897,24 @@ def _extract_students(record: dict[str, Any]) -> list[StudentPersistPayload]:
                         note_de_stage=_to_float(_first_non_empty(student.get("stage"), student.get("noteDeStage"))),
                         s1_moy=_to_float(_first_non_empty(student.get("avg_s1"), moyenne.get("S1"), moyenne.get("s1"))),
                         s2_moy=_to_float(_first_non_empty(student.get("avg_s2"), moyenne.get("S2"), moyenne.get("s2"))),
+                        s1_rank=_to_int(
+                            _first_non_empty(
+                                student.get("rank_s1"),
+                                rang.get("S1"),
+                                rang.get("s1"),
+                                rang.get("semestre1"),
+                                student.get("semestre1_rang"),
+                            )
+                        ),
+                        s2_rank=_to_int(
+                            _first_non_empty(
+                                student.get("rank_s2"),
+                                rang.get("S2"),
+                                rang.get("s2"),
+                                rang.get("semestre2"),
+                                student.get("semestre2_rang"),
+                            )
+                        ),
                         modules=student.get("modules") or [],
                     )
                 )
@@ -1242,6 +1268,7 @@ def persist_validation_record(db: Session, payload: dict[str, Any]) -> dict[str,
             periode_id=periode_s1.id,
             groupe_id=group.id,
             moy=item.s1_moy,
+            rank=item.s1_rank,
         )
         inscription_periode_s2 = _find_or_create_inscription_periode(
             db,
@@ -1249,6 +1276,7 @@ def persist_validation_record(db: Session, payload: dict[str, Any]) -> dict[str,
             periode_id=periode_s2.id,
             groupe_id=group.id,
             moy=item.s2_moy,
+            rank=item.s2_rank,
         )
 
         student_resultats: list[dict[str, Any]] = []
