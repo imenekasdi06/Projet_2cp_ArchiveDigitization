@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import importlib
 import os
 import re
 import threading
@@ -12,7 +13,7 @@ from typing import Any
 logger = logging.getLogger(__name__)
 
 try:
-    from paddleocr import PaddleOCR
+    PaddleOCR = importlib.import_module("paddleocr").PaddleOCR
 except Exception:  # pragma: no cover - optional runtime dependency
     PaddleOCR = None
 
