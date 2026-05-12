@@ -1,6 +1,12 @@
-from dotenv import load_dotenv
 import os
 from pathlib import Path
+
+# Make python-dotenv optional so the application can run without installing it
+try:
+    from dotenv import load_dotenv  # type: ignore
+except Exception:
+    def load_dotenv(_=None):
+        return
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 ENV_FILE = PROJECT_ROOT / 'env.env'
