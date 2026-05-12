@@ -16,6 +16,7 @@
   var listElement = document.getElementById('recentDocumentsList');
   var fileInput = document.getElementById('fileInput');
   var dropZone = document.querySelector('.drop-zone');
+  var fileLayoutTypeSelect = document.getElementById('fileLayoutType');
 
   var progressIntervals = {};
   var recoveryIntervalId = null;
@@ -1092,6 +1093,7 @@
   }
 
   async function uploadWithBackend(uploadItems) {
+    var fileLayoutType = getSelectedFileLayoutType();
     var responses = await Promise.all(uploadItems.map(async function (uploadItem) {
       var operationId = 'op_' + uploadItem.doc.id + '_' + Date.now();
       setDocumentState(uploadItem.doc.id, { operationId: operationId });
@@ -1102,7 +1104,7 @@
         response = await runExtractionRequestWithRetries(
           function (attempt, maxAttempts) {
             return withTimeout(
-              api.extractPdf(uploadItem.file, operationId),
+              api.extractPdf(uploadItem.file, operationId, fileLayoutType),
               EXTRACTION_TIMEOUT_MS,
               'Extraction is taking too long (attempt ' + attempt + '/' + maxAttempts + ').'
             );
@@ -1534,6 +1536,12 @@
   }
 
   async function processSelectedFiles(files) {
+    var fileLayoutType = getSelectedFileLayoutType();
+    if (!fileLayoutType) {
+      showToast('Please choose the file type before uploading.', 'error');
+      return;
+    }
+
     var validFiles = validateFiles(files);
     if (!validFiles.length) {
       return;
@@ -1794,6 +1802,17 @@
         processSelectedFiles(event.dataTransfer.files);
       });
     }
+  }
+
+  function getSelectedFileLayoutType() {
+    if (!fileLayoutTypeSelect) {
+      return 'multi_student_page';
+    }
+    var value = String(fileLayoutTypeSelect.value || '').trim();
+    if (value === 'single_student_page' || value === 'multi_student_page') {
+      return value;
+    }
+    return '';
   }
 
   function setupActions() {

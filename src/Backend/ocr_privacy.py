@@ -498,12 +498,21 @@ def _save_temp_candidate(canvas: Image.Image) -> Path:
     return tmp_path
 
 
-def _normalize_orientation(raw_image_path: str | Path) -> str:
+def _normalize_orientation(raw_image_path: str | Path, *, use_ocr: bool = True) -> str:
     image_path = Path(raw_image_path)
     output_path = image_path.with_name(f"{image_path.stem}_prepared.png")
 
     with Image.open(image_path) as img:
         base = img.convert("RGB")
+        if not use_ocr:
+            # Fast path when layout is explicitly selected by user:
+            # avoid OCR-based orientation scoring entirely.
+            canvas = base
+            if canvas.height > canvas.width:
+                canvas = canvas.rotate(90, expand=True)
+            canvas.save(output_path, "PNG")
+            return str(output_path)
+
         candidates = [
             (0, base),
             (90, base.rotate(90, expand=True)),
@@ -538,10 +547,19 @@ def _normalize_orientation(raw_image_path: str | Path) -> str:
         return str(output_path)
 
 
+def _forced_single_student_top_band(width: int, height: int) -> tuple[int, int, int, int]:
+    left = int(width * 0.05)
+    right = int(width * 0.62)
+    top = int(height * 0.14)
+    bottom = int(height * 0.21)
+    return (left, top, right, bottom)
+
+
 def prepare_page_for_gemini(
     raw_image_path: str | Path,
     page_type: str | None = None,
     target_canvas_size: tuple[int, int] | None = None,
+    file_layout_type: str | None = None,
 ) -> dict[str, str]:
     image_path = Path(raw_image_path)
     if not image_path.exists():
@@ -550,11 +568,13 @@ def prepare_page_for_gemini(
             "masked_image_path": str(image_path),
         }
 
-    prepared_image_path = Path(_normalize_orientation(image_path))
+    effective_layout_type = str(file_layout_type or "").strip().lower()
+    explicit_layout_mode = effective_layout_type in {"single_student_page", "multi_student_page"}
+    prepared_image_path = Path(_normalize_orientation(image_path, use_ocr=not explicit_layout_mode))
     output_path = image_path.with_name(f"{image_path.stem}_gemini_masked.jpg")
     with Image.open(prepared_image_path) as img:
         canvas = img.convert("RGB")
-        detected_page_type = page_type or _infer_page_kind_strict(prepared_image_path)
+        detected_page_type = "student" if explicit_layout_mode else (page_type or _infer_page_kind_strict(prepared_image_path))
         if detected_page_type == "table_de_matieres":
             canvas = _pad_to_canvas(canvas, target_canvas_size)
             canvas = _resize_for_gemini(canvas)
@@ -566,19 +586,24 @@ def prepare_page_for_gemini(
             }
 
         draw = ImageDraw.Draw(canvas)
-        trait_x = _detect_asterisk_column_x(prepared_image_path)
-        if trait_x is None:
-            mask_left = 0
-        elif _has_letters_left_of_separator(prepared_image_path, trait_x) or _left_region_is_dense(prepared_image_path, trait_x):
-            mask_left = 0
+
+        if effective_layout_type == "single_student_page":
+            draw.rectangle(_forced_single_student_top_band(canvas.width, canvas.height), fill="black")
         else:
-            mask_left = min(canvas.width - 1, trait_x + max(4, int(canvas.width * 0.005)))
-        if mask_left == 0:
-            mask_width = min(canvas.width, max(240, min(360, int(canvas.width * 0.16))))
-        else:
-            mask_width = min(canvas.width - mask_left, max(90, min(160, int(canvas.width * 0.065))))
-        if mask_left < canvas.width and mask_width > 0:
-            draw.rectangle((mask_left, 0, min(canvas.width, mask_left + mask_width), canvas.height), fill="black")
+            # Default and explicit multi-student mode keep historical vertical anonymization.
+            trait_x = _detect_asterisk_column_x(prepared_image_path)
+            if trait_x is None:
+                mask_left = 0
+            elif _has_letters_left_of_separator(prepared_image_path, trait_x) or _left_region_is_dense(prepared_image_path, trait_x):
+                mask_left = 0
+            else:
+                mask_left = min(canvas.width - 1, trait_x + max(4, int(canvas.width * 0.005)))
+            if mask_left == 0:
+                mask_width = min(canvas.width, max(240, min(360, int(canvas.width * 0.16))))
+            else:
+                mask_width = min(canvas.width - mask_left, max(90, min(160, int(canvas.width * 0.065))))
+            if mask_left < canvas.width and mask_width > 0:
+                draw.rectangle((mask_left, 0, min(canvas.width, mask_left + mask_width), canvas.height), fill="black")
         canvas = _pad_to_canvas(canvas, target_canvas_size)
         canvas = _resize_for_gemini(canvas)
         canvas.save(output_path, "JPEG", quality=82, optimize=False)

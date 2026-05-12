@@ -57,11 +57,14 @@
     return this._request('/health');
   };
 
-  ApiClient.prototype.extractPdf = async function (file, operationId) {
+  ApiClient.prototype.extractPdf = async function (file, operationId, fileLayoutType) {
     var formData = new FormData();
     formData.append('file', file);
     if (operationId) {
       formData.append('operation_id', operationId);
+    }
+    if (fileLayoutType) {
+      formData.append('file_layout_type', fileLayoutType);
     }
 
     return this._request('/extract/pdf', {
@@ -70,7 +73,7 @@
     });
   };
 
-  ApiClient.prototype.extractPdfs = async function (files, operationId) {
+  ApiClient.prototype.extractPdfs = async function (files, operationId, fileLayoutType) {
     var formData = new FormData();
 
     files.forEach(function (file) {
@@ -78,6 +81,9 @@
     });
     if (operationId) {
       formData.append('operation_id', operationId);
+    }
+    if (fileLayoutType) {
+      formData.append('file_layout_type', fileLayoutType);
     }
 
     return this._request('/extract/pdfs', {

@@ -777,6 +777,7 @@ def extract_pdf_with_page_mapping(
     max_retries_per_page: int = DEFAULT_MAX_RETRIES_PER_PAGE,
     progress_callback: Callable[[dict[str, Any]], None] | None = None,
     cancel_check: Callable[[], bool] | None = None,
+    file_layout_type: str | None = None,
 ) -> dict[str, Any]:
     pdf_path = Path(file_path)
     if not pdf_path.exists():
@@ -824,7 +825,11 @@ def extract_pdf_with_page_mapping(
                 raise ExtractionCancelledError("Extraction was cancelled by user request")
 
             logger.info("Processing page %s/%s for %s", page_number, len(page_images), pdf_path.name)
-            prepared_page = prepare_page_for_gemini(image_path, target_canvas_size=common_canvas_size)
+            prepared_page = prepare_page_for_gemini(
+                image_path,
+                target_canvas_size=common_canvas_size,
+                file_layout_type=file_layout_type,
+            )
             prepared_image_path = Path(prepared_page["prepared_image_path"])
             ai_image_path = Path(prepared_page["masked_image_path"])
             if preprocess_only:
@@ -846,7 +851,11 @@ def extract_pdf_with_page_mapping(
                     max_retries=max_retries_per_page,
                     cancel_check=cancel_check,
                 )
-                if extraction.get("status") == "ok" and extraction.get("result"):
+                if (
+                    extraction.get("status") == "ok"
+                    and extraction.get("result")
+                    and str(file_layout_type or "").strip().lower() not in {"single_student_page", "multi_student_page"}
+                ):
                     extraction["result"] = merge_local_name_ocr(extraction.get("result"), prepared_image_path)
             logger.info(
                 "Page %s/%s status=%s attempts=%s",
@@ -980,6 +989,7 @@ async def extract_pdf_with_page_mapping_async(
     max_retries_per_page: int = DEFAULT_MAX_RETRIES_PER_PAGE,
     progress_callback: Callable[[dict[str, Any]], None] | None = None,
     cancel_check: Callable[[], bool] | None = None,
+    file_layout_type: str | None = None,
 ) -> dict[str, Any]:
     return await asyncio.to_thread(
         extract_pdf_with_page_mapping,
@@ -990,4 +1000,5 @@ async def extract_pdf_with_page_mapping_async(
         max_retries_per_page=max_retries_per_page,
         progress_callback=progress_callback,
         cancel_check=cancel_check,
+        file_layout_type=file_layout_type,
     )
