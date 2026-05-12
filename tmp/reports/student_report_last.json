@@ -9,74 +9,74 @@
     {
       "module": "METHO D'ANALYSE",
       "coef_s1": "2",
-      "note_s1": "11.2",
+      "note_s1": "12.3",
       "coef_s2": "",
       "note_s2": "",
-      "average": "11.2"
+      "average": "12.3"
     },
     {
       "module": "ANGLAIS",
       "coef_s1": "1",
-      "note_s1": "11.5",
+      "note_s1": "11",
       "coef_s2": "",
       "note_s2": "",
-      "average": "11.5"
+      "average": "11"
     },
     {
       "module": "BASES DE DONNEES",
       "coef_s1": "1",
-      "note_s1": "9.5",
+      "note_s1": "12.25",
       "coef_s2": "",
       "note_s2": "",
-      "average": "9.5"
+      "average": "12.25"
     },
     {
       "module": "GESTION",
       "coef_s1": "1",
-      "note_s1": "7.45",
+      "note_s1": "11.75",
       "coef_s2": "",
       "note_s2": "",
-      "average": "7.45"
+      "average": "11.75"
     },
     {
       "module": "RECH OPERATIONNELLE",
       "coef_s1": "1",
-      "note_s1": "13",
+      "note_s1": "8",
       "coef_s2": "",
       "note_s2": "",
-      "average": "13"
+      "average": "8"
     },
     {
       "module": "STATISTIQUES",
       "coef_s1": "1",
-      "note_s1": "10.57",
+      "note_s1": "9.12",
       "coef_s2": "",
       "note_s2": "",
-      "average": "10.57"
+      "average": "9.12"
     },
     {
       "module": "SYSTEME EXPLOIT",
       "coef_s1": "1",
-      "note_s1": "12",
+      "note_s1": "8.8",
       "coef_s2": "",
       "note_s2": "",
-      "average": "12"
+      "average": "8.8"
     },
     {
       "module": "TELETRAITEMENT",
       "coef_s1": "1",
-      "note_s1": "9.46",
+      "note_s1": "9.75",
       "coef_s2": "",
       "note_s2": "",
-      "average": "9.46"
+      "average": "9.75"
     }
   ],
   "summary_rows": [
     {
       "label": "Semester 1",
-      "average": "10.32",
+      "average": "10.61",
       "rank": "",
-      "remarks": "Note de stage: 12 | Decision finale: diplome"
+      "remarks": "Note de stage: 5 | Decision finale: diplome"
     },
     {
       "label": "Semester 2",
@@ -86,8 +86,8 @@
     },
     {
       "label": "GENERAL",
-      "average": "10.32",
-      "rank": "26",
+      "average": "10.61",
+      "rank": "21",
       "remarks": ""
     }
   ],
@@ -95,11 +95,11 @@
   "table_headers": [
     [
       "Last Name:",
-      "ABAIDI",
+      "AFIRI",
       "First Name:",
-      "MED SALAH",
+      "YOUCEF",
       "Matricule:",
-      "78/1001"
+      "78/1003"
     ],
     [
       "",
@@ -135,66 +135,66 @@
     [
       "METHO D'ANALYSE",
       "2",
-      "11.2",
+      "12.3",
       "",
       "",
-      "11.2"
+      "12.3"
     ],
     [
       "ANGLAIS",
       "1",
-      "11.5",
+      "11",
       "",
       "",
-      "11.5"
+      "11"
     ],
     [
       "BASES DE DONNEES",
       "1",
-      "9.5",
+      "12.25",
       "",
       "",
-      "9.5"
+      "12.25"
     ],
     [
       "GESTION",
       "1",
-      "7.45",
+      "11.75",
       "",
       "",
-      "7.45"
+      "11.75"
     ],
     [
       "RECH OPERATIONNELLE",
       "1",
-      "13",
+      "8",
       "",
       "",
-      "13"
+      "8"
     ],
     [
       "STATISTIQUES",
       "1",
-      "10.57",
+      "9.12",
       "",
       "",
-      "10.57"
+      "9.12"
     ],
     [
       "SYSTEME EXPLOIT",
       "1",
-      "12",
+      "8.8",
       "",
       "",
-      "12"
+      "8.8"
     ],
     [
       "TELETRAITEMENT",
       "1",
-      "9.46",
+      "9.75",
       "",
       "",
-      "9.46"
+      "9.75"
     ]
   ],
   "summary_table_snapshot": [
@@ -208,9 +208,9 @@
     [
       "SUMMARY",
       "Semester 1",
-      "10.32",
+      "10.61",
       "",
-      "Note de stage: 12 | Decision finale: diplome"
+      "Note de stage: 5 | Decision finale: diplome"
     ],
     [
       "",
@@ -222,10 +222,10 @@
     [
       "",
       "GENERAL",
-      "10.32",
-      "26",
+      "10.61",
+      "21",
       ""
     ]
   ],
-  "remarks": 12.0
+  "remarks": 5.0
 }

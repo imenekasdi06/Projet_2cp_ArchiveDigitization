@@ -340,6 +340,19 @@ function saveAdd(type) {
 
 function saveEdit(type, itemId) {
   var payload = buildPayload(type);
+  var existing = findItem(type, itemId);
+  if (existing) {
+    if (!payload.code) payload.code = String(existing.code || '').trim().toUpperCase();
+    if (!payload.title) payload.title = String(existing.title || '').trim();
+    if (type === 'spec') {
+      if (typeof payload.doctorat !== 'boolean') payload.doctorat = !!existing.doctorat;
+    } else {
+      if (!Number.isFinite(payload.coefficient) || payload.coefficient <= 0) {
+        var fallbackCoef = Number(existing.coefficient);
+        payload.coefficient = Number.isFinite(fallbackCoef) ? fallbackCoef : 0;
+      }
+    }
+  }
   var safeId = encodeURIComponent(String(itemId || '').trim());
   var endpoint = type === 'spec'
     ? '/database/programmes/' + safeId
