@@ -1,0 +1,215 @@
+{
+  "selected_academic_year": "1983-1984",
+  "periods_count": 2,
+  "modules_counts": [
+    2,
+    5
+  ],
+  "subject_rows_preview": [
+    {
+      "module": "BASES DE DONNEES",
+      "coef_s1": "1",
+      "note_s1": "11.5",
+      "coef_s2": "",
+      "note_s2": "",
+      "average": "11.5"
+    },
+    {
+      "module": "TELETRAITEMENT",
+      "coef_s1": "1",
+      "note_s1": "8.75",
+      "coef_s2": "",
+      "note_s2": "",
+      "average": "8.75"
+    },
+    {
+      "module": "EXPOSE",
+      "coef_s1": "",
+      "note_s1": "",
+      "coef_s2": "3",
+      "note_s2": "16",
+      "average": "16"
+    },
+    {
+      "module": "GESTION",
+      "coef_s1": "",
+      "note_s1": "",
+      "coef_s2": "2",
+      "note_s2": "10",
+      "average": "10"
+    },
+    {
+      "module": "ORGANISATION",
+      "coef_s1": "",
+      "note_s1": "",
+      "coef_s2": "2",
+      "note_s2": "16.4",
+      "average": "16.4"
+    },
+    {
+      "module": "RECH.OPERATIONNELLE",
+      "coef_s1": "",
+      "note_s1": "",
+      "coef_s2": "1",
+      "note_s2": "11",
+      "average": "11"
+    },
+    {
+      "module": "STATISTIQUES",
+      "coef_s1": "",
+      "note_s1": "",
+      "coef_s2": "2",
+      "note_s2": "10.75",
+      "average": "10.75"
+    }
+  ],
+  "summary_rows": [
+    {
+      "label": "Semester 1",
+      "average": "10.12",
+      "rank": "",
+      "remarks": "Note de stage: 12.05 | Decision finale: admis"
+    },
+    {
+      "label": "Semester 2",
+      "average": "13.33",
+      "rank": "",
+      "remarks": ""
+    },
+    {
+      "label": "GENERAL",
+      "average": "12.05",
+      "rank": "8",
+      "remarks": ""
+    }
+  ],
+  "tables_count": 3,
+  "table_headers": [
+    [
+      "Last Name:",
+      "ABDELAZIZ",
+      "First Name:",
+      "MOHAMED",
+      "Matricule:",
+      "81/0217"
+    ],
+    [
+      "",
+      "",
+      "AVERAGE",
+      "RANK",
+      ""
+    ],
+    [
+      "SUBJECTS",
+      "SEMESTER 1",
+      "SEMESTER 2",
+      "AVERAGE"
+    ]
+  ],
+  "subject_table_index": 2,
+  "summary_table_index": 1,
+  "subject_table_snapshot": [
+    [
+      "SUBJECTS",
+      "SEMESTER 1",
+      "SEMESTER 2",
+      "AVERAGE"
+    ],
+    [
+      "",
+      "Coef.",
+      "Note",
+      "Coef.",
+      "Note",
+      ""
+    ],
+    [
+      "BASES DE DONNEES",
+      "1",
+      "11.5",
+      "",
+      "",
+      "11.5"
+    ],
+    [
+      "TELETRAITEMENT",
+      "1",
+      "8.75",
+      "",
+      "",
+      "8.75"
+    ],
+    [
+      "EXPOSE",
+      "",
+      "",
+      "3",
+      "16",
+      "16"
+    ],
+    [
+      "GESTION",
+      "",
+      "",
+      "2",
+      "10",
+      "10"
+    ],
+    [
+      "ORGANISATION",
+      "",
+      "",
+      "2",
+      "16.4",
+      "16.4"
+    ],
+    [
+      "RECH.OPERATIONNELLE",
+      "",
+      "",
+      "1",
+      "11",
+      "11"
+    ],
+    [
+      "STATISTIQUES",
+      "",
+      "",
+      "2",
+      "10.75",
+      "10.75"
+    ]
+  ],
+  "summary_table_snapshot": [
+    [
+      "",
+      "",
+      "AVERAGE",
+      "RANK",
+      ""
+    ],
+    [
+      "SUMMARY",
+      "Semester 1",
+      "10.12",
+      "",
+      "Note de stage: 12.05 | Decision finale: admis"
+    ],
+    [
+      "",
+      "Semester 2",
+      "13.33",
+      "",
+      ""
+    ],
+    [
+      "",
+      "GENERAL",
+      "12.05",
+      "8",
+      ""
+    ]
+  ],
+  "remarks": 12.05
+}

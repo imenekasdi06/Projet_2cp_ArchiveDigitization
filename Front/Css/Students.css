@@ -770,7 +770,7 @@ color: rgba(72, 93, 114, 1);
     font-size: 15px;
     font-weight: 700;
     padding: 0 18px;
-    display: inline-flex;
+    display: none; /* hidden until a profile is loaded */
     align-items: center;
     gap: 10px;
     box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2);

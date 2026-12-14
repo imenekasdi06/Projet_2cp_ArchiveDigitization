@@ -18,7 +18,7 @@ from uuid import UUID, uuid4
 
 from fastapi import Body, FastAPI, File, Form, HTTPException, Query, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import RedirectResponse, Response
+from fastapi.responses import RedirectResponse, Response, FileResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy import MetaData, Table, and_, delete as sa_delete, func, inspect, text, or_
@@ -67,6 +67,7 @@ from src.services.excel_export_service import (
     export_notes_s1_excel,
     export_notes_s2_excel,
 )
+from src.services.student_report_service import build_student_report_docx, build_student_report_pdf
 from src.services.validation_db_integration import persist_validation_record, purge_validation_record
 
 
@@ -292,6 +293,36 @@ def _format_academic_year(annee_univ: AnneeUniversitaire | None) -> str:
     return label or "N/A"
 
 
+def _normalize_text_for_match(value: str | None) -> str:
+    raw = str(value or "").strip().lower()
+    if not raw:
+        return ""
+    normalized = unicodedata.normalize("NFKD", raw)
+    return "".join(ch for ch in normalized if not unicodedata.combining(ch))
+
+
+def _extract_level_from_inscription(inscription: Inscription) -> int | None:
+    if inscription.niveau is not None:
+        try:
+            return int(inscription.niveau)
+        except (TypeError, ValueError):
+            return None
+
+    formation = inscription.formation
+    annee_univ = formation.annee_universitaire if formation else None
+    if annee_univ is None:
+        return None
+
+    label = str(annee_univ.annee or "").strip()
+    match = re.search(r"(\d+)", label)
+    if match:
+        try:
+            return int(match.group(1))
+        except (TypeError, ValueError):
+            return None
+    return None
+
+
 def _build_student_profile(student: Etudiant, academic_year: str | None = None) -> dict[str, Any]:
     valid_inscriptions: list[Inscription] = []
     for inscription in student.inscriptions or []:
@@ -307,7 +338,7 @@ def _build_student_profile(student: Etudiant, academic_year: str | None = None) 
         )
     )
 
-    admitted_end_years: list[int] = []
+    graduate_year_candidates: list[int] = []
     year_candidates: list[dict[str, Any]] = []
     selected_by_year: dict[str, Inscription] = {}
 
@@ -327,8 +358,24 @@ def _build_student_profile(student: Etudiant, academic_year: str | None = None) 
         )
         selected_by_year[year_label] = inscription
 
-        if annee_univ.date_fin and _normalize_decision(inscription.decisionJury) == "admis":
-            admitted_end_years.append(int(annee_univ.date_fin.year))
+        decision_norm = _normalize_text_for_match(inscription.decisionJury)
+        level = _extract_level_from_inscription(inscription)
+
+        graduate_year = None
+        if annee_univ.date_fin:
+            graduate_year = int(annee_univ.date_fin.year)
+        elif annee_univ.date_debut:
+            graduate_year = int(annee_univ.date_debut.year)
+        else:
+            match = re.search(r"(\d{4})", year_label)
+            if match:
+                graduate_year = int(match.group(1))
+
+        if graduate_year is not None:
+            if "diplome" in decision_norm:
+                graduate_year_candidates.append(graduate_year)
+            elif level == 4 and "admis" in decision_norm:
+                graduate_year_candidates.append(graduate_year)
 
     seen_years: set[str] = set()
     sorted_years = sorted(
@@ -421,12 +468,18 @@ def _build_student_profile(student: Etudiant, academic_year: str | None = None) 
 
     periods.sort(key=lambda item: (int(item["order"]), str(item["label"])))
 
-    graduation_year = _compute_graduation_year_from_admitted_end_years(admitted_end_years)
-    graduation_status = (
-        "Graduated"
-        if graduation_year != "N/A"
-        else "Not Graduated (requires at least 4 admitted years)"
-    )
+    graduation_year = str(max(graduate_year_candidates)) if graduate_year_candidates else "N/A"
+    graduation_status = "Graduated" if graduate_year_candidates else "Not Graduated"
+
+    # Derive semester averages for legacy template keys
+    moyenne_s1 = None
+    moyenne_s2 = None
+    for p in periods:
+        lbl = str(p.get("label") or "").strip().lower()
+        if "1" in lbl or lbl.startswith("s1"):
+            moyenne_s1 = float(p.get("average")) if p.get("average") is not None else None
+        if "2" in lbl or lbl.startswith("s2"):
+            moyenne_s2 = float(p.get("average")) if p.get("average") is not None else None
 
     return {
         "student_id": str(student.id),
@@ -443,6 +496,13 @@ def _build_student_profile(student: Etudiant, academic_year: str | None = None) 
         "jury_decision": jury_decision,
         "yearly_average": yearly_average,
         "yearly_rank": yearly_rank,
+        # Backwards-compatible summary keys expected by the DOCX template
+        "moyenne_s1": moyenne_s1,
+        "moyenne_s2": moyenne_s2,
+        "moyenne_general": yearly_average,
+        "rank_s1": None,
+        "rank_s2": None,
+        "rank_general": yearly_rank,
         "note_de_stage": note_de_stage,
         "retake": retake,
         "periods": periods,
@@ -2149,6 +2209,10 @@ async def dashboard_overview() -> dict[str, Any]:
     male_pct = round((male_count / denom) * 100, 2)
     female_pct = round((female_count / denom) * 100, 2)
 
+    documents_count = 0
+    if COMPLETED_EXTRACTIONS_ROOT.exists():
+        documents_count = sum(1 for _ in COMPLETED_EXTRACTIONS_ROOT.glob("*.json"))
+
     return {
         "kpis": {
             "students_count": students_count,
@@ -2160,6 +2224,7 @@ async def dashboard_overview() -> dict[str, Any]:
             "median_grade": round(median_grade, 2),
             "std_deviation": round(std_deviation, 2),
             "promotions_count": sum(1 for value in students_series if value > 0),
+            "documents_count": documents_count,
         },
         "promotion_series": {
             "years": years,
@@ -2403,6 +2468,65 @@ async def get_student_profile(student_id: str, academic_year: str | None = Query
             raise HTTPException(status_code=404, detail="Student not found")
 
         return _build_student_profile(student, academic_year=academic_year)
+
+
+@app.get("/students/{student_id}/report")
+async def get_student_report(student_id: str, academic_year: str | None = Query(default=None)) -> Response:
+    student_uuid = _parse_uuid(student_id)
+    if student_uuid is None:
+        raise HTTPException(status_code=400, detail="student_id must be a valid UUID")
+
+    try:
+        with get_session() as db:
+            student = (
+                db.query(Etudiant)
+                .options(
+                    selectinload(Etudiant.inscriptions).selectinload(Inscription.formation).selectinload(Formation.programme),
+                    selectinload(Etudiant.inscriptions).selectinload(Inscription.formation).selectinload(Formation.annee_universitaire),
+                    selectinload(Etudiant.inscriptions).selectinload(Inscription.groupe),
+                    selectinload(Etudiant.inscriptions)
+                    .selectinload(Inscription.periodes)
+                    .selectinload(InscriptionPeriode.periode_programme),
+                    selectinload(Etudiant.inscriptions)
+                    .selectinload(Inscription.periodes)
+                    .selectinload(InscriptionPeriode.resultats)
+                    .selectinload(Resultat.module)
+                    .selectinload(Module.matiere),
+                )
+                .filter(Etudiant.id == student_uuid)
+                .first()
+            )
+
+            if not student:
+                raise HTTPException(status_code=404, detail="Student not found")
+
+            profile = _build_student_profile(student, academic_year=academic_year)
+
+        try:
+            pdf_bytes = build_student_report_pdf(profile)
+        except RuntimeError as exc:
+            logger.warning("PDF conversion failed, returning DOCX instead: %s", exc)
+            docx_path = build_student_report_docx(profile)
+            return Response(
+                content=docx_path.read_bytes(),
+                media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                headers={
+                    "Content-Disposition": 'attachment; filename="student_report_last.docx"',
+                },
+            )
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.exception("Failed to generate student report: %s", exc)
+        raise HTTPException(status_code=500, detail="Failed to generate report") from exc
+
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": 'attachment; filename="student_report_last.pdf"',
+        },
+    )
 
 
 @app.post("/verify/students/save")

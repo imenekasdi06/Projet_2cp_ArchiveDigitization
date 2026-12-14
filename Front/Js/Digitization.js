@@ -17,6 +17,14 @@
   var fileInput = document.getElementById('fileInput');
   var dropZone = document.querySelector('.drop-zone');
   var fileLayoutTypeSelect = document.getElementById('fileLayoutType');
+  var totalDocsElement = document.getElementById('digitizationTotalDocs');
+  var processedDocsElement = document.getElementById('digitizationProcessedDocs');
+  var pendingDocsElement = document.getElementById('digitizationPendingDocs');
+  var successRateElement = document.getElementById('digitizationSuccessRate');
+  var totalTrendElement = document.getElementById('digitizationTotalTrend');
+  var processedTrendElement = document.getElementById('digitizationProcessedTrend');
+  var pendingTrendElement = document.getElementById('digitizationPendingTrend');
+  var successTrendElement = document.getElementById('digitizationSuccessTrend');
 
   var progressIntervals = {};
   var recoveryIntervalId = null;
@@ -51,6 +59,86 @@
     }
 
     return normalized;
+  }
+
+  function formatCount(value) {
+    var num = Number(value || 0);
+    if (!Number.isFinite(num)) {
+      return '0';
+    }
+    return String(Math.round(num)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  }
+
+  function computeDigitizationStats() {
+    var total = documents.length;
+    var completed = 0;
+    var pending = 0;
+    var processing = 0;
+    var failed = 0;
+    var cancelled = 0;
+
+    documents.forEach(function (doc) {
+      var status = getEffectiveStatus(doc);
+      if (status === 'completed') {
+        completed += 1;
+      } else if (status === 'processing') {
+        processing += 1;
+      } else if (status === 'pending') {
+        pending += 1;
+      } else if (status === 'failed') {
+        failed += 1;
+      } else if (status === 'cancelled') {
+        cancelled += 1;
+      }
+    });
+
+    var pendingTotal = pending + processing;
+    var successRate = total > 0 ? Math.round((completed / total) * 100) : 0;
+
+    return {
+      total: total,
+      processed: completed,
+      pending: pendingTotal,
+      successRate: successRate,
+      completed: completed,
+      processing: processing,
+      failed: failed,
+      cancelled: cancelled,
+    };
+  }
+
+  function updateTrendElement(element, tone, label) {
+    if (!element) {
+      return;
+    }
+
+    element.innerHTML = '<span class="' + tone + '">' + label + '</span> status';
+  }
+
+  function updateDigitizationStats() {
+    var stats = computeDigitizationStats();
+    var trendLabel = backendAvailable ? 'Live' : 'Local';
+
+    if (totalDocsElement) {
+      totalDocsElement.textContent = formatCount(stats.total);
+    }
+
+    if (processedDocsElement) {
+      processedDocsElement.textContent = formatCount(stats.processed);
+    }
+
+    if (pendingDocsElement) {
+      pendingDocsElement.textContent = formatCount(stats.pending);
+    }
+
+    if (successRateElement) {
+      successRateElement.textContent = String(stats.successRate) + '%';
+    }
+
+    updateTrendElement(totalTrendElement, 'trend-up', trendLabel);
+    updateTrendElement(processedTrendElement, stats.processed ? 'trend-up' : 'trend-down', trendLabel);
+    updateTrendElement(pendingTrendElement, stats.pending ? 'trend-down' : 'trend-up', trendLabel);
+    updateTrendElement(successTrendElement, stats.successRate >= 90 ? 'trend-up' : 'trend-down', trendLabel);
   }
 
   function normalizeDocument(raw) {
@@ -470,16 +558,19 @@
 
   function renderDocuments() {
     if (!listElement) {
+      updateDigitizationStats();
       return;
     }
 
     if (!documents.length) {
       listElement.innerHTML = '<div class="doc-row"><div class="doc-empty">No documents yet. Upload a PDF to start extraction.</div></div>';
+      updateDigitizationStats();
       return;
     }
 
     listElement.innerHTML = documents.map(docRowHtml).join('');
     saveDocuments();
+    updateDigitizationStats();
   }
 
   function resolveRecordIdForDocument(doc) {
@@ -1599,6 +1690,7 @@
 
     await hydrateCompletedExtractionsIntoDocuments();
     ensureProgressLoopsForProcessingDocuments();
+    updateDigitizationStats();
   }
 
   async function onActionClick(event) {
