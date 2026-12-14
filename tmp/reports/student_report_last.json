@@ -1,85 +1,93 @@
 {
-  "selected_academic_year": "1983-1984",
+  "selected_academic_year": "1980-1981",
   "periods_count": 2,
   "modules_counts": [
-    2,
-    5
+    8,
+    0
   ],
   "subject_rows_preview": [
     {
-      "module": "BASES DE DONNEES",
-      "coef_s1": "1",
-      "note_s1": "11.5",
+      "module": "METHO D'ANALYSE",
+      "coef_s1": "2",
+      "note_s1": "12.3",
       "coef_s2": "",
       "note_s2": "",
-      "average": "11.5"
+      "average": "12.3"
+    },
+    {
+      "module": "ANGLAIS",
+      "coef_s1": "1",
+      "note_s1": "11",
+      "coef_s2": "",
+      "note_s2": "",
+      "average": "11"
+    },
+    {
+      "module": "BASES DE DONNEES",
+      "coef_s1": "1",
+      "note_s1": "12.25",
+      "coef_s2": "",
+      "note_s2": "",
+      "average": "12.25"
+    },
+    {
+      "module": "GESTION",
+      "coef_s1": "1",
+      "note_s1": "11.75",
+      "coef_s2": "",
+      "note_s2": "",
+      "average": "11.75"
+    },
+    {
+      "module": "RECH OPERATIONNELLE",
+      "coef_s1": "1",
+      "note_s1": "8",
+      "coef_s2": "",
+      "note_s2": "",
+      "average": "8"
+    },
+    {
+      "module": "STATISTIQUES",
+      "coef_s1": "1",
+      "note_s1": "9.12",
+      "coef_s2": "",
+      "note_s2": "",
+      "average": "9.12"
+    },
+    {
+      "module": "SYSTEME EXPLOIT",
+      "coef_s1": "1",
+      "note_s1": "8.8",
+      "coef_s2": "",
+      "note_s2": "",
+      "average": "8.8"
     },
     {
       "module": "TELETRAITEMENT",
       "coef_s1": "1",
-      "note_s1": "8.75",
+      "note_s1": "9.75",
       "coef_s2": "",
       "note_s2": "",
-      "average": "8.75"
-    },
-    {
-      "module": "EXPOSE",
-      "coef_s1": "",
-      "note_s1": "",
-      "coef_s2": "3",
-      "note_s2": "16",
-      "average": "16"
-    },
-    {
-      "module": "GESTION",
-      "coef_s1": "",
-      "note_s1": "",
-      "coef_s2": "2",
-      "note_s2": "10",
-      "average": "10"
-    },
-    {
-      "module": "ORGANISATION",
-      "coef_s1": "",
-      "note_s1": "",
-      "coef_s2": "2",
-      "note_s2": "16.4",
-      "average": "16.4"
-    },
-    {
-      "module": "RECH.OPERATIONNELLE",
-      "coef_s1": "",
-      "note_s1": "",
-      "coef_s2": "1",
-      "note_s2": "11",
-      "average": "11"
-    },
-    {
-      "module": "STATISTIQUES",
-      "coef_s1": "",
-      "note_s1": "",
-      "coef_s2": "2",
-      "note_s2": "10.75",
-      "average": "10.75"
+      "average": "9.75"
     }
   ],
   "summary_rows": [
     {
       "label": "Semester 1",
-      "average": "10.12",
+      "average": "10.61",
       "rank": "",
-      "remarks": "Note de stage: 12.05 | Decision finale: admis"
+      "remarks": "Note de stage: 5 | Decision finale: diplome"
     },
     {
       "label": "Semester 2",
-      "average": "13.33",
+      "average": "",
       "rank": "",
       "remarks": ""
     },
     {
       "label": "GENERAL",
-      "average": "12.05",
-      "rank": "8",
+      "average": "10.61",
+      "rank": "21",
       "remarks": ""
     }
   ],
@@ -87,11 +95,11 @@
   "table_headers": [
     [
       "Last Name:",
-      "ABDELAZIZ",
+      "AFIRI",
       "First Name:",
-      "MOHAMED",
+      "YOUCEF",
       "Matricule:",
-      "81/0217"
+      "78/1003"
     ],
     [
       "",
@@ -125,60 +133,68 @@
       ""
     ],
     [
+      "METHO D'ANALYSE",
+      "2",
+      "12.3",
+      "",
+      "",
+      "12.3"
+    ],
+    [
+      "ANGLAIS",
+      "1",
+      "11",
+      "",
+      "",
+      "11"
+    ],
+    [
       "BASES DE DONNEES",
       "1",
-      "11.5",
+      "12.25",
       "",
       "",
-      "11.5"
+      "12.25"
+    ],
+    [
+      "GESTION",
+      "1",
+      "11.75",
+      "",
+      "",
+      "11.75"
+    ],
+    [
+      "RECH OPERATIONNELLE",
+      "1",
+      "8",
+      "",
+      "",
+      "8"
+    ],
+    [
+      "STATISTIQUES",
+      "1",
+      "9.12",
+      "",
+      "",
+      "9.12"
+    ],
+    [
+      "SYSTEME EXPLOIT",
+      "1",
+      "8.8",
+      "",
+      "",
+      "8.8"
     ],
     [
       "TELETRAITEMENT",
       "1",
-      "8.75",
+      "9.75",
       "",
       "",
-      "8.75"
-    ],
-    [
-      "EXPOSE",
-      "",
-      "",
-      "3",
-      "16",
-      "16"
-    ],
-    [
-      "GESTION",
-      "",
-      "",
-      "2",
-      "10",
-      "10"
-    ],
-    [
-      "ORGANISATION",
-      "",
-      "",
-      "2",
-      "16.4",
-      "16.4"
-    ],
-    [
-      "RECH.OPERATIONNELLE",
-      "",
-      "",
-      "1",
-      "11",
-      "11"
-    ],
-    [
-      "STATISTIQUES",
-      "",
-      "",
-      "2",
-      "10.75",
-      "10.75"
+      "9.75"
     ]
   ],
   "summary_table_snapshot": [
@@ -192,24 +208,24 @@
     [
       "SUMMARY",
       "Semester 1",
-      "10.12",
+      "10.61",
       "",
-      "Note de stage: 12.05 | Decision finale: admis"
+      "Note de stage: 5 | Decision finale: diplome"
     ],
     [
       "",
       "Semester 2",
-      "13.33",
+      "",
       "",
       ""
     ],
     [
       "",
       "GENERAL",
-      "12.05",
-      "8",
+      "10.61",
+      "21",
       ""
     ]
   ],
-  "remarks": 12.05
+  "remarks": 5.0
 }

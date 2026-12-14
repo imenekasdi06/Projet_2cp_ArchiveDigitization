@@ -638,7 +638,7 @@ color: rgba(72, 93, 114, 1);
     box-shadow: 0 8px 24px rgba(57, 79, 136, 0.16);
     padding: 18px 26px;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-columns: minmax(0, 1.2fr) repeat(3, minmax(140px, 1fr));
     align-items: center;
     gap: 18px;
   }
@@ -701,13 +701,46 @@ color: rgba(72, 93, 114, 1);
     white-space: nowrap;
   }
 
-  .year-level-inline {
+  .year-level-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 8px 14px;
+    border-radius: 999px;
+    background: linear-gradient(120deg, #eef6ff, #dbeafe);
+    color: #1f4f92;
     font-family: 'DM Sans', sans-serif;
-    font-size: 14px;
-    font-weight: 700;
-    color: #334155;
-    letter-spacing: 0;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
     white-space: nowrap;
+    box-shadow: 0 6px 14px rgba(53, 118, 200, 0.18);
+  }
+  .year-level-badge span {
+    font-size: 13px;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+
+  .year-level-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-width: 140px;
+    width: 100%;
+  }
+
+  .year-period-wrap {
+    width: 100%;
+  }
+
+  .transcript-btn {
+    width: 100%;
+    justify-content: center;
   }
 
   .year-dropdown {
@@ -1052,6 +1085,11 @@ color: rgba(72, 93, 114, 1);
     }
 
     .year-period-wrap {
+      justify-self: start;
+      align-items: flex-start;
+    }
+
+    .year-level-wrap {
       justify-self: start;
       align-items: flex-start;
     }

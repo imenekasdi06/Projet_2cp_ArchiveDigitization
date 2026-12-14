@@ -182,11 +182,20 @@
         </button>
       </div>
       <div class="upload-layout-row">
-        <label for="fileLayoutType" class="upload-layout-label">File Type</label>
-        <select id="fileLayoutType" class="upload-layout-select">
-          <option value="multi_student_page">Multiple students per page</option>
-          <option value="single_student_page">One student per page</option>
-        </select>
+        <div class="upload-layout-meta">
+          <div class="upload-layout-label">File Type</div>
+          <div class="upload-layout-help">Choose how pages are structured</div>
+        </div>
+        <div class="upload-layout-select-wrap">
+          <svg class="upload-layout-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M6 2h8l4 4v16a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z" />
+            <path d="M14 2v4h4" />
+          </svg>
+          <select id="fileLayoutType" class="upload-layout-select">
+            <option value="multi_student_page">Multiple students per page</option>
+            <option value="single_student_page">One student per page</option>
+          </select>
+        </div>
       </div>
       <div class="drop-zone"
         ondragover="event.preventDefault();this.classList.add('drag-over')"
